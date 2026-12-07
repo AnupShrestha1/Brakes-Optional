@@ -136,10 +136,7 @@ body.touch .coins svg { width: 20px; height: 20px; }
 
 /* side-view tilt avatar: bottom centre on desktop, bottom left on touch */
 .tilt { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); padding: 6px 10px 4px; border-bottom: 4px solid transparent; transition: border-color .12s, opacity .2s; opacity: .7; }
-.tilt[data-state="ok"] { border-color: var(--green); opacity: 1; }
-.tilt[data-state="warn"] { border-color: var(--gold); opacity: 1; }
-.tilt[data-state="bad"] { border-color: var(--red); opacity: 1; }
-.tilt[data-state="bad"] .tground line { stroke: #FF8A7A; }
+.tilt[data-state="air"] { opacity: 1; }
 body.touch .tilt { left: 14px; bottom: 14px; transform: none; }
 body.touch .tilt svg { width: 96px; height: 64px; }
 

@@ -182,7 +182,7 @@ function stepRide(h) {
   }
   for (const e of bike.events) {
     if (e.type === 'land' || e.type === 'twist') G.stats.landings.push(bike.lastLanding);
-    if (e.type === 'twist') { G.stats.twists++; hud.flash('Wheel knocked!'); }
+    if (e.type === 'twist') { G.stats.twists++; hud.flash('Stagger!'); }
   }
   bike.events.length = 0;
   if (bike.crashed) { startCrash(); return; }
@@ -248,7 +248,7 @@ function frame(now) {
       const a = CPS[G.stretch], b = CPS[G.stretch + 1];
       hud.setProgress(G.stretch, Math.min(1, Math.max(0, (bike.s - a) / (b - a))), medalsOfRun());
       hud.setTimer(G.stretch, G.stretchStart === null ? 0 : G.t - G.stretchStart, ROUTE.medals[G.stretch]);
-      hud.setTilt(bike.pitch, bike.groundPitch(), bike.airborne, P.landPitch);
+      hud.setTilt(bike.pitch, bike.groundPitch(), bike.airborne);
     }
   } else if (G.state === 'crashing') {
     // a moment of slow motion, then real time
@@ -335,7 +335,7 @@ window.__bo = {
     return {
       state: G.state, s: +bike.s.toFixed(1), speed: +bike.speed.toFixed(1), t: +G.t.toFixed(1), stretch: G.stretch,
       run: G.run.map((r) => r && `${r.time.toFixed(1)}s ${r.medal || '-'}`),
-      landings: ls.length, worst: ls.length ? +Math.max(...ls.map((l) => l.score)).toFixed(2) : 0,
+      landings: ls.length, hardest: ls.length ? +Math.max(...ls.map((l) => l.impact)).toFixed(1) : 0,
       twists: G.stats.twists, crashes: G.stats.crashes, crash: bike.crashed && bike.crashed.kind,
       coins: save.coins, runCoins: G.runCoins.slice(), finishBonus: G.finishBonus,
     };

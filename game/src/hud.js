@@ -39,7 +39,7 @@ export class Hud {
       <div class="pops"></div>
       <div class="timerbox"><div class="timer panel">${watch}<span class="tlabel"></span><span class="tval">0:00.0</span></div><div class="target panel"></div></div>
       <div class="toastwrap"></div>
-      <div class="hint panel"><div><b>A</b><b>D</b> steer</div><div><b>W</b> hold to pedal</div><div><b>S</b> hold to brake</div><div class="sub">In the air: W / S tip the nose up / down</div></div>
+      <div class="hint panel"><div><b>A</b><b>D</b> steer</div><div><b>W</b> hold to pedal</div><div><b>S</b> hold to brake</div><div class="sub">Every jump lands with a stagger: steer against it</div></div>
       <div class="touchpad">
         <button data-touch="brake" class="tb brake"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>Brake</button>
         <button data-touch="pedal" class="tb pedal"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18l7-12 7 12"/></svg>Pedal</button>
@@ -97,12 +97,10 @@ export class Hud {
     if (html !== this.lastTarget) { this.target.innerHTML = html; this.lastTarget = html; }
   }
 
-  // side-view rider: tilts with the bike's pitch over a line showing the ground's slope below.
-  // tol = the pitch error a landing tolerates before the front wheel gets knocked
-  setTilt(pitch, groundPitch, airborne, tol) {
+  // side-view rider: tilts with the bike's pitch over a line showing the ground's slope below
+  setTilt(pitch, groundPitch, airborne) {
     const a = (-pitch * 180) / Math.PI, g = (-groundPitch * 180) / Math.PI;
-    const err = Math.abs(pitch - groundPitch) / tol;
-    const st = !airborne ? 'ground' : err < 0.5 ? 'ok' : err < 1 ? 'warn' : 'bad';
+    const st = airborne ? 'air' : 'ground';
     const key = `${a.toFixed(1)}|${g.toFixed(1)}|${st}`;
     if (key === this.tiltKey) return;
     this.tiltKey = key;

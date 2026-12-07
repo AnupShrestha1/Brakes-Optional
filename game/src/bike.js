@@ -18,21 +18,27 @@ export const P = {
   roughDrag: 4.5,    // extra slow-down rattling through a rock garden, m/s²
   logCrash: 9,       // hitting a log faster than this is a crash, m/s
   bermGrip: 9,       // most sideways push a berm can give, m/s² (caps its turning at speed)
-  barsMax: Math.PI / 4, // a bad landing knocks the front wheel up to 45°
+  barsMax: Math.PI / 4, // the front wheel never turns past 45°
   bermSteer: 7,  // how hard a berm turns you back toward the trail, 1/s at full depth
   turn: 1.5,         // steering rate at low speed, rad/s
   turnFall: 0.04,    // steering rate falls off with speed
   steerEase: 4.5,    // how quickly the bars follow the input, 1/s (lower = calmer)
   airTurn: 1.0,      // yaw rate in the air, rad/s
-  airPitch: 6,       // pitch control in the air, rad/s²
-  landPitch: 0.55,   // landing tolerance: pitch error (rad) worth 1 point
-  landYaw: 0.6,      // landing tolerance: heading vs travel (rad) worth 1 point
+  staggerGap: 0.75,   // a landing staggers if the bike got at least this high above the ground, m
+  staggerKeep: 0.92, // share of speed kept through a stagger
   barsRecover: 1.1,  // twisted bars straighten by themselves, rad/s
   barsCounter: 2.4,  // extra straightening while counter-steering, rad/s
   barsYaw: 1.7,      // twisted bars pull the bike sideways
 };
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+
+// Landing stagger angle for a Stability upgrade level (0 = stock bike).
+// PLACEHOLDER numbers, still to be decided: 45° stock, 15% less per level, never below 10°.
+export const STABILITY = { base: Math.PI / 4, perLevel: 0.15, min: (10 * Math.PI) / 180 };
+export function staggerAngle(level) {
+  return Math.max(STABILITY.min, STABILITY.base * (1 - STABILITY.perLevel * level));
+}
 const _n = new THREE.Vector3(), _f = new THREE.Vector3(), _r = new THREE.Vector3(), _g = new THREE.Vector3();
 const _near = [];
 const _surf = { grip: 1, rough: 0 };
@@ -54,7 +60,8 @@ export class Bike {
     this.pitchVel = 0;
     this.lean = 0; this.steerSm = 0; this.yawRate = 0;
     this.bars = 0;
-    this.surfGrip = 1; this.rough = 0;
+    this.surfGrip = 1; this.rough = 0; this.maxGap = 0;
+    this.stability = this.stability ?? 0; // Stability upgrade level (no garage yet)
     this.airborne = false; this.airTime = 0; this.gap = 0;
     this.crashed = null;
     this.crank = 0; this.pedaling = false; this.braking = false;
@@ -206,52 +213,43 @@ export class Bike {
     this.vel.multiplyScalar(1 - P.drag * sp * dt);
     this.psi += this.steerSm * P.airTurn * dt;
     this.lean += (-this.steerSm * 0.25 - this.lean) * Math.min(1, dt * 4);
-    // passive: the rider eyes the ground below and lines the bike up with it; W/S pitch nose down/up
-    const hs = Math.hypot(this.vel.x, this.vel.z);
-    const velAng = Math.atan2(this.vel.y, hs);
-    const want = this.groundPitch() * 0.75 + velAng * 0.15;
-    this.pitchVel += (inp.pitch * P.airPitch + (want - this.pitch) * 5 - this.pitchVel * 3.5) * dt;
+    // no pitch control in the air: the rider lines the bike up with the ground below by themselves
+    const want = this.groundPitch();
+    this.pitchVel += ((want - this.pitch) * 14 - this.pitchVel * 7) * dt;
     this.pitch += this.pitchVel * dt;
     this.pos.addScaledVector(this.vel, dt);
     this.airTime += dt;
     const h = groundH(this.pos.x, this.pos.z);
     this.gap = this.pos.y - h;
+    if (this.gap > this.maxGap) this.maxGap = this.gap;
     if (this.pos.y <= h) { this.pos.y = h; this.land(); }
   }
 
+  // every real landing (off a jump or drop) staggers the front wheel, whatever the landing was like.
+  // Only the Stability upgrade makes the stagger smaller.
   land() {
     groundN(this.pos.x, this.pos.z, _n);
     const vn = this.vel.dot(_n);
     const impact = Math.max(0, -vn);
     const gp = this.groundPitch();
-    const pd = Math.abs(this.pitch - gp);
     const hs = Math.hypot(this.vel.x, this.vel.z);
-    let yd = 0;
-    if (hs > 2) yd = Math.acos(clamp((this.vel.x * this.fwdX() + this.vel.z * this.fwdZ()) / hs, -1, 1));
-    const score = pd / P.landPitch + yd / P.landYaw + Math.max(0, impact - 9) / 6;
     this.airborne = false;
     this.vel.addScaledVector(_n, -vn);
-    const counts = this.airTime > 0.3 || impact > 4;
-    this.lastLanding = { score, pd, yd, impact, airTime: this.airTime, counts };
+    // skimming over rollers isn't a landing; leaving the ground by a good margin is
+    const counts = this.maxGap > P.staggerGap;
+    this.lastLanding = { impact, airTime: this.airTime, gap: this.maxGap, counts };
     if (counts) {
-      if (score >= 2 || impact > 18) { this.crash(this.pitch < gp ? 'overBars' : 'landing'); return; }
-      if (score >= 1) {
-        const sev = Math.min(1, score - 1);
-        const mag = Math.min(P.barsMax, (0.3 + 0.7 * Math.random()) * (0.45 + 0.55 * sev) * P.barsMax);
-        this.bars = (Math.random() < 0.5 ? -1 : 1) * mag;
-        this.vel.multiplyScalar(0.85);
-        this.events.push({ type: 'twist', angle: this.bars });
-      } else {
-        this.events.push({ type: 'land', score });
-      }
-      // a crooked landing points the bike where it is actually going, mostly;
-      // a clean one keeps the rider's heading and tyre grip pulls the travel round
-      if (hs > 2 && score >= 1) {
+      const mag = staggerAngle(this.stability);
+      this.bars = (Math.random() < 0.5 ? -1 : 1) * mag;
+      this.vel.multiplyScalar(P.staggerKeep);
+      this.events.push({ type: 'twist', angle: this.bars });
+      // the bike lands pointing where it is actually going, mostly
+      if (hs > 2) {
         const travel = Math.atan2(this.vel.x, -this.vel.z);
         let d = travel - this.psi; d = Math.atan2(Math.sin(d), Math.cos(d));
         this.psi += d * 0.5;
       }
     }
-    this.pitch = gp; this.pitchVel = 0;
+    this.pitch = gp; this.pitchVel = 0; this.maxGap = 0;
   }
 }

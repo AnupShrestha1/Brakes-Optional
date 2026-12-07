@@ -15,7 +15,7 @@ Then open:
 
 ## Controls
 
-- **Desktop:** A / D steer, hold W to pedal, hold S to brake. In the air, W tips the nose up and S tips it down. Esc pauses.
+- **Desktop:** A / D steer, hold W to pedal, hold S to brake. There is no tilt control in the air. Every jump or drop lands with a front-wheel stagger, which you correct by steering against it. Only the Stability upgrade makes the stagger smaller. Esc pauses.
 - **Mobile:** steer with your thumbs using the buttons at mid-left and mid-right. Brake and pedal sit in the top corners, under your index fingers.
 
 ## Layout
@@ -24,7 +24,7 @@ Then open:
   - `src/route.js`: the test route: jumps, obstacles (logs, boulders, rock gardens, sand), medal times, coin multipliers
   - `src/terrain.js`: route profile, height field, trail surfaces and the low-poly world
   - `src/coins.js`: coin lines, pickup and the spinning hexagon coins
-  - `src/bike.js`: bike physics and how landings are judged (clean, wheel knocked, or crash)
+  - `src/bike.js`: bike physics and the landing stagger
   - `src/rider.js`, `src/ragdoll.js`, `src/bikeModel.js`: models, pose and crash ragdolls
   - `src/main.js`: game loop, camera, checkpoints, medals, crash flow, plus the `window.__bo` test harness
 - `design/`: the UI design boards and confirmed design decisions

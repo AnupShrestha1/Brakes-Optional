@@ -107,10 +107,10 @@ export const ROUTE = {
   // Tuned against the test bot: gold needs flat-out straights, late braking and using the
   // berms in the tight corners, usually with the speed carried in from the previous checkpoint.
   medals: [
-    [23.7, 26.8, 31.5],
-    [22.4, 24.8, 29.5],
-    [19.4, 22.0, 26.5],
-    [19.4, 21.8, 26.5],
+    [24.9, 27.3, 32],
+    [24.1, 25.6, 29.7],
+    [21.8, 23.7, 27.4],
+    [22.7, 23.5, 27.3],
   ],
 };
 
