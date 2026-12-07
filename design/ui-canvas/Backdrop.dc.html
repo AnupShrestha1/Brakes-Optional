@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Low-poly terrain backdrop</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width:1280px;height:720px;overflow:hidden;background:#C56F3E;position:relative">
+<svg width="1280" height="720" viewBox="0 0 1280 720" aria-hidden="true" style="display:block">
+<defs>
+<filter id="bo-far"><feGaussianBlur stdDeviation="2.6"></feGaussianBlur></filter>
+<filter id="bo-near"><feGaussianBlur stdDeviation="3.2"></feGaussianBlur></filter>
+</defs>
+<!-- far canyon wall, hazy and soft -->
+<g filter="url(#bo-far)">
+<polygon points="0,0 420,0 360,140 180,190 0,160" fill="#E7B08A"></polygon>
+<polygon points="420,0 760,0 700,90 560,150 360,140" fill="#EDBE98"></polygon>
+<polygon points="760,0 1280,0 1280,120 1010,150 840,110 700,90" fill="#E3A57D"></polygon>
+<polygon points="0,160 180,190 140,260 0,250" fill="#D9946A"></polygon>
+<polygon points="180,190 360,140 420,230 260,280 140,260" fill="#DE9C70"></polygon>
+<polygon points="560,150 700,90 745,165 640,232" fill="#EEF0EA"></polygon>
+<polygon points="600,160 640,140 660,215 625,225" fill="#FFFFFF" opacity="0.7"></polygon>
+</g>
+<!-- canyon floor with river, far below -->
+<polygon points="0,250 140,260 120,380 0,420" fill="#7E9B52"></polygon>
+<polygon points="140,260 260,280 300,360 120,380" fill="#6F8F45"></polygon>
+<polygon points="0,420 120,380 200,470 0,560" fill="#5E7F3B"></polygon>
+<polygon points="0,332 60,320 140,345 212,398 182,418 110,372 40,362 0,372" fill="#8FC2C9"></polygon>
+<!-- cliff drop into the canyon -->
+<polygon points="260,280 420,230 470,330 300,360" fill="#A9562C"></polygon>
+<polygon points="300,360 470,330 430,470 200,470" fill="#8E4524"></polygon>
+<polygon points="200,470 430,470 470,600 230,620" fill="#9C4D28"></polygon>
+<!-- the plateau the trail runs across -->
+<polygon points="420,230 560,150 640,232 600,300 470,330" fill="#D58552"></polygon>
+<polygon points="640,232 745,165 840,110 900,220 760,280 600,300" fill="#CB7A47"></polygon>
+<polygon points="470,330 600,300 640,420 430,470" fill="#DA8C57"></polygon>
+<polygon points="600,300 760,280 800,400 640,420" fill="#CF7F4B"></polygon>
+<polygon points="760,280 900,220 860,330 800,400" fill="#C47342"></polygon>
+<polygon points="800,400 860,330 900,450 880,520" fill="#BD6C3C"></polygon>
+<polygon points="430,470 640,420 700,560 470,600" fill="#D4874F"></polygon>
+<polygon points="640,420 800,400 880,520 700,560" fill="#C97644"></polygon>
+<polygon points="470,600 700,560 760,720 520,720" fill="#CC7B47"></polygon>
+<polygon points="700,560 880,520 980,640 760,720" fill="#C27040"></polygon>
+<polygon points="880,520 900,450 980,640" fill="#B4663A"></polygon>
+<!-- trail -->
+<polygon points="690,190 650,262 602,340 592,420 640,502 700,582 690,720 762,720 772,580 722,500 672,420 682,340 732,262 762,190" fill="#EBAA70"></polygon>
+<polygon points="602,340 650,262 682,340" fill="#E39D62"></polygon>
+<polygon points="592,420 672,420 640,502" fill="#E5A066"></polygon>
+<polygon points="700,582 772,580 762,720" fill="#E09A5F"></polygon>
+<!-- right cliff wall, rising -->
+<polygon points="840,110 1010,150 1060,260 900,220" fill="#C06733"></polygon>
+<polygon points="1010,150 1280,120 1280,290 1060,260" fill="#D27540"></polygon>
+<polygon points="900,220 1060,260 1080,380 860,330" fill="#A85629"></polygon>
+<polygon points="1060,260 1280,290 1280,430 1080,380" fill="#BA602E"></polygon>
+<polygon points="860,330 1080,380 1040,500 900,450" fill="#9A4B24"></polygon>
+<polygon points="1080,380 1280,430 1280,580 1040,500" fill="#A9562A"></polygon>
+<polygon points="900,450 1040,500 1100,640 980,640" fill="#8C4421"></polygon>
+<polygon points="1040,500 1280,580 1280,720 1100,640" fill="#9E4F27"></polygon>
+<polygon points="980,640 1100,640 1280,720 1000,720" fill="#7F3D1E"></polygon>
+<!-- checkpoint platform ahead -->
+<polygon points="680,214 712,198 746,212 744,226 712,242 680,228" fill="#7B4E31"></polygon>
+<polygon points="680,214 712,198 746,212 712,228" fill="#B98256"></polygon>
+<rect x="741" y="168" width="3" height="46" fill="#3A2418"></rect>
+<polygon points="744,168 766,175 744,183" fill="#F08A3C"></polygon>
+<!-- coins along the line -->
+<polygon points="716,268 723,276 716,284 709,276" fill="#FFC83D"></polygon>
+<polygon points="707,302 714,310 707,318 700,310" fill="#FFC83D"></polygon>
+<polygon points="699,336 706,344 699,352 692,344" fill="#FFC83D"></polygon>
+<!-- rider, centred in frame -->
+<g transform="translate(-24,-40)">
+<ellipse cx="664" cy="470" rx="30" ry="7" fill="#5A2A14" opacity="0.45"></ellipse>
+<circle cx="648" cy="458" r="10" fill="none" stroke="#2B1A12" stroke-width="3.5"></circle>
+<circle cx="678" cy="450" r="10" fill="none" stroke="#2B1A12" stroke-width="3.5"></circle>
+<polygon points="648,458 664,446 678,450 662,452" fill="#5FA83A"></polygon>
+<polygon points="656,446 666,440 670,452 660,454" fill="#2B3550"></polygon>
+<polygon points="652,424 670,418 676,440 658,446" fill="#2F62D6"></polygon>
+<polygon points="670,418 682,430 678,436 668,428" fill="#2F62D6"></polygon>
+<polygon points="654,406 670,404 674,418 656,422" fill="#2F62D6"></polygon>
+<polygon points="654,406 670,404 662,400" fill="#5D86E8"></polygon>
+</g>
+<!-- trees -->
+<polygon points="372,520 388,520 385,600 375,600" fill="#6B5A4C"></polygon>
+<polygon points="346,500 363,470 397,470 414,500 397,530 363,530" fill="#6FA33F"></polygon>
+<polygon points="363,470 397,470 414,500 380,500" fill="#8BBF4E"></polygon>
+<polygon points="346,500 380,500 363,530" fill="#557F2E"></polygon>
+<polygon points="1146,250 1156,250 1154,300 1148,300" fill="#6B5A4C"></polygon>
+<polygon points="1124,236 1136,214 1164,214 1176,236 1164,258 1136,258" fill="#6FA33F"></polygon>
+<polygon points="1136,214 1164,214 1176,236 1150,236" fill="#8BBF4E"></polygon>
+<polygon points="560,168 572,150 590,150 600,168 590,186 572,186" fill="#6FA33F"></polygon>
+<polygon points="572,150 590,150 600,168 580,168" fill="#8BBF4E"></polygon>
+<polygon points="206,322 216,304 236,304 246,322 236,340 216,340" fill="#4E7A2A"></polygon>
+<polygon points="80,452 92,432 116,432 128,452 116,472 92,472" fill="#4E7A2A"></polygon>
+<!-- near foreground, soft like a tilt-shift lens -->
+<g filter="url(#bo-near)">
+<polygon points="0,560 200,470 230,620 120,720 0,720" fill="#7A3B1F"></polygon>
+<polygon points="230,620 470,600 520,720 120,720" fill="#873F21"></polygon>
+<polygon points="1000,720 1280,650 1280,720" fill="#6F341A"></polygon>
+<polygon points="250,640 300,610 330,650 290,690" fill="#6FA33F"></polygon>
+<polygon points="300,610 330,650 270,650" fill="#8BBF4E"></polygon>
+</g>
+</svg>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

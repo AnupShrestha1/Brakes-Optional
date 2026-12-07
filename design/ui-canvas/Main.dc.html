@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Brakes Optional UI kit</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&amp;family=Barlow:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;--cut:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);--cut-s:polygon(7px 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%,0 7px);--hex:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)}
+a{color:#2B1A12}a:hover{color:#000}
+</style>
+</helmet>
+<div style="width:1280px;box-sizing:border-box;padding:56px 64px 64px;background:#E8C39A;color:#2B1A12;font-family:Barlow,sans-serif;display:flex;flex-direction:column;gap:40px">
+
+<header style="display:flex;justify-content:space-between;align-items:flex-end;gap:32px">
+<div style="display:flex;flex-direction:column;gap:8px">
+<div style="font:700 14px/1 'Barlow Condensed',sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#7A3B1F">Brakes Optional · UI kit v0.1</div>
+<h1 style="margin:0;font:italic 800 76px/0.9 'Barlow Condensed',sans-serif;text-transform:uppercase">Sunbaked low-poly</h1>
+<p style="margin:0;max-width:620px;font-size:18px;line-height:1.45">Cut corners stand in for low-poly facets. Every button sits on a darker lip, like an extruded rock face. Panels are deep umber so they stay readable over bright, warm terrain.</p>
+</div>
+<div style="display:flex;gap:6px" aria-hidden="true">
+<div style="width:54px;height:62px;background:#F08A3C;clip-path:var(--hex)"></div>
+<div style="width:54px;height:62px;background:#C56F3E;clip-path:var(--hex);margin-top:30px"></div>
+<div style="width:54px;height:62px;background:#2B1A12;clip-path:var(--hex)"></div>
+</div>
+</header>
+
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:48px">
+
+<!-- LEFT COLUMN -->
+<div style="display:flex;flex-direction:column;gap:40px">
+
+<section style="display:flex;flex-direction:column;gap:16px">
+<h2 style="margin:0;font:800 30px/1 'Barlow Condensed',sans-serif;text-transform:uppercase">Colour</h2>
+<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px">
+<sc-for list="{{swatches}}" as="s" hint-placeholder-count="8">
+<div style="display:flex;flex-direction:column;gap:6px">
+<div style="height:64px;background:{{s.hex}};clip-path:var(--cut-s)"></div>
+<div style="font:700 15px/1.1 'Barlow Condensed',sans-serif;text-transform:uppercase">{{s.name}}</div>
+<div style="font-size:12px;line-height:1.3;color:#5A3420">{{s.hex}} · {{s.role}}</div>
+</div>
+</sc-for>
+</div>
+</section>
+
+<section style="display:flex;flex-direction:column;gap:14px">
+<h2 style="margin:0;font:800 30px/1 'Barlow Condensed',sans-serif;text-transform:uppercase">Type</h2>
+<div style="background:#2B1A12;color:#F6EBDD;clip-path:var(--cut);padding:24px 26px;display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;align-items:baseline;gap:16px"><span style="width:84px;font:600 12px/1 Barlow,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#C9B29A">Display</span><span style="font:italic 800 46px/1 'Barlow Condensed',sans-serif;text-transform:uppercase">Route complete</span></div>
+<div style="display:flex;align-items:baseline;gap:16px"><span style="width:84px;font:600 12px/1 Barlow,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#C9B29A">Heading</span><span style="font:800 28px/1 'Barlow Condensed',sans-serif;text-transform:uppercase">Pick a checkpoint</span></div>
+<div style="display:flex;align-items:baseline;gap:16px"><span style="width:84px;font:600 12px/1 Barlow,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#C9B29A">Body</span><span style="font:500 17px/1.4 Barlow,sans-serif">Coins stay with you, even after a crash.</span></div>
+<div style="display:flex;align-items:baseline;gap:16px"><span style="width:84px;font:600 12px/1 Barlow,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#C9B29A">Numbers</span><span style="font:700 30px/1 'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums">1,284</span></div>
+<div style="font-size:13px;line-height:1.4;color:#C9B29A">Barlow Condensed for anything shouted, Barlow for anything read. Uppercase only for labels and headings.</div>
+</div>
+</section>
+
+<section style="display:flex;flex-direction:column;gap:14px">
+<h2 style="margin:0;font:800 30px/1 'Barlow Condensed',sans-serif;text-transform:uppercase">Buttons</h2>
+<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+<button style="border:0;border-bottom:6px solid #A9501A;background:#F08A3C;color:#2B1A12;clip-path:var(--cut-s);padding:14px 30px 10px;font:italic 800 24px/1 'Barlow Condensed',sans-serif;text-transform:uppercase;cursor:pointer">Ride</button>
+<button style="border:0;border-bottom:6px solid #1C3F93;background:#2F62D6;color:#FFFFFF;clip-path:var(--cut-s);padding:14px 26px 10px;font:italic 800 24px/1 'Barlow Condensed',sans-serif;text-transform:uppercase;cursor:pointer">Garage</button>
+<button style="border:2px solid #2B1A12;border-bottom-width:6px;background:transparent;color:#2B1A12;clip-path:var(--cut-s);padding:12px 24px 8px;font:italic 800 24px/1 'Barlow Condensed',sans-serif;text-transform:uppercase;cursor:pointer">Back</button>
+<button disabled style="border:0;border-bottom:6px solid #3D2619;background:#5A4638;color:#D8C6B2;clip-path:var(--cut-s);padding:14px 22px 10px;font:italic 800 24px/1 'Barlow Condensed',sans-serif;text-transform:uppercase;display:flex;gap:8px;align-items:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="1.5"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>Locked</button>
+<button aria-label="Pause" style="width:52px;height:52px;border:0;border-bottom:5px solid #120A06;background:#2B1A12;color:#F6EBDD;clip-path:var(--cut-s);display:flex;align-items:center;justify-content:center;cursor:pointer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M9 5v14M15 5v14"></path></svg></button>
+<button aria-label="Sound on" style="width:52px;height:52px;border:0;border-bottom:5px solid #120A06;background:#2B1A12;color:#F6EBDD;clip-path:var(--cut-s);display:flex;align-items:center;justify-content:center;cursor:pointer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"></path><path d="M16.5 8.5a5 5 0 0 1 0 7"></path></svg></button>
+</div>
+<div style="font-size:14px;line-height:1.4;color:#5A3420">Primary orange for the next ride, blue for the garage, outline for back, umber for icon buttons. Pressed state drops the lip to 2px and shifts the face down 4px.</div>
+</section>
+
+<section style="display:flex;flex-direction:column;gap:14px">
+<h2 style="margin:0;font:800 30px/1 'Barlow Condensed',sans-serif;text-transform:uppercase">Coins</h2>
+<div style="display:flex;flex-wrap:wrap;gap:16px;align-items:center">
+<div style="display:flex;align-items:center;gap:10px;background:#2B1A12;color:#F6EBDD;clip-path:var(--cut-s);padding:9px 18px 9px 12px">
+<svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,1 21.5,6.5 21.5,17.5 12,23 2.5,17.5 2.5,6.5" fill="#FFC83D"></polygon><polygon points="12,1 21.5,6.5 12,12 2.5,6.5" fill="#FFE08A"></polygon><polygon points="12,12 21.5,17.5 12,23" fill="#E0A21F"></polygon></svg>
+<span style="font:700 28px/1 'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums">1,284</span>
+</div>
+<div style="display:flex;align-items:center;gap:6px;background:#FFC83D;color:#2B1A12;clip-path:var(--cut-s);padding:6px 12px 6px 8px">
+<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,1 21.5,6.5 21.5,17.5 12,23 2.5,17.5 2.5,6.5" fill="#2B1A12"></polygon><polygon points="12,1 21.5,6.5 12,12 2.5,6.5" fill="#5A3420"></polygon></svg>
+<span style="font:800 18px/1 'Barlow Condensed',sans-serif">[COST]</span>
+</div>
+<div style="font:italic 800 34px/1 'Barlow Condensed',sans-serif;color:#2B1A12;display:flex;align-items:center;gap:4px">+1
+<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,1 21.5,6.5 21.5,17.5 12,23 2.5,17.5 2.5,6.5" fill="#FFC83D"></polygon><polygon points="12,1 21.5,6.5 12,12 2.5,6.5" fill="#FFE08A"></polygon><polygon points="12,12 21.5,17.5 12,23" fill="#E0A21F"></polygon></svg>
+</div>
+</div>
+<div style="font-size:14px;line-height:1.4;color:#5A3420">Counter (top right in every screen), cost tag (garage), pickup pop (floats up from the bike). The coin is a faceted hexagon so it matches the terrain, not a flat cartoon disc.</div>
+</section>
+
+<section style="display:flex;flex-direction:column;gap:14px">
+<h2 style="margin:0;font:800 30px/1 'Barlow Condensed',sans-serif;text-transform:uppercase">Run medals</h2>
+<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px">
+<sc-for list="{{medals}}" as="m" hint-placeholder-count="4">
+<div style="background:#2B1A12;color:#F6EBDD;clip-path:var(--cut);padding:16px 10px 14px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center">
+<svg width="52" height="62" viewBox="0 0 56 66" aria-hidden="true"><polygon points="14,0 26,0 22,22 10,22" fill="{{m.r1}}"></polygon><polygon points="30,0 42,0 46,22 34,22" fill="{{m.r2}}"></polygon><polygon points="28,18 47,29 47,51 28,62 9,51 9,29" fill="{{m.c}}"></polygon><polygon points="28,18 47,29 28,40 9,29" fill="{{m.hi}}"></polygon><polygon points="28,40 47,51 28,62" fill="{{m.lo}}"></polygon><polygon points="28,30 37,35 37,45 28,50 19,45 19,35" fill="none" stroke="{{m.lo}}" stroke-width="2"></polygon></svg>
+<div style="display:flex;flex-direction:column;gap:3px"><div style="font:800 20px/1 'Barlow Condensed',sans-serif;text-transform:uppercase">{{m.name}}</div><div style="font:500 13px/1.2 Barlow,sans-serif;color:#C9B29A">{{m.when}}</div></div>
+<div style="display:flex;align-items:center;gap:4px;background:{{m.tagBg}};color:{{m.tagInk}};clip-path:var(--cut-s);padding:5px 9px 4px;font:800 15px/1 'Barlow Condensed',sans-serif;text-transform:uppercase">Coins ×[MULT]</div>
+</div>
+</sc-for>
+</div>
+<div style="font-size:14px;line-height:1.4;color:#5A3420">Every checkpoint-to-checkpoint stretch is timed on its own and earns its own medal, which multiplies the coins picked up on that stretch. Riding through a checkpoint without crashing carries your speed into the next stretch, a head start for the next medal. Finishing the route adds its own bonus. Target times and multipliers are still open.</div>
+</section>
+
+</div>
+
+<!-- RIGHT COLUMN -->
+<div style="display:flex;flex-direction:column;gap:40px">
+
+<section style="display:flex;flex-direction:column;gap:14px">
+<h2 style="margin:0;font:800 30px/1 'Barlow Condensed',sans-serif;text-transform:uppercase">Bike stats</h2>
+<div style="background:#2B1A12;color:#F6EBDD;clip-path:var(--cut);padding:22px 24px;display:flex;flex-direction:column;gap:14px">
+<sc-for list="{{stats}}" as="st" hint-placeholder-count="3">
+<div style="display:flex;align-items:center;gap:14px">
+<div style="width:110px;font:700 17px/1 'Barlow Condensed',sans-serif;text-transform:uppercase">{{st.name}}</div>
+<div style="display:flex;gap:5px;flex:1">
+<sc-for list="{{st.pips}}" as="p" hint-placeholder-count="10">
+<div style="width:20px;height:16px;box-sizing:border-box;transform:skewX(-14deg);background:{{p.bg}};border:2px solid {{p.bd}}"></div>
+</sc-for>
+</div>
+<button style="border:0;border-bottom:4px solid #A9501A;background:#F08A3C;color:#2B1A12;clip-path:var(--cut-s);padding:7px 12px 5px;font:800 15px/1 'Barlow Condensed',sans-serif;text-transform:uppercase;cursor:pointer">Upgrade</button>
+</div>
+</sc-for>
+<div style="display:flex;flex-wrap:wrap;gap:16px;padding-top:6px;font-size:13px;color:#C9B29A">
+<span style="display:flex;align-items:center;gap:6px"><span style="width:14px;height:12px;background:#F6EBDD;transform:skewX(-14deg)"></span>Base</span>
+<span style="display:flex;align-items:center;gap:6px"><span style="width:14px;height:12px;background:#FFC83D;transform:skewX(-14deg)"></span>Upgraded</span>
+<span style="display:flex;align-items:center;gap:6px"><span style="width:14px;height:12px;box-sizing:border-box;border:2px solid #9C7C62;transform:skewX(-14deg)"></span>Room to upgrade</span>
+<span style="display:flex;align-items:center;gap:6px"><span style="width:14px;height:12px;background:#45302A;transform:skewX(-14deg)"></span>Past this bike's limit</span>
+</div>
+</div>
+<div style="font-size:14px;line-height:1.4;color:#5A3420">Three stats. Speed is top speed plus acceleration, Control is steering plus braking, Stability is how well the bike survives a bad landing. One bar shows where the bike starts, what you've bought, and how far this bike can ever go. Values are illustrative.</div>
+</section>
+
+<section style="display:flex;flex-direction:column;gap:14px">
+<h2 style="margin:0;font:800 30px/1 'Barlow Condensed',sans-serif;text-transform:uppercase">Checkpoints</h2>
+<div style="display:flex;gap:22px;align-items:flex-start">
+<sc-for list="{{nodes}}" as="n" hint-placeholder-count="4">
+<div style="display:flex;flex-direction:column;align-items:center;gap:8px;width:96px">
+<div style="width:56px;height:50px;background:{{n.ring}};clip-path:var(--hex);display:flex;align-items:center;justify-content:center">
+<div style="width:44px;height:38px;background:{{n.fill}};clip-path:var(--hex);display:flex;align-items:center;justify-content:center;color:{{n.ink}};font:800 18px/1 'Barlow Condensed',sans-serif">{{n.glyph}}</div>
+</div>
+<div style="font:700 14px/1.15 'Barlow Condensed',sans-serif;text-transform:uppercase;text-align:center">{{n.label}}</div>
+</div>
+</sc-for>
+</div>
+<div style="background:#2B1A12;clip-path:var(--cut-s);padding:14px 18px;display:flex;align-items:center;gap:0">
+<div style="width:22px;height:20px;background:#5FA83A;clip-path:var(--hex)"></div>
+<div style="flex:1;height:6px;background:#5FA83A"></div>
+<div style="width:22px;height:20px;background:#FFC83D;clip-path:var(--hex)"></div>
+<div style="flex:1;height:6px;background:linear-gradient(90deg,#5FA83A 0 55%,#5A4638 55% 100%);position:relative"><div style="position:absolute;left:55%;top:-11px;width:16px;height:28px;margin-left:-8px;background:#F08A3C;clip-path:polygon(50% 0,100% 100%,0 100%)"></div></div>
+<div style="width:22px;height:20px;background:#5A4638;clip-path:var(--hex)"></div>
+<div style="flex:1;height:6px;background:#5A4638"></div>
+<div style="width:22px;height:20px;background:#5A4638;clip-path:var(--hex)"></div>
+<div style="flex:1;height:6px;background:#5A4638"></div>
+<div style="width:26px;height:24px;background:#F6EBDD;clip-path:var(--hex)"></div>
+</div>
+<div style="font-size:14px;line-height:1.4;color:#5A3420">Hexagons echo the checkpoint platforms in the world. The strip is the in-ride progress bar: a reached checkpoint takes the colour of the medal you earned on the stretch into it (green if no medal), and the orange marker is you.</div>
+</section>
+
+<section style="display:flex;flex-direction:column;gap:14px">
+<h2 style="margin:0;font:800 30px/1 'Barlow Condensed',sans-serif;text-transform:uppercase">Route cards</h2>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">
+<div style="background:#2B1A12;color:#F6EBDD;clip-path:var(--cut);padding:16px;display:flex;flex-direction:column;gap:8px;border-top:5px solid #5FA83A">
+<div style="font:600 12px/1 Barlow,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#9ED37A">Completed</div>
+<div style="font:800 24px/1 'Barlow Condensed',sans-serif;text-transform:uppercase">Route 1</div>
+<div style="display:flex;align-items:center;gap:4px;font-size:14px;color:#C9B29A"><span style="width:14px;height:12px;background:#FFC83D;clip-path:var(--hex)"></span><span style="width:14px;height:12px;background:#FFC83D;clip-path:var(--hex)"></span><span style="width:14px;height:12px;background:#C7CDD3;clip-path:var(--hex)"></span><span style="width:14px;height:12px;background:#D0814A;clip-path:var(--hex)"></span><span style="margin-left:4px">4 / 4</span></div>
+</div>
+<div style="background:#2B1A12;color:#F6EBDD;clip-path:var(--cut);padding:16px;display:flex;flex-direction:column;gap:8px;border-top:5px solid #F08A3C">
+<div style="font:600 12px/1 Barlow,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#F8B37A">Unlocked</div>
+<div style="font:800 24px/1 'Barlow Condensed',sans-serif;text-transform:uppercase">Route 2</div>
+<div style="font-size:14px;color:#C9B29A">2 / 4 checkpoints</div>
+</div>
+<div style="background:#4A372B;color:#D8C6B2;clip-path:var(--cut);padding:16px;display:flex;flex-direction:column;gap:8px;border-top:5px solid #6E5646">
+<div style="font:600 12px/1 Barlow,sans-serif;letter-spacing:.12em;text-transform:uppercase;display:flex;gap:6px;align-items:center"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="1.5"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>Locked</div>
+<div style="font:800 24px/1 'Barlow Condensed',sans-serif;text-transform:uppercase">Route 3</div>
+<div style="font-size:14px">Finish Route 2</div>
+</div>
+</div>
+</section>
+
+<section style="display:flex;flex-direction:column;gap:14px">
+<h2 style="margin:0;font:800 30px/1 'Barlow Condensed',sans-serif;text-transform:uppercase">Toast and results</h2>
+<div style="align-self:flex-start;display:flex;align-items:center;gap:10px;background:#5FA83A;color:#14260A;clip-path:var(--cut-s);padding:10px 18px;font:italic 800 22px/1 'Barlow Condensed',sans-serif;text-transform:uppercase">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>Checkpoint 2 reached
+</div>
+<div style="background:#2B1A12;color:#F6EBDD;clip-path:var(--cut);padding:22px 24px;display:flex;flex-direction:column;gap:16px">
+<div style="font:italic 800 40px/1 'Barlow Condensed',sans-serif;text-transform:uppercase">Route complete</div>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+<div style="background:#3D2619;clip-path:var(--cut-s);padding:12px 14px"><div style="font:600 12px/1 Barlow,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#C9B29A">Coins this descent</div><div style="font:700 32px/1.1 'Barlow Condensed',sans-serif;color:#FFC83D">+86</div></div>
+<div style="background:#3D2619;clip-path:var(--cut-s);padding:12px 14px"><div style="font:600 12px/1 Barlow,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#C9B29A">Checkpoints</div><div style="font:700 32px/1.1 'Barlow Condensed',sans-serif">4 / 4</div></div>
+</div>
+<div style="display:flex;gap:10px">
+<button style="border:0;border-bottom:6px solid #A9501A;background:#F08A3C;color:#2B1A12;clip-path:var(--cut-s);padding:12px 22px 8px;font:italic 800 22px/1 'Barlow Condensed',sans-serif;text-transform:uppercase;cursor:pointer">Next route</button>
+<button style="border:0;border-bottom:6px solid #1C3F93;background:#2F62D6;color:#FFFFFF;clip-path:var(--cut-s);padding:12px 22px 8px;font:italic 800 22px/1 'Barlow Condensed',sans-serif;text-transform:uppercase;cursor:pointer">Garage</button>
+</div>
+</div>
+</section>
+
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1620}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const swatches = [
+      { name: 'Umber', hex: '#2B1A12', role: 'panels' },
+      { name: 'Umber lift', hex: '#3D2619', role: 'inner panels' },
+      { name: 'Bone', hex: '#F6EBDD', role: 'text, paper' },
+      { name: 'Sandstone', hex: '#E8C39A', role: 'menu ground' },
+      { name: 'Trail orange', hex: '#F08A3C', role: 'primary, you' },
+      { name: 'Rider blue', hex: '#2F62D6', role: 'secondary' },
+      { name: 'Leaf green', hex: '#5FA83A', role: 'reached, done' },
+      { name: 'Coin gold', hex: '#FFC83D', role: 'coins, upgrades' },
+    ];
+    const pips = (base, up, cap) => Array.from({ length: 10 }, (_, i) =>
+      i < base ? { bg: '#F6EBDD', bd: '#F6EBDD' }
+      : i < base + up ? { bg: '#FFC83D', bd: '#FFC83D' }
+      : i < cap ? { bg: 'transparent', bd: '#9C7C62' }
+      : { bg: '#45302A', bd: '#45302A' });
+    const stats = [
+      { name: 'Speed', pips: pips(3, 1, 6) },
+      { name: 'Control', pips: pips(2, 2, 5) },
+      { name: 'Stability', pips: pips(2, 0, 5) },
+    ];
+    const nodes = [
+      { label: 'Reached', glyph: '✓', ring: '#5FA83A', fill: '#5FA83A', ink: '#14260A' },
+      { label: 'Selected', glyph: '2', ring: '#F08A3C', fill: '#2B1A12', ink: '#F6EBDD' },
+      { label: 'Locked', glyph: '3', ring: '#6E5646', fill: '#4A372B', ink: '#C9B29A' },
+      { label: 'Finish', glyph: '▼', ring: '#2B1A12', fill: '#F6EBDD', ink: '#2B1A12' },
+    ];
+    const medals = [
+      { name: 'Gold', when: 'Under [TIME]', c: '#FFC83D', hi: '#FFE08A', lo: '#E0A21F', r1: '#2F62D6', r2: '#1C3F93', tagBg: '#FFC83D', tagInk: '#2B1A12' },
+      { name: 'Silver', when: 'Under [TIME]', c: '#C7CDD3', hi: '#E6EAEE', lo: '#9AA2AA', r1: '#2F62D6', r2: '#1C3F93', tagBg: '#C7CDD3', tagInk: '#2B1A12' },
+      { name: 'Bronze', when: 'Under [TIME]', c: '#D0814A', hi: '#E7A877', lo: '#A55E2E', r1: '#2F62D6', r2: '#1C3F93', tagBg: '#D0814A', tagInk: '#2B1A12' },
+      { name: 'Finished', when: 'Any time', c: '#5FA83A', hi: '#8BCB63', lo: '#3F7A24', r1: '#F08A3C', r2: '#A9501A', tagBg: '#5FA83A', tagInk: '#14260A' },
+    ];
+    return { swatches, stats, nodes, medals };
+  }
+}
+</script>
+</body>
+</html>

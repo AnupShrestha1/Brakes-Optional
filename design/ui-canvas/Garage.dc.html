@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Garage</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&amp;family=Barlow:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;--cut:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);--cut-s:polygon(7px 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%,0 7px);--hex:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)}
+</style>
+</helmet>
+<div style="width:1280px;height:720px;position:relative;overflow:hidden;font-family:Barlow,sans-serif;color:#F6EBDD">
+<div style="position:absolute;left:0;top:0"><dc-import name="Backdrop" hint-size="1280px,720px"></dc-import></div>
+<div style="position:absolute;inset:0;background:rgba(30,18,12,0.72)"></div>
+
+<!-- top bar -->
+<div style="position:absolute;left:40px;right:40px;top:32px;display:flex;align-items:center;justify-content:space-between">
+<div style="display:flex;align-items:center;gap:20px">
+<button style="border:2px solid #F6EBDD;border-bottom-width:5px;background:transparent;color:#F6EBDD;clip-path:var(--cut-s);padding:10px 18px 7px;font:italic 800 20px/1 'Barlow Condensed',sans-serif;text-transform:uppercase;cursor:pointer">Back</button>
+<h1 style="margin:0;font:italic 800 52px/1 'Barlow Condensed',sans-serif;text-transform:uppercase">Garage</h1>
+</div>
+<div style="display:flex;align-items:center;gap:10px;background:#2B1A12;clip-path:var(--cut-s);padding:10px 20px 10px 12px">
+<svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,1 21.5,6.5 21.5,17.5 12,23 2.5,17.5 2.5,6.5" fill="#FFC83D"></polygon><polygon points="12,1 21.5,6.5 12,12 2.5,6.5" fill="#FFE08A"></polygon><polygon points="12,12 21.5,17.5 12,23" fill="#E0A21F"></polygon></svg>
+<span style="font:700 28px/1 'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums">1,284</span>
+</div>
+</div>
+
+<!-- bike list -->
+<div style="position:absolute;left:40px;top:124px;width:280px;display:flex;flex-direction:column;gap:10px">
+<button style="text-align:left;border:0;background:#F08A3C;clip-path:var(--cut);padding:3px;cursor:pointer">
+<span style="display:flex;flex-direction:column;gap:6px;background:#2B1A12;clip-path:var(--cut);padding:14px 16px;color:#F6EBDD">
+<span style="font:700 12px/1 Barlow,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#F8B37A">Owned · Riding</span>
+<span style="font:800 24px/1 'Barlow Condensed',sans-serif;text-transform:uppercase">Starter bike</span>
+</span>
+</button>
+<button style="text-align:left;border:0;background:#3A2A20;clip-path:var(--cut);padding:13px 16px;display:flex;flex-direction:column;gap:7px;color:#C9B29A;cursor:pointer">
+<span style="display:flex;align-items:center;gap:6px;font:700 12px/1 Barlow,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#A8927E"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="1.5"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>Finish Rocky to buy</span>
+<span style="display:flex;justify-content:space-between;align-items:center;width:100%"><span style="font:800 22px/1 'Barlow Condensed',sans-serif;text-transform:uppercase">[Bike 2]</span><span style="display:flex;align-items:center;gap:5px;font:700 15px/1 'Barlow Condensed',sans-serif;color:#A8927E"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,1 21.5,6.5 21.5,17.5 12,23 2.5,17.5 2.5,6.5" fill="#8C7560"></polygon></svg>[PRICE]</span></span>
+</button>
+<button style="text-align:left;border:0;background:#3A2A20;clip-path:var(--cut);padding:13px 16px;display:flex;flex-direction:column;gap:7px;color:#C9B29A;cursor:pointer">
+<span style="display:flex;align-items:center;gap:6px;font:700 12px/1 Barlow,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#A8927E"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="1.5"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>Finish Jungle to buy</span>
+<span style="display:flex;justify-content:space-between;align-items:center;width:100%"><span style="font:800 22px/1 'Barlow Condensed',sans-serif;text-transform:uppercase">[Bike 3]</span><span style="display:flex;align-items:center;gap:5px;font:700 15px/1 'Barlow Condensed',sans-serif;color:#A8927E"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,1 21.5,6.5 21.5,17.5 12,23 2.5,17.5 2.5,6.5" fill="#8C7560"></polygon></svg>[PRICE]</span></span>
+</button>
+<button style="text-align:left;border:0;background:#3A2A20;clip-path:var(--cut);padding:13px 16px;display:flex;flex-direction:column;gap:7px;color:#C9B29A;cursor:pointer">
+<span style="display:flex;align-items:center;gap:6px;font:700 12px/1 Barlow,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#A8927E"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="1.5"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>Finish Cliffs to buy</span>
+<span style="display:flex;justify-content:space-between;align-items:center;width:100%"><span style="font:800 22px/1 'Barlow Condensed',sans-serif;text-transform:uppercase">[Bike 4]</span><span style="display:flex;align-items:center;gap:5px;font:700 15px/1 'Barlow Condensed',sans-serif;color:#A8927E"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,1 21.5,6.5 21.5,17.5 12,23 2.5,17.5 2.5,6.5" fill="#8C7560"></polygon></svg>[PRICE]</span></span>
+</button>
+<div style="font:500 13px/1.4 Barlow,sans-serif;color:#C9B29A">Each new mountain opens one new bike to buy. Names and prices are still open.</div>
+</div>
+
+<!-- bike on its platform -->
+<div style="position:absolute;left:350px;top:150px;width:440px;display:flex;flex-direction:column;align-items:center;gap:14px">
+<svg width="400" height="250" viewBox="0 0 380 238" role="img" aria-label="Starter bike">
+<polygon points="40,206 120,186 260,186 340,206 260,226 120,226" fill="#5A2A14"></polygon>
+<polygon points="40,206 120,186 260,186 340,206" fill="#7A3B1F"></polygon>
+<g fill="none" stroke-linecap="round" stroke-linejoin="round">
+<polygon points="138,130 130.2,159 109,180.2 80,188 51,180.2 29.8,159 22,130 29.8,101 51,79.8 80,72 109,79.8 130.2,101" stroke="#1A100B" stroke-width="12"></polygon>
+<polygon points="358,130 350.2,159 329,180.2 300,188 271,180.2 249.8,159 242,130 249.8,101 271,79.8 300,72 329,79.8 350.2,101" stroke="#1A100B" stroke-width="12"></polygon>
+<polygon points="124,130 118,152 102,168 80,174 58,168 42,152 36,130 42,108 58,92 80,86 102,92 118,108" stroke="#9AA0A6" stroke-width="2.5"></polygon>
+<polygon points="344,130 338,152 322,168 300,174 278,168 262,152 256,130 262,108 278,92 300,86 322,92 338,108" stroke="#9AA0A6" stroke-width="2.5"></polygon>
+<path d="M80 130L175 138L150 62L80 130M150 62L268 58M175 138L276 82" stroke="#B5532F" stroke-width="9"></path>
+<path d="M268 58L276 82L300 130M146 52L150 62M268 58L272 40L250 36" stroke="#7D3A22" stroke-width="7"></path>
+<path d="M175 138L186 158" stroke="#9AA0A6" stroke-width="5"></path>
+</g>
+<polygon points="124,50 166,47 160,58 132,58" fill="#2B1A12"></polygon>
+<polygon points="175,124 187,131 187,145 175,152 163,145 163,131" fill="#9AA0A6"></polygon>
+<polygon points="244,32 258,30 256,40 244,41" fill="#2B1A12"></polygon>
+</svg>
+<div style="display:flex;flex-direction:column;align-items:center;gap:4px">
+<div style="font:italic 800 40px/1 'Barlow Condensed',sans-serif;text-transform:uppercase">Starter bike</div>
+<div style="font:500 16px/1.4 Barlow,sans-serif;color:#E4D3BF">Heavy, rusty and honest. Everyone starts here.</div>
+</div>
+</div>
+
+<!-- stats and upgrades -->
+<div style="position:absolute;right:40px;top:124px;width:420px;box-sizing:border-box;background:#2B1A12;clip-path:var(--cut);padding:20px 22px;display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;justify-content:space-between;align-items:center">
+<div style="font:800 22px/1 'Barlow Condensed',sans-serif;text-transform:uppercase">Upgrades</div>
+<button style="border:2px solid #9C7C62;background:transparent;color:#F6EBDD;clip-path:var(--cut-s);padding:6px 12px;font:700 14px/1 'Barlow Condensed',sans-serif;text-transform:uppercase;cursor:pointer">Compare bikes</button>
+</div>
+<sc-for list="{{stats}}" as="st" hint-placeholder-count="3">
+<div style="display:flex;flex-direction:column;gap:7px;padding-top:12px;border-top:1px solid #4A3326">
+<div style="display:flex;justify-content:space-between;align-items:center">
+<span style="display:flex;flex-direction:column;gap:4px"><span style="font:700 19px/1 'Barlow Condensed',sans-serif;text-transform:uppercase">{{st.name}}</span><span style="font:500 13px/1.2 Barlow,sans-serif;color:#C9B29A">{{st.sub}}</span></span>
+<sc-if value="{{st.maxed}}" hint-placeholder-val="{{false}}">
+<span style="font:700 13px/1 'Barlow Condensed',sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#C9B29A;padding:7px 4px">At this bike's limit</span>
+</sc-if>
+<sc-if value="{{st.open}}" hint-placeholder-val="{{true}}">
+<button style="display:flex;align-items:center;gap:6px;border:0;border-bottom:4px solid #A9501A;background:#F08A3C;color:#2B1A12;clip-path:var(--cut-s);padding:6px 10px 4px;font:800 14px/1 'Barlow Condensed',sans-serif;text-transform:uppercase;cursor:pointer">Upgrade<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,1 21.5,6.5 21.5,17.5 12,23 2.5,17.5 2.5,6.5" fill="#2B1A12"></polygon></svg>[COST]</button>
+</sc-if>
+</div>
+<div style="display:flex;gap:5px">
+<sc-for list="{{st.pips}}" as="p" hint-placeholder-count="10">
+<div style="width:30px;height:16px;box-sizing:border-box;transform:skewX(-14deg);background:{{p.bg}};border:2px solid {{p.bd}}"></div>
+</sc-for>
+</div>
+</div>
+</sc-for>
+</div>
+
+<button style="position:absolute;right:40px;bottom:36px;border:0;border-bottom:6px solid #A9501A;background:#F08A3C;color:#2B1A12;clip-path:var(--cut-s);padding:16px 44px 12px;font:italic 800 28px/1 'Barlow Condensed',sans-serif;text-transform:uppercase;cursor:pointer">Ride</button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const pips = (base, up, cap) => Array.from({ length: 10 }, (_, i) =>
+      i < base ? { bg: '#F6EBDD', bd: '#F6EBDD' }
+      : i < base + up ? { bg: '#FFC83D', bd: '#FFC83D' }
+      : i < cap ? { bg: 'transparent', bd: '#9C7C62' }
+      : { bg: '#45302A', bd: '#45302A' });
+    const row = (name, base, up, cap, sub) => ({ name, sub, pips: pips(base, up, cap), maxed: base + up >= cap, open: base + up < cap });
+    return {
+      stats: [
+        row('Speed', 2, 1, 5, 'Top speed and acceleration'),
+        row('Control', 2, 2, 4, 'Steering and braking'),
+        row('Stability', 3, 0, 6, 'Landings: less twist, fewer crashes'),
+      ],
+    };
+  }
+}
+</script>
+</body>
+</html>

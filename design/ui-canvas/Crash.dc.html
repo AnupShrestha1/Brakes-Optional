@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Crash medical report</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&amp;family=Barlow:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;--cut:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);--cut-s:polygon(7px 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%,0 7px)}
+</style>
+</helmet>
+<div style="width:1280px;height:720px;position:relative;overflow:hidden;font-family:Barlow,sans-serif;color:#2B1A12">
+<div style="position:absolute;left:0;top:0"><dc-import name="Backdrop" hint-size="1280px,720px"></dc-import></div>
+<div style="position:absolute;inset:0;background:rgba(30,18,12,0.62)"></div>
+
+<div style="position:absolute;left:64px;top:56px;display:flex;flex-direction:column;gap:6px;color:#F6EBDD">
+<div style="font:700 14px/1 'Barlow Condensed',sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#F8B37A">Rocky · Route 2</div>
+<h1 style="margin:0;font:italic 800 64px/0.9 'Barlow Condensed',sans-serif;text-transform:uppercase">Wiped out</h1>
+</div>
+
+<!-- the report -->
+<div style="position:absolute;left:372px;top:84px;width:620px;transform:rotate(-1.2deg);background:#F6EBDD;clip-path:var(--cut);padding:28px 32px 24px;box-sizing:border-box;display:flex;flex-direction:column;gap:16px">
+<div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #2B1A12;padding-bottom:12px">
+<div>
+<div style="font:800 26px/1 'Barlow Condensed',sans-serif;text-transform:uppercase">Switchback General</div>
+<div style="font:600 13px/1.4 Barlow,sans-serif;color:#5A3420">Patient report · Bill #00417</div>
+</div>
+<div style="text-align:right;font:600 13px/1.5 Barlow,sans-serif;color:#5A3420">Patient: the rider<br>Cause: rock vs. front wheel</div>
+</div>
+
+<div style="display:flex;gap:24px">
+<div style="flex:1;display:flex;flex-direction:column">
+<div style="display:grid;grid-template-columns:24px minmax(0,1fr) 90px 80px;gap:8px;font:700 12px/1 'Barlow Condensed',sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#7A5A44;padding-bottom:8px"><span></span><span>Bone</span><span>Damage</span><span style="text-align:right">Cost</span></div>
+<sc-for list="{{injuries}}" as="j" hint-placeholder-count="4">
+<div style="display:grid;grid-template-columns:24px minmax(0,1fr) 90px 80px;gap:8px;align-items:center;padding:9px 0;border-top:1px dashed #B89C82;font:500 16px/1.2 Barlow,sans-serif">
+<span style="width:20px;height:20px;border-radius:50%;background:#C8372B;color:#FFFFFF;display:flex;align-items:center;justify-content:center;font:700 12px/1 Barlow,sans-serif">{{j.n}}</span>
+<span style="font-weight:600">{{j.bone}}</span>
+<span style="color:#5A3420">{{j.damage}}</span>
+<span style="text-align:right;font:700 18px/1 'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums">{{j.cost}}</span>
+</div>
+</sc-for>
+<div style="display:flex;justify-content:space-between;align-items:baseline;border-top:3px solid #2B1A12;margin-top:4px;padding-top:12px">
+<span style="font:800 20px/1 'Barlow Condensed',sans-serif;text-transform:uppercase">Total bill</span>
+<span style="font:italic 800 40px/1 'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums">$6,350</span>
+</div>
+</div>
+
+<svg width="132" height="230" viewBox="0 0 132 230" role="img" aria-label="Skeleton with three injuries marked" style="flex-shrink:0">
+<g fill="none" stroke="#2B1A12" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="66" cy="26" r="17"></circle>
+<path d="M66 43v84"></path>
+<path d="M40 58h52"></path>
+<path d="M40 58l-12 42-6 34"></path>
+<path d="M92 58l12 42 6 34"></path>
+<path d="M50 70h32M50 82h32M52 94h28"></path>
+<path d="M50 127h32"></path>
+<path d="M54 127l-6 48-2 44"></path>
+<path d="M78 127l6 48 2 44"></path>
+</g>
+<g fill="#C8372B" stroke="#F6EBDD" stroke-width="2">
+<circle cx="52" cy="58" r="10"></circle>
+<circle cx="110" cy="134" r="10"></circle>
+<circle cx="66" cy="132" r="10"></circle>
+</g>
+<g fill="#FFFFFF" font-family="Barlow, sans-serif" font-weight="700" font-size="12" text-anchor="middle">
+<text x="52" y="62">1</text><text x="110" y="138">2</text><text x="66" y="136">3</text>
+</g>
+</svg>
+</div>
+
+<div style="font:500 13px/1.4 Barlow,sans-serif;color:#5A3420">This bill is a joke. Your coins are untouched and your bike is already fixed.</div>
+
+<div style="position:absolute;right:40px;top:150px;transform:rotate(-14deg);border:4px solid rgba(200,55,43,0.85);color:rgba(200,55,43,0.85);padding:6px 14px;font:800 30px/1 'Barlow Condensed',sans-serif;letter-spacing:.06em;text-transform:uppercase">Not covered</div>
+</div>
+
+<div style="position:absolute;left:0;right:0;top:520px;display:flex;justify-content:center;gap:14px;padding-left:44px">
+<button style="width:350px;border:0;border-bottom:6px solid #A9501A;background:#F08A3C;color:#2B1A12;clip-path:var(--cut-s);padding:15px 0 11px;font:italic 800 24px/1 'Barlow Condensed',sans-serif;text-transform:uppercase;cursor:pointer">Continue from checkpoint</button>
+<button style="width:180px;border:2px solid #F6EBDD;border-bottom-width:6px;background:transparent;color:#F6EBDD;clip-path:var(--cut-s);padding:13px 0 7px;font:italic 800 24px/1 'Barlow Condensed',sans-serif;text-transform:uppercase;cursor:pointer">Main menu</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      injuries: [
+        { n: 1, bone: 'Left collarbone', damage: 'Fractured', cost: '$4,820' },
+        { n: 2, bone: 'Right wrist', damage: 'Sprained', cost: '$1,150' },
+        { n: 3, bone: 'Tailbone', damage: 'Bruised', cost: '$380' },
+        { n: '·', bone: 'Dignity', damage: 'Gone', cost: 'Free' },
+      ],
+    };
+  }
+}
+</script>
+</body>
+</html>
