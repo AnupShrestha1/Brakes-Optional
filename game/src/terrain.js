@@ -130,6 +130,41 @@ export function groundN(x, z, out, e = 0.08) {
   return out.set(-hx, 2 * e, -hz).normalize();
 }
 
+// ---------- trail surfaces ----------
+const SURF = ROUTE.features.filter((f) => f.type === 'sand' || f.type === 'garden');
+// the clean line through a rock garden, as a lateral offset from the trail centre
+export function gardenLine(f, s) { return 1.7 * Math.sin(((s - f.s) / f.len) * Math.PI * 1.6 + f.s * 0.37); }
+const GARDEN_CLEAR = 0.75; // half-width of the clean line
+// grip: 1 = normal, lower = loose. rough: 1 = rattling over a rock garden.
+export function surfaceAt(x, z, out) {
+  out.grip = 1; out.rough = 0;
+  const s = -z;
+  for (const f of SURF) {
+    if (s < f.s || s > f.s + f.len) continue;
+    const d = lateral(x, z);
+    if (Math.abs(d) > W + 0.6) continue;
+    if (f.type === 'sand') out.grip = 0.35;
+    else if (Math.abs(d - gardenLine(f, s)) > GARDEN_CLEAR) out.rough = 1;
+  }
+  return out;
+}
+function surfaceKind(s, d) {
+  for (const f of SURF) {
+    if (s < f.s || s > f.s + f.len || Math.abs(d) > W + 0.3) continue;
+    if (f.type === 'sand') return 'sand';
+    return Math.abs(d - gardenLine(f, s)) > GARDEN_CLEAR ? 'garden' : null;
+  }
+  return null;
+}
+
+// logs across the trail: lateral span [d0, d1], radius r
+export const LOG_R = 0.3;
+export const logs = ROUTE.features.filter((f) => f.type === 'log').map((f) => ({
+  s: f.s,
+  d0: f.full ? -W - 1 : f.side > 0 ? W - 4.6 : -W - 1,
+  d1: f.full ? W + 1 : f.side > 0 ? W + 1 : -W + 4.6,
+}));
+
 // ---------- obstacles ----------
 export const obstacles = []; // { x, z, s, r, top }, sorted by s
 export function obstaclesNear(s, range, out) {
@@ -144,6 +179,8 @@ export function obstaclesNear(s, range, out) {
 const C = (h) => new THREE.Color(h);
 const PAL = {
   sand: [C('#EBAA70'), C('#E8A56B'), C('#EEB079')],
+  loose: [C('#F6D79E'), C('#F3CF90'), C('#F8DDA8')],
+  gravel: [C('#C98A5E'), C('#BF8056'), C('#CF9468')],
   sandEdge: [C('#D9955E'), C('#D38E58')],
   ramp: [C('#F2BC85'), C('#F0B67E')],
   lip: C('#B8743F'),
@@ -160,6 +197,9 @@ function faceColor(cx, cy, cz, ny, out) {
   if (ad < W - 0.15) {
     const off = sample(TO, s);
     if (ny < 0.8 && off > 0.05) return out.copy(PAL.lip);
+    const k = surfaceKind(s, lateral(cx, cz));
+    if (k === 'sand') return out.copy(pick(PAL.loose));
+    if (k === 'garden') return out.copy(pick(PAL.gravel));
     return out.copy(off > 0.05 ? pick(PAL.ramp) : pick(PAL.sand));
   }
   if (ad < W + 0.7) return out.copy(pick(PAL.sandEdge));
@@ -182,6 +222,7 @@ function buildTerrainMesh(scene) {
     if (f.type === 'kicker') rowSet.push(f.s - f.len, f.s - f.len * 0.5, f.s - f.len * 0.2, f.s, f.s + 0.5);
     if (f.type === 'drop') rowSet.push(f.s, f.s + 0.5);
     if (f.type === 'rollers') for (let k = 0; k <= f.n * 4; k++) rowSet.push(f.s + (f.len * k) / (f.n * 4));
+    if (f.type === 'sand' || f.type === 'garden') for (let s = f.s; s <= f.s + f.len; s += 1.25) rowSet.push(s);
   }
   rowSet.sort((a, b) => a - b);
   const rows = [];
@@ -242,7 +283,8 @@ function buildProps(scene) {
   const rockMat = new THREE.MeshLambertMaterial({ flatShading: true });
   const rockCols = ['#C06733', '#A9562C', '#D27540', '#9A4B24', '#B4663A', '#8C4421'].map(C);
   const rocks = [];
-  const keepClear = (s) => ROUTE.features.some((f) => s > (f.type === 'kicker' ? f.s - f.len - 4 : f.s - 4) && s < f.s + 22)
+  const keepClear = (s) => ROUTE.features.some((f) => s > (f.type === 'kicker' ? f.s - f.len - 4 : f.s - 4)
+      && s < (f.type === 'sand' || f.type === 'garden' ? f.s + f.len + 4 : f.s + 22))
     || ROUTE.checkpoints.some((c) => Math.abs(s - c) < 10);
 
   for (let i = 0; i < 520; i++) {
@@ -293,40 +335,104 @@ function buildProps(scene) {
     obstacles.push({ x: t.x, z: t.z, s: t.s, r: 0.35, top: t.y + t.h });
   });
   for (const m of [trunk, crown]) { m.castShadow = true; scene.add(m); }
+}
 
-  obstacles.sort((a, b) => a.s - b.s);
+// point on the ground at trail distance s, lateral offset d
+function trailPoint(s, d, out) {
+  const sl = pathSlope(s), x = pathX(s) + d * Math.sqrt(1 + sl * sl), z = -s;
+  return out.set(x, groundH(x, z), z);
+}
+
+// boulders, logs and rock gardens on the trail itself
+function buildTrailObstacles(scene) {
+  const rand = rng(99);
+  const p = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), sc = new THREE.Vector3();
+  const q = new THREE.Quaternion(), e = new THREE.Euler(), m4 = new THREE.Matrix4();
+  const rockMat = new THREE.MeshLambertMaterial({ flatShading: true });
+
+  // boulders
+  const bouldersF = ROUTE.features.filter((f) => f.type === 'boulder');
+  const bGeo = new THREE.IcosahedronGeometry(1, 0);
+  const bMesh = new THREE.InstancedMesh(bGeo, rockMat, bouldersF.length);
+  bouldersF.forEach((f, i) => {
+    trailPoint(f.s, f.d, p);
+    q.setFromEuler(e.set(rand() * 0.3, rand() * 6.28, rand() * 0.3));
+    m4.compose(a.set(p.x, p.y + f.r * 0.45, p.z), q, sc.set(f.r * 1.05, f.r * 0.9, f.r));
+    bMesh.setMatrixAt(i, m4); bMesh.setColorAt(i, C(['#B4663A', '#A9562C', '#C06733'][i % 3]));
+    obstacles.push({ x: p.x, z: p.z, s: f.s, r: f.r * 0.95, top: p.y + f.r * 1.3 });
+  });
+  bMesh.castShadow = true; bMesh.receiveShadow = true; scene.add(bMesh);
+
+  // logs
+  const logMat = new THREE.MeshLambertMaterial({ color: '#7A4A2B', flatShading: true });
+  const endMat = new THREE.MeshLambertMaterial({ color: '#D9A46C', flatShading: true });
+  for (const L of logs) {
+    trailPoint(L.s, L.d0, a); trailPoint(L.s, L.d1, b);
+    const len = a.distanceTo(b);
+    const g = new THREE.CylinderGeometry(LOG_R, LOG_R * 1.08, len, 7, 1);
+    const mesh = new THREE.Mesh(g, [logMat, endMat, endMat]);
+    mesh.position.copy(a).add(b).multiplyScalar(0.5); mesh.position.y += LOG_R * 0.85;
+    mesh.quaternion.setFromUnitVectors(p.set(0, 1, 0), sc.subVectors(b, a).normalize());
+    mesh.rotateY(rand() * 6.28);
+    mesh.castShadow = true; mesh.receiveShadow = true;
+    scene.add(mesh);
+  }
+
+  // rock gardens: lots of small rocks, none on the clean line
+  const gardens = ROUTE.features.filter((f) => f.type === 'garden');
+  const small = [];
+  for (const f of gardens) {
+    const n = Math.round(f.len * 9);
+    for (let i = 0; i < n; i++) {
+      const s = f.s + rand() * f.len, d = (rand() * 2 - 1) * (W - 0.1);
+      if (Math.abs(d - gardenLine(f, s)) < GARDEN_CLEAR + 0.15) continue;
+      small.push({ s, d, r: 0.1 + rand() * 0.16 });
+    }
+  }
+  const sMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), rockMat, small.length);
+  const cols = ['#9A4B24', '#B4663A', '#8C4421', '#C06733'].map(C);
+  small.forEach((k, i) => {
+    trailPoint(k.s, k.d, p);
+    q.setFromEuler(e.set(rand() * 3, rand() * 6.28, rand() * 3));
+    m4.compose(p.setY(p.y + k.r * 0.3), q, sc.set(k.r * 1.2, k.r * 0.8, k.r));
+    sMesh.setMatrixAt(i, m4); sMesh.setColorAt(i, cols[i % cols.length]);
+  });
+  sMesh.castShadow = true; scene.add(sMesh);
 }
 
 function buildGates(scene) {
   const post = new THREE.MeshLambertMaterial({ color: '#3A2418', flatShading: true });
   const flag = new THREE.MeshLambertMaterial({ color: '#F08A3C', flatShading: true, side: THREE.DoubleSide });
   const bone = new THREE.MeshLambertMaterial({ color: '#F6EBDD', flatShading: true, side: THREE.DoubleSide });
+  const GS = 1.85; // gate scale: posts, flags and banner are drawn big so checkpoints read from far off
   const flagGeo = new THREE.BufferGeometry();
-  flagGeo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, -0.55, 0, 0.9, -0.27, 0], 3));
+  flagGeo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, -0.55 * GS, 0, 0.9 * GS, -0.27 * GS, 0], 3));
   flagGeo.computeVertexNormals();
   ROUTE.checkpoints.forEach((s, idx) => {
     const finish = idx === ROUTE.checkpoints.length - 1;
     const sl = pathSlope(s), k = Math.sqrt(1 + sl * sl), heading = Math.atan(sl);
+    // the finish banner sits well above the chase camera (about 7 m up) so it never fills the screen
+    const postH = (finish ? 5.4 : 3.2) * GS, spread = W + 1.4;
     for (const side of [-1, 1]) {
-      const d = side * (W + 0.9);
+      const d = side * spread;
       const x = pathX(s) + d * k, z = -s, y = groundH(x, z);
-      const pm = new THREE.Mesh(new THREE.BoxGeometry(0.16, finish ? 4.6 : 3.2, 0.16), post);
-      pm.position.set(x, y + (finish ? 2.3 : 1.6), z); pm.castShadow = true; scene.add(pm);
+      const pm = new THREE.Mesh(new THREE.BoxGeometry(0.16 * GS, postH, 0.16 * GS), post);
+      pm.position.set(x, y + postH / 2, z); pm.castShadow = true; scene.add(pm);
       if (!finish) {
         const f = new THREE.Mesh(flagGeo, flag);
-        f.position.set(x, y + 3.15, z); f.rotation.y = -heading + (side > 0 ? 0 : Math.PI); scene.add(f);
+        f.position.set(x, y + postH - 0.05, z); f.rotation.y = -heading + (side > 0 ? 0 : Math.PI); scene.add(f);
       }
     }
     if (finish) {
       const x = pathX(s), z = -s, y = trailY(s);
-      const beam = new THREE.Mesh(new THREE.BoxGeometry((W + 0.9) * 2 * k, 0.6, 0.2), bone);
-      beam.position.set(x, y + 4.4, z); beam.rotation.y = -heading; beam.castShadow = true; scene.add(beam);
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(spread * 2 * k, 0.6 * GS, 0.2 * GS), bone);
+      beam.position.set(x, y + postH - 0.3 * GS, z); beam.rotation.y = -heading; beam.castShadow = true; scene.add(beam);
     }
     // painted line across the trail
     const pts = [], segs = 8;
     for (let i = 0; i <= segs; i++) {
       const d = -W + (2 * W * i) / segs;
-      for (const ds of [-0.3, 0.3]) {
+      for (const ds of [-0.3 * GS, 0.3 * GS]) {
         const ss = s + ds, sl2 = pathSlope(ss);
         const x = pathX(ss) + d * Math.sqrt(1 + sl2 * sl2), z = -ss;
         pts.push(x, groundH(x, z) + 0.03, z);
@@ -361,6 +467,8 @@ export function buildWorld(scene) {
   const sky = buildSky(scene);
   buildTerrainMesh(scene);
   buildProps(scene);
+  buildTrailObstacles(scene);
+  obstacles.sort((a, b) => a.s - b.s);
   buildGates(scene);
   return { sky };
 }

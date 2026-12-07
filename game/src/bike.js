@@ -2,7 +2,7 @@
 // limited air control, landing judgement (clean / front-wheel twist / crash).
 
 import * as THREE from '../../vendor/three.module.min.js';
-import { groundH, groundN, pathX, pathHeading, lateral, obstaclesNear } from './terrain.js';
+import { groundH, groundN, pathX, pathHeading, lateral, obstaclesNear, surfaceAt, logs, LOG_R } from './terrain.js';
 
 export const P = {
   g: 9.8,
@@ -13,6 +13,10 @@ export const P = {
   roll: 0.25,        // rolling resistance, m/s²
   drag: 0.0038,      // air drag coefficient (a = drag·v²); caps top speed near 26-30 m/s on the steep grade
   grip: 7,           // how fast sideways slip dies, 1/s
+  sideHold: 4,       // tyres resist this much sideways pull from camber before sliding, m/s²
+  sandDrag: 2.2,     // extra slow-down in loose sand, m/s²
+  roughDrag: 4.5,    // extra slow-down rattling through a rock garden, m/s²
+  logCrash: 9,       // hitting a log faster than this is a crash, m/s
   turn: 1.5,         // steering rate at low speed, rad/s
   turnFall: 0.04,    // steering rate falls off with speed
   steerEase: 4.5,    // how quickly the bars follow the input, 1/s (lower = calmer)
@@ -28,6 +32,7 @@ export const P = {
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const _n = new THREE.Vector3(), _f = new THREE.Vector3(), _r = new THREE.Vector3(), _g = new THREE.Vector3();
 const _near = [];
+const _surf = { grip: 1, rough: 0 };
 
 export class Bike {
   constructor() {
@@ -46,6 +51,7 @@ export class Bike {
     this.pitchVel = 0;
     this.lean = 0; this.steerSm = 0; this.yawRate = 0;
     this.bars = 0;
+    this.surfGrip = 1; this.rough = 0;
     this.airborne = false; this.airTime = 0; this.gap = 0;
     this.crashed = null;
     this.crank = 0; this.pedaling = false; this.braking = false;
@@ -74,10 +80,26 @@ export class Bike {
     if (this.crashed) return;
     this.steerSm += (inp.steer - this.steerSm) * Math.min(1, dt * P.steerEase);
     this.pedaling = inp.pedal; this.braking = inp.brake;
+    const s0 = -this.pos.z;
 
     if (!this.airborne) this.stepGround(dt, inp);
     else this.stepAir(dt, inp);
     if (this.crashed) return;
+
+    // logs across the trail: clear them in the air, or roll into them slowly to bump over
+    const s1 = -this.pos.z;
+    for (const L of logs) {
+      if (L.s <= s0 || L.s > s1) continue;
+      const d = lateral(this.pos.x, this.pos.z);
+      if (d < L.d0 - 0.3 || d > L.d1 + 0.3) continue;
+      if (this.pos.y - groundH(this.pos.x, this.pos.z) > LOG_R * 1.7) continue; // sailing over it
+      if (this.speed > P.logCrash) { this.crash('log'); return; }
+      this.vel.multiplyScalar(0.55);
+      this.vel.y = Math.max(this.vel.y, 0) + 2.6;
+      this.pos.y = groundH(this.pos.x, this.pos.z) + LOG_R * 1.7;
+      this.airborne = true; this.airTime = 0; this.pitchVel = 2.5;
+      this.events.push({ type: 'bump' });
+    }
 
     // rocks and trees
     const sp = this.speed;
@@ -97,6 +119,8 @@ export class Bike {
   }
 
   stepGround(dt, inp) {
+    surfaceAt(this.pos.x, this.pos.z, _surf);
+    this.surfGrip = _surf.grip; this.rough = _surf.rough;
     // sample the ground just behind the contact so a lip or ledge ahead never tilts the frame
     groundN(this.pos.x - this.fwdX() * 0.1, this.pos.z - this.fwdZ() * 0.1, _n);
     _f.set(this.fwdX(), 0, this.fwdZ());
@@ -105,12 +129,15 @@ export class Bike {
     let vf = this.vel.dot(_f), vr = this.vel.dot(_r);
 
     _g.set(0, -P.g, 0); _g.addScaledVector(_n, -_g.dot(_n));
-    vf += _g.dot(_f) * dt; vr += _g.dot(_r) * dt;
+    vf += _g.dot(_f) * dt;
+    // tyres hold sideways on camber; only the part beyond their grip (or on loose ground) slides
+    const gr = _g.dot(_r), hold = P.sideHold * this.surfGrip;
+    if (Math.abs(gr) > hold) vr += (gr - Math.sign(gr) * hold) * dt;
     if (inp.pedal) vf += P.accel * clamp(1 - vf / P.pedalTop, 0, 1) * dt;
     if (inp.brake) { const d = P.brake * dt; vf = Math.abs(vf) <= d ? 0 : vf - Math.sign(vf) * d; }
-    const res = (P.roll + P.drag * vf * vf) * dt;
+    const res = (P.roll + P.drag * vf * vf + P.sandDrag * (1 - this.surfGrip) + P.roughDrag * this.rough) * dt;
     vf -= Math.sign(vf) * Math.min(Math.abs(vf), res);
-    vr *= Math.exp(-P.grip * dt);
+    vr *= Math.exp(-P.grip * this.surfGrip * dt);
 
     // front wheel knocked sideways by a bad landing
     if (this.bars !== 0) {
@@ -143,6 +170,7 @@ export class Bike {
       if (vn < 0.6) this.vel.addScaledVector(_n, -vn);
       const gp = this.groundPitch();
       this.pitch += clamp(gp - this.pitch, -3 * dt, 3 * dt); // wheels roll over edges, the frame doesn't snap
+      if (this.rough) this.pitch += (Math.random() - 0.5) * 0.08 * Math.min(1, sp / 6); // rattling over rocks
       // riding straight into a steep face (not off one)
       if (_n.y < 0.5 && sp > 6 && (_n.x * this.vel.x + _n.z * this.vel.z) / (sp || 1) < -0.5) this.crash('wall');
     } else {
@@ -153,6 +181,7 @@ export class Bike {
   }
 
   stepAir(dt, inp) {
+    this.rough = 0;
     const sp = this.speed;
     this.vel.y -= P.gAir * dt;
     this.vel.multiplyScalar(1 - P.drag * sp * dt);

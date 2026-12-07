@@ -8,6 +8,7 @@ import { BikeModel } from './bikeModel.js';
 import { Rider, J } from './rider.js';
 import { Input } from './input.js';
 import { Hud } from './hud.js';
+import { Coins } from './coins.js';
 
 const STEP = 1 / 120;
 const CPS = ROUTE.checkpoints;
@@ -38,6 +39,7 @@ const world = T.buildWorld(scene);
 const bike = new Bike();
 const model = new BikeModel(scene);
 const rider = new Rider(scene);
+const coins = new Coins(scene);
 const touchDevice = matchMedia('(pointer: coarse)').matches;
 const input = new Input();
 const hud = new Hud(touchDevice);
@@ -54,8 +56,9 @@ addEventListener('resize', resize); resize();
 
 // ---------- save ----------
 const SAVE_KEY = 'bo-slice-v1';
-const save = Object.assign({ best: [], unlocked: 0, rides: 0 }, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'));
+const save = Object.assign({ best: [], unlocked: 0, rides: 0, coins: 0 }, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'));
 const persist = () => localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+addEventListener('pagehide', persist);
 
 // ---------- game state ----------
 const G = {
@@ -63,7 +66,10 @@ const G = {
   t: 0,                  // ride clock
   stretch: 0,            // stretch being ridden (from CPS[stretch] to CPS[stretch+1])
   stretchStart: null,    // clock time the stretch timer started; null = waiting for first input
-  run: [],               // this run's result per stretch {time, medal}
+  run: [],               // this run's result per stretch {time, medal, coins, mult, earned}
+  runCoins: [],          // coins picked up per stretch this run (already banked)
+  finishBonus: 0,
+  pops: [],              // coins grabbed since the last frame, for the "+1" pop
   crashT: 0,
   slow: 1,
   prevState: null,
@@ -79,6 +85,9 @@ function spawnAt(cp) {
   bike.spawn(CPS[cp] + 1.5);
   G.stretch = cp; G.stretchStart = null; G.state = 'ride';
   if (cp === 0) G.run = [];
+  for (let i = cp; i < LAST; i++) G.runCoins[i] = 0;
+  coins.reset();
+  hud.setCoins(save.coins);
   rider.rag = null; model.rag = null;
   model.updateRiding(bike, 0);
   rider.poseFromBike(bike, model, 1);
@@ -94,30 +103,40 @@ function reachCheckpoint() {
   const i = G.stretch;
   const time = G.t - (G.stretchStart ?? G.t);
   const medal = medalFor(i, time);
-  G.run[i] = { time, medal };
+  // the medal multiplies the coins picked up on this stretch; the base coins are already banked
+  const got = G.runCoins[i] || 0, mult = ROUTE.coinMult[medal || 'none'], earned = Math.round(got * mult);
+  save.coins += earned - got;
+  hud.setCoins(save.coins);
+  G.run[i] = { time, medal, coins: got, mult, earned };
   const b = save.best[i];
   if (!b || time < b.time) save.best[i] = { time, medal };
   G.stretch++;
   G.stretchStart = G.t;  // rolling through keeps your speed: the head start is yours
   if (G.stretch < LAST) save.unlocked = Math.max(save.unlocked, G.stretch);
   persist();
-  hud.toast(G.stretch, medal, time);
+  hud.toast(G.stretch, medal, time, mult);
   if (G.stretch === LAST) finish();
 }
 
 function finish() {
   G.state = 'finished';
   G.finishT = 0;
+  // finishing the route multiplies what the ridden stretches earned
+  const sum = G.run.reduce((a, r) => a + (r ? r.earned : 0), 0);
+  G.finishBonus = Math.round(sum * (ROUTE.finishMult - 1));
+  save.coins += G.finishBonus;
+  persist();
 }
 
 function startCrash() {
   G.state = 'crashing'; G.crashT = 0; G.stats.crashes++;
+  persist();
   const kind = bike.crashed.kind;
   model.startRagdoll(bike, kind, STEP);
   rider.startRagdoll(bike, kind, STEP);
 }
 
-const CAUSES = { rock: 'rock vs. front wheel', wall: 'canyon wall vs. face', overBars: 'ground vs. front wheel', landing: 'ground vs. tailbone', lost: 'gravity, mostly' };
+const CAUSES = { log: 'log vs. front wheel', rock: 'rock vs. front wheel', wall: 'canyon wall vs. face', overBars: 'ground vs. front wheel', landing: 'ground vs. tailbone', lost: 'gravity, mostly' };
 function crashReport() {
   const items = rider.injuries();
   if (!items.length) items.push({ bone: 'Pride', damage: 'Bruised', cost: 90 });
@@ -154,6 +173,13 @@ function stepRide(h) {
   if (G.stretchStart === null && (inp.pedal || inp.steer || bike.speed > 0.5)) { G.stretchStart = G.t; if (save.rides > 2) hud.hideHint(); }
   bike.step(h, inp);
   G.t += h;
+  const got = coins.collect(bike);
+  if (got.length) {
+    save.coins += got.length;
+    G.runCoins[G.stretch] = (G.runCoins[G.stretch] || 0) + got.length;
+    hud.setCoins(save.coins);
+    for (const c of got) G.pops.push(c);
+  }
   for (const e of bike.events) {
     if (e.type === 'land' || e.type === 'twist') G.stats.landings.push(bike.lastLanding);
     if (e.type === 'twist') { G.stats.twists++; hud.flash('Wheel knocked!'); }
@@ -196,6 +222,11 @@ function updateCamera(dt) {
   cy = Math.max(cy, T.groundH(cx, cz) + 2.5);
   camera.position.set(cx, cy, cz);
   camera.lookAt(camState.target);
+  // rattle through rock gardens
+  if (G.state === 'ride' && bike.rough) {
+    const k = 0.05 * Math.min(1, bike.speed / 8);
+    camera.position.x += (Math.random() - 0.5) * k; camera.position.y += (Math.random() - 0.5) * k;
+  }
   sun.position.copy(camState.target).addScaledVector(SUN_DIR, 80);
   sun.target.position.copy(camState.target);
   world.sky.position.copy(camera.position);
@@ -203,6 +234,7 @@ function updateCamera(dt) {
 
 // ---------- loop ----------
 let last = performance.now(), acc = 0;
+const _pop = new THREE.Vector3();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (G.state === 'ride') {
@@ -228,9 +260,15 @@ function frame(now) {
     acc += dt;
     while (acc >= STEP) { bike.step(STEP, { steer: 0, pedal: false, brake: true, pitch: 0 }); bike.events.length = 0; acc -= STEP; }
     if (!bike.crashed) { model.updateRiding(bike, dt); rider.poseFromBike(bike, model, dt); }
-    if (G.finishT > 1.6) { G.state = 'results'; hud.showResults(G.run, save.best, { again: () => spawnAt(0), menu: showMenu }); }
+    if (G.finishT > 1.6) { G.state = 'results'; hud.showResults(G.run, save.best, G.finishBonus, save.coins, { again: () => spawnAt(0), menu: showMenu }); }
   }
+  coins.update(dt);
   updateCamera(dt);
+  if (G.pops.length) {
+    _pop.copy(bike.pos); _pop.y += 1.4; _pop.project(camera);
+    hud.coinPop((_pop.x * 0.5 + 0.5) * innerWidth, (-_pop.y * 0.5 + 0.5) * innerHeight, G.pops.length);
+    G.pops.length = 0;
+  }
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
@@ -243,9 +281,20 @@ showMenu();
 requestAnimationFrame(frame);
 
 // ---------- test harness ----------
+// the line the bot aims for: around boulders, through log gaps, along a rock garden's clean line
+// (s = where the bike is, la = look-ahead; the bot holds a line until it is past the obstacle)
+function botLine(s, la) {
+  for (const f of ROUTE.features) {
+    if (f.type === 'garden' && s + la >= f.s - 3 && s <= f.s + f.len) return T.gardenLine(f, Math.min(f.s + f.len, Math.max(f.s, s + la * 0.4)));
+    if (f.type === 'boulder' && s > f.s - f.r - la - 12 && s < f.s + f.r + 1) return f.d + (f.d > 0 ? -1 : 1) * (f.r + 1.3);
+    if (f.type === 'log' && !f.full && s > f.s - la - 12 && s < f.s + 1) return f.side > 0 ? -T.W + 1.3 : T.W - 1.3;
+  }
+  return 0;
+}
 function botInput() {
   const s = bike.s, la = 8 + bike.speed * 0.5;
-  const tx = T.pathX(s + la), tz = -(s + la);
+  const sl = T.pathSlope(s + la), d = botLine(s, la);
+  const tx = T.pathX(s + la) + d * Math.sqrt(1 + sl * sl), tz = -(s + la);
   const want = Math.atan2(tx - bike.pos.x, -(tz - bike.pos.z));
   // steer from where the bike is actually going, not where it points, and lead the slow bars
   const travel = Math.atan2(bike.vel.x, -bike.vel.z);
@@ -270,6 +319,7 @@ window.__bo = {
       else break;
     }
     if (G.state === 'ride') { model.updateRiding(bike, STEP); rider.poseFromBike(bike, model, STEP); }
+    G.pops.length = 0;
     return this.summary();
   },
   summary() {
@@ -279,6 +329,7 @@ window.__bo = {
       run: G.run.map((r) => r && `${r.time.toFixed(1)}s ${r.medal || '-'}`),
       landings: ls.length, worst: ls.length ? +Math.max(...ls.map((l) => l.score)).toFixed(2) : 0,
       twists: G.stats.twists, crashes: G.stats.crashes, crash: bike.crashed && bike.crashed.kind,
+      coins: save.coins, runCoins: G.runCoins.slice(), finishBonus: G.finishBonus,
     };
   },
 };

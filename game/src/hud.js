@@ -1,6 +1,7 @@
 // DOM overlay: in-ride HUD, menu, pause, crash report and results. Follows the "Sunbaked low-poly" UI kit.
 
 import { ROUTE, CP_NAMES } from './route.js';
+import { COIN_SVG } from './coins.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const MEDAL_COL = { gold: ['#FFC83D', '#FFE08A', '#E0A21F'], silver: ['#C7CDD3', '#E6EAEE', '#9AA2AA'], bronze: ['#D0814A', '#E7A877', '#A55E2E'] };
@@ -23,9 +24,11 @@ export class Hud {
     this.el.innerHTML = `
       <button class="icon pause" aria-label="Pause"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M9 5v14M15 5v14"/></svg></button>
       <div class="progress panel"><div class="ptop"><span class="pname">${ROUTE.mountain} · ${ROUTE.name}</span><span class="pcp"></span></div><div class="strip"></div></div>
+      <div class="coins panel">${COIN_SVG(28)}<span class="cval">0</span></div>
+      <div class="pops"></div>
       <div class="timerbox"><div class="timer panel">${watch}<span class="tlabel"></span><span class="tval">0:00.0</span></div><div class="target panel"></div></div>
       <div class="toastwrap"></div>
-      <div class="hint panel"><div><b>A</b><b>D</b> steer</div><div><b>W</b> hold to pedal</div><div><b>S</b> hold to brake</div><div class="sub">In the air: W / S tip the nose down / up</div></div>
+      <div class="hint panel"><div><b>A</b><b>D</b> steer</div><div><b>W</b> hold to pedal</div><div><b>S</b> hold to brake</div><div class="sub">In the air: W / S tip the nose up / down</div></div>
       <div class="touchpad">
         <button data-touch="brake" class="tb brake"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>Brake</button>
         <button data-touch="pedal" class="tb pedal"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18l7-12 7 12"/></svg>Pedal</button>
@@ -38,6 +41,7 @@ export class Hud {
     this.toastWrap = $('.toastwrap', this.el);
     this.hint = $('.hint', this.el);
     this.pauseBtn = $('.pause', this.el);
+    this.cval = $('.cval', this.el); this.pops = $('.pops', this.el);
     this.overlay = $('#overlay');
     this.lastStrip = '';
   }
@@ -80,12 +84,25 @@ export class Hud {
     if (html !== this.lastTarget) { this.target.innerHTML = html; this.lastTarget = html; }
   }
 
-  toast(cpIdx, medal, time) {
+  setCoins(n) { this.cval.textContent = n.toLocaleString(); }
+
+  // "+1" floating up from the bike at screen position (x, y)
+  coinPop(x, y, n) {
+    const p = document.createElement('div');
+    p.className = 'cpop';
+    p.style.left = `${x}px`; p.style.top = `${y}px`;
+    p.innerHTML = `+${n}${COIN_SVG(22)}`;
+    this.pops.appendChild(p);
+    setTimeout(() => p.remove(), 800);
+  }
+
+  toast(cpIdx, medal, time, mult) {
     const t = document.createElement('div');
     t.className = 'toast';
     const name = CP_NAMES[cpIdx];
+    const x = mult > 1 ? `<span class="mx">×${mult}</span>` : '';
     t.innerHTML = `<div class="tg"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>${name}</div>` +
-      (medal ? `<div class="tm" style="background:${MEDAL_COL[medal][1]}">${medalSvg(medal, 20)}${cap(medal)}<span>${fmt(time)}</span></div>` : `<div class="tm none">${fmt(time)}</div>`);
+      (medal ? `<div class="tm" style="background:${MEDAL_COL[medal][1]}">${medalSvg(medal, 20)}${cap(medal)}${x}<span>${fmt(time)}</span></div>` : `<div class="tm none">${fmt(time)}</div>`);
     this.toastWrap.innerHTML = '';
     this.toastWrap.appendChild(t);
     setTimeout(() => t.classList.add('out'), 2200);
@@ -147,7 +164,7 @@ export class Hud {
           <div class="ihead"><span></span><span>Bone</span><span>Damage</span><span>Cost</span></div>
           ${rows}
           <div class="total"><span>Total bill</span><b>$${report.total.toLocaleString()}</b></div>
-          <div class="small">This bill is a joke. Your bike is already fixed.</div>
+          <div class="small">This bill is a joke. Your coins are untouched and your bike is already fixed.</div>
           <div class="stamp">Not covered</div>
         </div>
         <div class="cont">
@@ -165,20 +182,31 @@ export class Hud {
     $('.menu', o).onclick = cbs.menu;
   }
 
-  showResults(run, best, cbs) {
-    const rows = Array.from({ length: ROUTE.medals.length }, (_, i) => run[i]).map((r, i) => {
-      const n = ROUTE.medals.length;
+  showResults(run, best, finishBonus, wallet, cbs) {
+    const n = ROUTE.medals.length;
+    let sum = 0;
+    const rows = Array.from({ length: n }, (_, i) => run[i]).map((r, i) => {
       const lab = `${i === 0 ? 'Start' : i} → ${i === n - 1 ? 'Finish' : i + 1}`;
-      if (!r) return `<div class="rrow dim"><span>${lab}</span><span class="muted">Not ridden this run</span><span></span><span></span></div>`;
+      if (!r) return `<div class="rrow dim"><span>${lab}</span><span class="muted">Not ridden this run</span><span></span><span></span><span></span><span></span></div>`;
+      sum += r.earned;
       const nb = best[i] && best[i].time === r.time ? '<span class="nb">Best</span>' : '';
-      return `<div class="rrow"><span>${lab}</span><span class="med">${r.medal ? medalSvg(r.medal, 22) + `<b style="color:${MEDAL_COL[r.medal][0]}">${cap(r.medal)}</b>` : '<span class="muted">No medal</span>'}</span><span class="time">${fmt(r.time)}</span>${nb}</div>`;
+      return `<div class="rrow"><span>${lab}</span><span class="med">${r.medal ? medalSvg(r.medal, 22) + `<b style="color:${MEDAL_COL[r.medal][0]}">${cap(r.medal)}</b>` : '<span class="muted">No medal</span>'}</span>` +
+        `<span class="time">${fmt(r.time)}${nb}</span><span class="cn">${COIN_SVG(16)}${r.coins}</span><span class="mx">×${r.mult}</span><span class="earn">${r.earned}</span></div>`;
     }).join('');
+    const total = sum + finishBonus;
     const o = this.open(`
       <div class="results">
         <div class="ctop"><div class="kicker">${ROUTE.mountain} · ${ROUTE.name}</div><h1>Route complete</h1></div>
-        <div class="panel rtable"><div class="rrow head"><span>Stretch</span><span>Medal</span><span>Time</span><span></span></div>${rows}
-          <div class="small muted">Coins and medal multipliers come in a later build.</div></div>
-        <div class="rbtns"><button class="btn primary again">Ride again</button><button class="btn ghost menu">Main menu</button></div>
+        <div class="rgrid">
+          <div class="panel rtable"><div class="rrow head"><span>Stretch</span><span>Medal</span><span>Time</span><span>Coins</span><span>Medal ×</span><span class="earn">Earned</span></div>${rows}
+            <div class="rsum"><span>Stretches</span><b>${sum}</b></div>
+            <div class="rsum bonus"><span>Route finished bonus <i>×${ROUTE.finishMult}</i></span><b>+${finishBonus}</b></div></div>
+          <div class="rside">
+            <div class="panel rtotal"><div class="clabel">Coins this descent</div><div class="big">${COIN_SVG(44)}<span>+${total}</span></div>
+              <div class="small muted">Wallet: ${wallet.toLocaleString()} coins</div></div>
+            <div class="rbtns"><button class="btn primary again">Ride again</button><button class="btn ghost menu">Main menu</button></div>
+          </div>
+        </div>
       </div>`);
     $('.again', o).onclick = cbs.again; $('.menu', o).onclick = cbs.menu;
   }

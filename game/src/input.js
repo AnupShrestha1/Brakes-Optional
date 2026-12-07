@@ -34,6 +34,6 @@ export class Input {
     const right = k.has('KeyD') || k.has('ArrowRight') || t.right;
     const pedal = k.has('KeyW') || k.has('ArrowUp') || t.pedal;
     const brake = k.has('KeyS') || k.has('ArrowDown') || t.brake;
-    return { steer: (right ? 1 : 0) - (left ? 1 : 0), pedal, brake, pitch: (brake ? 1 : 0) - (pedal ? 1 : 0) };
+    return { steer: (right ? 1 : 0) - (left ? 1 : 0), pedal, brake, pitch: (pedal ? 1 : 0) - (brake ? 1 : 0) }; // in the air: W lifts the nose, S drops it
   }
 }

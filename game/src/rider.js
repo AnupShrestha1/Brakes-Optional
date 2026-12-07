@@ -107,7 +107,7 @@ export class Rider {
     rag.w[J.chest] = 0.5; rag.w[J.pelvis] = 0.5;
 
     const v = bike.vel, f = this.fwd;
-    const fly = kind === 'rock' || kind === 'wall' || kind === 'overBars';
+    const fly = kind === 'rock' || kind === 'log' || kind === 'wall' || kind === 'overBars';
     const upper = [J.head, J.chest, J.lSh, J.rSh, J.lEl, J.rEl, J.lHand, J.rHand];
     const spin = v3().set(Math.random() - 0.5, 0, Math.random() - 0.5).multiplyScalar(3);
     for (let i = 0; i < NJ; i++) {

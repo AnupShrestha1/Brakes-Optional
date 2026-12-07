@@ -114,7 +114,7 @@ export class BikeModel {
     rag.linkAll(RAG_PTS.map((_, i) => i));
     rag.r[0] = rag.r[1] = 0.34;
     rag.fric = 0.25;
-    const keep = kind === 'rock' || kind === 'wall' ? 0.25 : kind === 'overBars' ? 0.55 : 0.85;
+    const keep = kind === 'rock' || kind === 'log' || kind === 'wall' ? 0.25 : kind === 'overBars' ? 0.55 : 0.85;
     const bv = bike.vel;
     for (let i = 0; i < rag.n; i++) {
       const up = i >= 3 ? 1.2 : 0.4;
