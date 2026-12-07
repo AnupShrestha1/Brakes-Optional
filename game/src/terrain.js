@@ -47,7 +47,8 @@ export function pathHeading(s) { return Math.atan(pathSlope(s)); }
 
 function grade(s) {
   if (s < 0) return 0;
-  let g = 0.165 + 0.05 * Math.sin(s / 115) + 0.03 * Math.sin(s / 37 + 1);
+  // a proper mountain descent: about 17° on average, steeper and gentler in waves
+  let g = 0.3 + 0.06 * Math.sin(s / 115) + 0.04 * Math.sin(s / 37 + 1);
   g *= smooth(s / 35);
   for (const f of ROUTE.features) {
     if (f.type !== 'climb') continue;
@@ -57,7 +58,7 @@ function grade(s) {
   const cps = ROUTE.checkpoints;
   for (let i = 1; i < cps.length - 1; i++) {
     const t = smooth(1 - Math.abs(s - cps[i]) / 14);
-    g += (0.08 - g) * t;
+    g += (0.13 - g) * t;
   }
   if (s > L - 10) g += (0.02 - g) * smooth((s - L + 10) / 30);
   return g;

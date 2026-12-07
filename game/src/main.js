@@ -244,13 +244,16 @@ requestAnimationFrame(frame);
 
 // ---------- test harness ----------
 function botInput() {
-  const s = bike.s, la = 10 + bike.speed * 0.7;
+  const s = bike.s, la = 8 + bike.speed * 0.5;
   const tx = T.pathX(s + la), tz = -(s + la);
   const want = Math.atan2(tx - bike.pos.x, -(tz - bike.pos.z));
-  let err = want - bike.psi; err = Math.atan2(Math.sin(err), Math.cos(err));
+  // steer from where the bike is actually going, not where it points, and lead the slow bars
+  const travel = Math.atan2(bike.vel.x, -bike.vel.z);
+  let err = want - travel; err = Math.atan2(Math.sin(err), Math.cos(err));
   const sp = bike.speed;
   const pedal = sp < (window.__bo.botTop ?? 14);
-  return { steer: bike.airborne ? 0 : Math.max(-1, Math.min(1, err * 3)), pedal, brake: sp > (window.__bo.botMax ?? 24), pitch: 0 };
+  const steer = Math.max(-1, Math.min(1, err * 5 - bike.yawRate * 0.6));
+  return { steer: bike.airborne ? Math.max(-1, Math.min(1, err * 2)) : steer, pedal, brake: sp > (window.__bo.botMax ?? 24), pitch: 0 };
 }
 window.__bo = {
   G, bike, rider, save, T, ROUTE, renderer, scene, camera,

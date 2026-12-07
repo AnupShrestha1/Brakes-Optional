@@ -6,15 +6,17 @@ import { groundH, groundN, pathX, pathHeading, lateral, obstaclesNear } from './
 
 export const P = {
   g: 9.8,
+  gAir: 17,          // heavier gravity in the air so jumps feel punchy, not floaty
   accel: 4.8,        // pedal push, m/s²
   pedalTop: 17.5,    // pedalling stops helping above this speed
   brake: 9.5,        // m/s²
   roll: 0.25,        // rolling resistance, m/s²
-  drag: 0.0033,      // air drag coefficient (a = drag·v²)
+  drag: 0.0038,      // air drag coefficient (a = drag·v²); caps top speed near 26-30 m/s on the steep grade
   grip: 7,           // how fast sideways slip dies, 1/s
-  turn: 2.3,         // steering rate at low speed, rad/s
-  turnFall: 0.045,   // steering rate falls off with speed
-  airTurn: 1.5,      // yaw rate in the air, rad/s
+  turn: 1.5,         // steering rate at low speed, rad/s
+  turnFall: 0.04,    // steering rate falls off with speed
+  steerEase: 4.5,    // how quickly the bars follow the input, 1/s (lower = calmer)
+  airTurn: 1.0,      // yaw rate in the air, rad/s
   airPitch: 6,       // pitch control in the air, rad/s²
   landPitch: 0.55,   // landing tolerance: pitch error (rad) worth 1 point
   landYaw: 0.6,      // landing tolerance: heading vs travel (rad) worth 1 point
@@ -70,7 +72,7 @@ export class Bike {
 
   step(dt, inp) {
     if (this.crashed) return;
-    this.steerSm += (inp.steer - this.steerSm) * Math.min(1, dt * 10);
+    this.steerSm += (inp.steer - this.steerSm) * Math.min(1, dt * P.steerEase);
     this.pedaling = inp.pedal; this.braking = inp.brake;
 
     if (!this.airborne) this.stepGround(dt, inp);
@@ -152,7 +154,7 @@ export class Bike {
 
   stepAir(dt, inp) {
     const sp = this.speed;
-    this.vel.y -= P.g * dt;
+    this.vel.y -= P.gAir * dt;
     this.vel.multiplyScalar(1 - P.drag * sp * dt);
     this.psi += this.steerSm * P.airTurn * dt;
     this.lean += (-this.steerSm * 0.25 - this.lean) * Math.min(1, dt * 4);
@@ -178,13 +180,13 @@ export class Bike {
     const hs = Math.hypot(this.vel.x, this.vel.z);
     let yd = 0;
     if (hs > 2) yd = Math.acos(clamp((this.vel.x * this.fwdX() + this.vel.z * this.fwdZ()) / hs, -1, 1));
-    const score = pd / P.landPitch + yd / P.landYaw + Math.max(0, impact - 7) / 6;
+    const score = pd / P.landPitch + yd / P.landYaw + Math.max(0, impact - 9) / 6;
     this.airborne = false;
     this.vel.addScaledVector(_n, -vn);
     const counts = this.airTime > 0.3 || impact > 4;
     this.lastLanding = { score, pd, yd, impact, airTime: this.airTime, counts };
     if (counts) {
-      if (score >= 2 || impact > 15) { this.crash(this.pitch < gp ? 'overBars' : 'landing'); return; }
+      if (score >= 2 || impact > 18) { this.crash(this.pitch < gp ? 'overBars' : 'landing'); return; }
       if (score >= 1) {
         const sev = Math.min(1, score - 1);
         const mag = Math.min(Math.PI / 2, (0.3 + 0.7 * Math.random()) * (0.45 + 0.55 * sev) * Math.PI / 2);
@@ -194,8 +196,9 @@ export class Bike {
       } else {
         this.events.push({ type: 'land', score });
       }
-      // a crooked landing points the bike where it is actually going, mostly
-      if (hs > 2) {
+      // a crooked landing points the bike where it is actually going, mostly;
+      // a clean one keeps the rider's heading and tyre grip pulls the travel round
+      if (hs > 2 && score >= 1) {
         const travel = Math.atan2(this.vel.x, -this.vel.z);
         let d = travel - this.psi; d = Math.atan2(Math.sin(d), Math.cos(d));
         this.psi += d * 0.5;

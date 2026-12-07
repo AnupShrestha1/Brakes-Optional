@@ -11,34 +11,36 @@ export const ROUTE = {
 
   // Trail features. kicker: ramp of `len` metres rising `h`, sharp lip at s.
   // drop: ledge of `h` metres at s (full width). rollers: n pump bumps.
-  // climb: section where the grade blends to `grade` (negative = uphill).
+  // climb: section where the grade blends to `grade` (lower = flatter, negative = uphill).
+  // Kicker height is measured from the sloped trail. Lips stay fairly gentle (h/len about 0.12-0.15)
+  // because riders hit them at 25+ m/s on this grade, and air time grows with speed.
   features: [
     { type: 'rollers', s: 70, len: 40, h: 0.45, n: 4 },
-    { type: 'kicker', s: 150, len: 7, h: 1.2 },
+    { type: 'kicker', s: 150, len: 8.4, h: 1.0 },
     { type: 'drop', s: 215, h: 1.5 },
-    { type: 'kicker', s: 300, len: 6, h: 1.0 },
-    { type: 'kicker', s: 470, len: 8, h: 1.5 },
+    { type: 'kicker', s: 300, len: 7.2, h: 0.85 },
+    { type: 'kicker', s: 470, len: 9.6, h: 1.3 },
     { type: 'rollers', s: 515, len: 50, h: 0.55, n: 5 },
-    { type: 'climb', s: 600, len: 50, grade: -0.035 },
+    { type: 'climb', s: 600, len: 50, grade: 0.06 },   // a flatter breather before the big drop
     { type: 'drop', s: 700, h: 2.0 },
-    { type: 'kicker', s: 870, len: 7, h: 1.3 },
-    { type: 'kicker', s: 935, len: 9, h: 1.9 },
+    { type: 'kicker', s: 870, len: 8.4, h: 1.1 },
+    { type: 'kicker', s: 935, len: 10.8, h: 1.6 },
     { type: 'drop', s: 1010, h: 1.8 },
     { type: 'rollers', s: 1075, len: 60, h: 0.6, n: 6 },
-    { type: 'kicker', s: 1275, len: 8, h: 1.6 },
+    { type: 'kicker', s: 1275, len: 9.6, h: 1.35 },
     { type: 'drop', s: 1350, h: 2.4 },
-    { type: 'kicker', s: 1450, len: 10, h: 2.1 },
-    { type: 'kicker', s: 1530, len: 7, h: 1.3 },
+    { type: 'kicker', s: 1450, len: 12, h: 1.8 },
+    { type: 'kicker', s: 1530, len: 8.4, h: 1.1 },
   ],
 
   // Medal targets per stretch, seconds: [gold, silver, bronze].
   // Tuned against the test bot: gold needs hard pedalling and a clean line,
   // usually with the speed carried in from the previous checkpoint.
   medals: [
-    [26.5, 29.5, 34],
-    [26.0, 29.5, 34],
-    [22.5, 26.0, 30],
-    [25.0, 28.5, 32],
+    [23.0, 25.5, 31],
+    [20.5, 23.0, 29],
+    [19.8, 22.8, 29],
+    [19.6, 22.5, 29],
   ],
 };
 
