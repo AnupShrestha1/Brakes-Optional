@@ -2,7 +2,7 @@
 // limited air control, landing judgement (clean / front-wheel twist / crash).
 
 import * as THREE from '../../vendor/three.module.min.js';
-import { groundH, groundN, pathX, pathHeading, lateral, obstaclesNear, surfaceAt, logs, LOG_R, BERM_IN, hwAt, cliffAt, trailBase, structures } from './terrain.js';
+import { groundH, groundN, pathX, pathHeading, lateral, obstaclesNear, surfaceAt, logs, LOG_R, BERM_IN, hwAt, cliffAt, gapAt, trailBase, structures } from './terrain.js';
 const bridges = structures.filter((st) => st.kind === 'bridge');
 
 export const P = {
@@ -18,11 +18,13 @@ export const P = {
   sandDrag: 2.2,     // extra slow-down in loose sand, m/s²
   roughDrag: 4.5,    // extra slow-down rattling through a rock garden, m/s²
   logCrash: 9,       // hitting a log faster than this is a crash, m/s
-  bermGrip: 9,       // most sideways push a berm can give, m/s² (caps its turning at speed)
+  lipBreak: 12,      // hitting a cliff-edge rock lip faster than this (sideways, m/s) sends you over
+  lipScrape: 3,      // speed lost per second while scraping along the lip, 1/s
+  bermGrip: 9,      // most sideways push a berm can give, m/s² (caps its turning at speed)
   barsMax: Math.PI / 4, // the front wheel never turns past 45°
   bermSteer: 7,  // how hard a berm turns you back toward the trail, 1/s at full depth
   turn: 1.5,         // steering rate at low speed, rad/s
-  turnFall: 0.04,    // steering rate falls off with speed
+  turnFall: 0.03,    // steering rate falls off with speed (lower = tighter lines at speed)
   steerEase: 4.5,    // how quickly the bars follow the input, 1/s (lower = calmer)
   airTurn: 1.0,      // yaw rate in the air, rad/s
   staggerGap: 0.75,   // a landing staggers if the bike got at least this high above the ground, m
@@ -64,7 +66,7 @@ export class Bike {
     this.surfGrip = 1; this.rough = 0; this.maxGap = 0;
     this.stability = this.stability ?? 0; // Stability upgrade level (no garage yet)
     this.airborne = false; this.airTime = 0; this.gap = 0;
-    this.crashed = null;
+    this.crashed = null; this.overLip = false;
     this.crank = 0; this.pedaling = false; this.braking = false;
     this.lastLanding = null;
     this.s = s;
@@ -139,6 +141,24 @@ export class Bike {
       this.psi += e * 0.15;
       this.events.push({ type: 'rail' });
     }
+    // the rock lip along a cliff edge: it catches you and scrapes off speed,
+    // unless you hit it much too fast (then you go over)
+    {
+      const s = -this.pos.z, d = lateral(this.pos.x, this.pos.z), sg = Math.sign(d), lim = hwAt(s) - 0.25;
+      if (Math.abs(d) > lim && Math.abs(d) < lim + 1.2 && cliffAt(s, d) > 0.5 && gapAt(s) < 0.01
+          && this.pos.y - groundH(this.pos.x, this.pos.z) < 0.8 && !this.overLip) {
+        const h = pathHeading(s), rx = Math.cos(h), rz = Math.sin(h);
+        const out = (this.vel.x * rx + this.vel.z * rz) * sg;
+        if (out > P.lipBreak) this.overLip = true; // too fast: straight over the top
+        else {
+          this.pos.x -= rx * (Math.abs(d) - lim) * sg; this.pos.z -= rz * (Math.abs(d) - lim) * sg;
+          if (out > 0) { this.vel.x -= rx * out * sg; this.vel.z -= rz * out * sg; this.vel.multiplyScalar(1 - P.lipScrape * dt); }
+          let e = h - this.psi; e = Math.atan2(Math.sin(e), Math.cos(e));
+          this.psi += e * 0.2;
+          if (out > 1.5) this.events.push({ type: 'scrape' });
+        }
+      }
+    }
     // over a cliff edge or off the bridge
     if (this.pos.y < trailBase(-this.pos.z) - 5) { this.crash('cliff'); return; }
     if (Math.abs(lateral(this.pos.x, this.pos.z)) > 64) this.crash('lost');
@@ -203,11 +223,23 @@ export class Bike {
 
     if (inp.pedal) this.crank += Math.max(sp, 3) / 0.34 * 0.42 * dt;
 
+    const px = this.pos.x, pz = this.pos.z;
     this.pos.addScaledVector(this.vel, dt);
-    const h = groundH(this.pos.x, this.pos.z);
+    let h = groundH(this.pos.x, this.pos.z);
+    // ran into a platform deck or ramp from below
+    if (this.pos.y - h < -0.5) {
+      const st = structures.find((q) => this.s >= q.s0 - 1 && this.s <= q.s1 + 1);
+      const d = lateral(this.pos.x, this.pos.z);
+      const headOn = st && d > st.d0 + 0.25 && d < st.d1 - 0.25;
+      if (headOn && sp > 4) { this.crash('wall'); return; }
+      // a side wall (or a slow bump into a face) just stops you going that way
+      this.pos.x = px; this.pos.z = pz;
+      const ph = pathHeading(this.s), rx = Math.cos(ph), rz = Math.sin(ph);
+      if (headOn) this.vel.multiplyScalar(0);
+      else { const vr2 = this.vel.x * rx + this.vel.z * rz; this.vel.x -= rx * vr2; this.vel.z -= rz * vr2; }
+      h = groundH(this.pos.x, this.pos.z);
+    }
     const gap = this.pos.y - h;
-    // riding into the face of a platform deck (from a gap or from the side)
-    if (gap < -0.5) { if (sp > 4) { this.crash('wall'); return; } this.vel.multiplyScalar(0); }
     if (gap <= 0.5 * P.g * dt * dt * 1.5 + 0.0015) {
       this.pos.y = h;
       groundN(this.pos.x - this.fwdX() * 0.1, this.pos.z - this.fwdZ() * 0.1, _n);

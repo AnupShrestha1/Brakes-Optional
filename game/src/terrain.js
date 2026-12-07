@@ -41,13 +41,31 @@ export function rng(seed) {
 // ---------- path ----------
 // The centre line comes from ROUTE.turns: the heading is eased from turn to turn, then integrated.
 const PX = new Float32Array(N), PS = new Float32Array(N);
+// stretches where the trail must run straight: jump run-ins and landings, drops, logs,
+// the bridge, platform lines, checkpoints and the start
+const CALM = [[-100, 22]];
+for (const f of ROUTE.features) {
+  if (f.type === 'kicker') CALM.push([f.s - f.len - 10, f.s + 22]);
+  if (f.type === 'drop') CALM.push([f.s - 12, f.s + 18]);
+  if (f.type === 'log') CALM.push([f.s - 12, f.s + 8]);
+}
+for (const p of ROUTE.platforms) CALM.push([p.s - 15, p.s + p.ramp + p.decks.reduce((a, [l, g]) => a + l + g, 0) + 10]);
+for (const b of ROUTE.bridges) CALM.push([b.s - 18, b.s + b.len + 10]);
+for (const c of ROUTE.checkpoints) CALM.push([c - 12, c + 12]);
+function calm(s) {
+  let k = 0;
+  for (const [a, b] of CALM) k = Math.max(k, Math.min(smooth((s - a + 8) / 8), smooth((b + 8 - s) / 8)));
+  return k;
+}
 function headingDeg(s) {
   let h = 0;
   for (const t of ROUTE.turns) {
     if (s <= t.s) break;
     h += (t.to - h) * smooth((s - t.s) / t.len);
   }
-  return h;
+  const w = ROUTE.wiggle;
+  if (w) h += w.amp * Math.sin((2 * Math.PI * s) / w.period) * (1 - calm(s));
+  return clamp(h, -65, 65); // the trail never runs more than 65° across the slope
 }
 (function buildPath() {
   let x = 0;
@@ -105,7 +123,8 @@ function trailOffset(s) {
     const s = S0 + i * DS;
     TY[i] = y;
     TO[i] = trailOffset(s);
-    y -= grade(s) * DS;
+    // grade is per metre ridden, so the trail stays just as steep while it runs across the slope
+    y -= grade(s) * DS * Math.sqrt(1 + PS[i] * PS[i]);
     for (const f of ROUTE.features) if (f.type === 'drop' && s >= f.s && s < f.s + 0.5) y -= f.h * DS / 0.5;
   }
 })();
@@ -142,12 +161,18 @@ const BLEND = 15;
       }
     }
     for (const b of ROUTE.bridges) gap = Math.max(gap, Math.min(smooth((s - b.s + 0.6) / 1.2), smooth((b.s + b.len + 0.6 - s) / 1.2)));
+    // the trail (and its cliff-edge lip) funnels down to the bridge width on the way in and out
+    for (const b of ROUTE.bridges) {
+      const k = Math.min(smooth((s - b.s + 14) / 12), smooth((b.s + b.len + 14 - s) / 12));
+      if (k > 0) hw += (Math.min(hw, b.width / 2 + 0.3) - hw) * k;
+    }
     HW[i] = hw; SPL[i] = spl; CLL[i] = cl; CLR[i] = cr; DEP[i] = dep || 26; GAP[i] = gap;
   }
 })();
 export const hwAt = (s) => sample(HW, s);
 export const splitAt = (s) => sample(SPL, s);
 export const cliffAt = (s, side) => sample(side > 0 ? CLR : CLL, s);
+export const gapAt = (s) => sample(GAP, s);
 const SPINE_H = 0.9; // the low mound between the two lines of a split
 
 // ---------- height field ----------
@@ -344,7 +369,8 @@ function buildTerrainMesh(scene) {
   const colD = (c, s) => { const iw = hwAt(s) - BERM_IN; return c.sign * (c.u !== undefined ? c.u * iw : iw + c.e); };
 
   const rowSet = [];
-  for (let s = -60; s <= L + 140; s += 2.5) rowSet.push(s);
+  // about one row every 2.5 m ridden (closer in s where the trail runs across the slope)
+  for (let s = -60; s <= L + 140; s += 2.5 / Math.sqrt(1 + pathSlope(s) ** 2)) rowSet.push(s);
   for (const f of ROUTE.features) {
     if (f.type === 'kicker') rowSet.push(f.s - f.len, f.s - f.len * 0.5, f.s - f.len * 0.2, f.s, f.s + 0.5);
     if (f.type === 'drop') rowSet.push(f.s, f.s + 0.5);
@@ -718,6 +744,16 @@ function buildStructures(scene) {
     for (let k = 0; k <= n; k++) {
       const t = k / n, d = ends[0] + (ends[1] - ends[0]) * t;
       blobs.push({ p: pt(s, d, top + Math.sin(Math.PI * t) * 1.6 + 0.3), r: 1.5 + rand() * 0.4 });
+    }
+  }
+  // the low rock lip along every cliff edge (see bike.js: it catches you unless you hit it far too fast)
+  for (let s = -40; s < L + 60; s += 0.5) {
+    for (const sgn of [-1, 1]) {
+      if (cliffAt(s, sgn) < 0.5 || sample(GAP, s) > 0.01) continue;
+      if (hash(Math.floor(s * 2), sgn + 5) < 0.45) continue;
+      const r = 0.32 + rand() * 0.25, d = sgn * (hwAt(s) + 0.15 + rand() * 0.2);
+      const p = pt(s, d, 0); p.y = baseH(p.x, p.z) + r * 0.25;
+      blobs.push({ p, r });
     }
   }
   const archCols = ['#B4663A', '#A9562C', '#C06733', '#9A4B24'].map(C);

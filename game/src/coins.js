@@ -41,10 +41,12 @@ export class Coins {
     for (let i = 0; i < cps.length - 1; i++) {
       const a = cps[i] + (cps[i + 1] - cps[i]) * ROUTE.coinStart, b = cps[i + 1] - 12;
       for (let s = a + 4; s + GROUP * GAP < b; s += EVERY) {
-        for (let k = 0; k < GROUP; k++) {
-          const ss = s + k * GAP, d = coinLine(ss, i);
+        // GAP metres apart along the trail (closer in s where it runs across the slope)
+        for (let k = 0, ss = s; k < GROUP; k++) {
+          const d = coinLine(ss, i);
           const sl = pathSlope(ss), x = pathX(ss) + d * Math.sqrt(1 + sl * sl), z = -ss;
           this.list.push({ x, y: groundH(x, z) + HEIGHT, z, s: ss, stretch: i, taken: false });
+          ss += GAP / Math.sqrt(1 + sl * sl);
         }
       }
     }

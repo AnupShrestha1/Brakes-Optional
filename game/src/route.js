@@ -14,38 +14,41 @@ export const ROUTE = {
 
   // Corners: each swings the heading to `to` degrees (0 = straight down the fall line,
   // + = to the right) over `len` metres starting at s. Corners are banked automatically.
-  // tight: true gets warning chevrons. Linking S-bends keep the rhythm busy; every jump,
-  // drop, bridge and platform line sits on a straight-ish run.
+  // tight: true gets warning chevrons. The trail snakes almost all the way down; only jumps,
+  // drops, the bridge and the platform lines get a short straight run-in.
   turns: [
     // stretch 1
-    { s: 28, len: 14, to: 22 }, { s: 44, len: 14, to: -18 }, { s: 60, len: 10, to: 0 },   // opening S
-    { s: 106, len: 10, to: -12 },                                                          // kicker 125
-    { s: 142, len: 13, to: 30 }, { s: 157, len: 13, to: -28 }, { s: 172, len: 12, to: 8 }, // rhythm S into the drop
-    { s: 250, len: 30, to: -6 },                                                           // split A (platform line)
-    { s: 330, len: 16, to: -40, tight: true }, { s: 348, len: 12, to: 0 },                 // berm, rock garden
+    { s: 18, len: 14, to: 45 }, { s: 34, len: 18, to: -50, tight: true }, { s: 54, len: 14, to: 0 }, // opening S
+    { s: 106, len: 8, to: 10 },                                                                 // kicker 125
+    { s: 142, len: 14, to: 58, tight: true }, { s: 158, len: 20, to: -55, tight: true }, { s: 180, len: 10, to: 0 }, // into the drop
+    { s: 250, len: 30, to: -8 },                                                                // split A (platform line)
+    { s: 306, len: 14, to: 45 }, { s: 322, len: 18, to: -58, tight: true }, { s: 342, len: 14, to: -12 }, // garden in the exit
+    { s: 386, len: 10, to: 0 },
     // stretch 2
-    { s: 406, len: 12, to: 28 }, { s: 420, len: 12, to: -26 }, { s: 434, len: 12, to: 18 }, { s: 448, len: 10, to: 0 },
-    { s: 492, len: 18, to: 12 }, { s: 514, len: 14, to: -4 },                              // ridgeline, bridge at 545
-    { s: 564, len: 14, to: 10 },                                                           // rock arch at 585
-    { s: 603, len: 16, to: 45, tight: true }, { s: 623, len: 22, to: -40, tight: true },   // switchbacks on the breather
-    { s: 650, len: 24, to: 20 },                                                           // sandy exit
-    { s: 714, len: 18, to: -35, tight: true }, { s: 734, len: 12, to: 10 }, { s: 750, len: 12, to: -10 },
-    { s: 780, len: 14, to: 0 },
+    { s: 406, len: 14, to: 52, tight: true }, { s: 422, len: 18, to: -52, tight: true }, { s: 442, len: 12, to: 25 }, { s: 455, len: 7, to: 0 },
+    { s: 490, len: 18, to: 28 }, { s: 510, len: 16, to: -10 },                                 // ridgeline, bridge at 545
+    { s: 566, len: 14, to: 22 },                                                                // rock arch at 585
+    { s: 600, len: 16, to: 62, tight: true }, { s: 618, len: 22, to: -62, tight: true },        // switchbacks on the breather
+    { s: 642, len: 14, to: -15 }, { s: 660, len: 20, to: 30 }, { s: 682, len: 10, to: 0 },     // sandy bend, drop 700
+    { s: 712, len: 16, to: -55, tight: true }, { s: 730, len: 16, to: 40 }, { s: 748, len: 12, to: 0 },
+    { s: 784, len: 12, to: -25 }, { s: 798, len: 8, to: 0 },
     // stretch 3
-    { s: 806, len: 12, to: -20 }, { s: 838, len: 10, to: 10 },                             // log, then the jump line
-    { s: 898, len: 10, to: -5 }, { s: 911, len: 10, to: 10 },
-    { s: 963, len: 16, to: -40, tight: true }, { s: 981, len: 12, to: -8 },                // drop at 996
-    { s: 1075, len: 30, to: 6 },                                                           // split B
-    { s: 1143, len: 18, to: -45, tight: true }, { s: 1163, len: 16, to: 0 },
+    { s: 806, len: 12, to: -30 }, { s: 836, len: 12, to: 35 }, { s: 850, len: 10, to: 0 },    // log, then the jump line
+    { s: 892, len: 10, to: -22 }, { s: 904, len: 10, to: 5 },
+    { s: 955, len: 16, to: -58, tight: true }, { s: 973, len: 14, to: -5 },                    // drop at 996
+    { s: 1075, len: 30, to: 6 },                                                                // split B
+    { s: 1122, len: 14, to: 52, tight: true }, { s: 1140, len: 18, to: -58, tight: true }, { s: 1160, len: 14, to: 30 }, { s: 1176, len: 14, to: 0 },
     // stretch 4
-    { s: 1206, len: 12, to: 30 }, { s: 1220, len: 12, to: -28 }, { s: 1234, len: 12, to: 20 }, { s: 1248, len: 10, to: 0 },
-    { s: 1300, len: 40, to: -30 },                                                         // long left along the cliff edge
-    { s: 1362, len: 20, to: 10 }, { s: 1390, len: 16, to: -20 },                           // sandy bend
-    { s: 1410, len: 14, to: 0 },                                                           // big kicker 1450
-    { s: 1470, len: 14, to: -35, tight: true }, { s: 1486, len: 12, to: 0 },               // arch, last kicker
-    { s: 1552, len: 12, to: 25 }, { s: 1566, len: 12, to: -15 }, { s: 1580, len: 12, to: 0 },
+    { s: 1206, len: 12, to: 45 }, { s: 1220, len: 14, to: -45, tight: true }, { s: 1236, len: 12, to: 28 }, { s: 1250, len: 10, to: 0 },
+    { s: 1294, len: 40, to: -42 },                                                              // long left along the cliff edge
+    { s: 1362, len: 16, to: 25 }, { s: 1380, len: 14, to: -28 }, { s: 1396, len: 12, to: 0 }, // sandy S, big kicker 1450
+    { s: 1470, len: 14, to: -55, tight: true }, { s: 1486, len: 12, to: 0 },                   // arch at 1500
+    { s: 1505, len: 10, to: 30 }, { s: 1516, len: 5, to: 0 },                                  // last kicker 1530
+    { s: 1545, len: 14, to: 55, tight: true }, { s: 1561, len: 16, to: -48, tight: true }, { s: 1579, len: 12, to: 0 },
   ],
-
+  // On top of the corners the trail keeps snaking gently (degrees, metres per wiggle), except
+  // on the run-in and landing of jumps, drops, the bridge, platform lines and checkpoints.
+  wiggle: { amp: 14, period: 64 },
   // Sections that change the trail's shape (each blends in and out over 15 m outside s..s+len).
   // split: the trail widens to `hw` with a low spine down the middle, a main line on the left
   //   and an alternative line on the right.
@@ -115,10 +118,10 @@ export const ROUTE = {
 
   // Medal targets per stretch, seconds: [gold, silver, bronze]. Tuned against the test bot.
   medals: [
-    [23.0, 25.5, 29.5],
-    [23.4, 25.5, 29.5],
-    [23.0, 25.0, 28.5],
-    [22.4, 24.5, 28.5],
+    [30.2, 33.0, 37.0],
+    [28.4, 31.2, 35.5],
+    [27.4, 30.2, 34.5],
+    [30.9, 33.7, 38.0],
   ],
 };
 
