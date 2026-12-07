@@ -12,7 +12,7 @@ export const P = {
   brake: 9.5,        // m/s²
   roll: 0.25,        // rolling resistance, m/s²
   drag: 0.0038,      // air drag coefficient (a = drag·v²); caps top speed near 26-30 m/s on the steep grade
-  grip: 7,           // how fast sideways slip dies, 1/s
+  grip: 22,          // how fast sideways slip dies, 1/s (high = the bike goes where it points)
   sideHold: 4,       // tyres resist this much sideways pull from camber before sliding, m/s²
   sandDrag: 2.2,     // extra slow-down in loose sand, m/s²
   roughDrag: 4.5,    // extra slow-down rattling through a rock garden, m/s²

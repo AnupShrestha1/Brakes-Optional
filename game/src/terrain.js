@@ -143,7 +143,7 @@ export function surfaceAt(x, z, out) {
     if (s < f.s || s > f.s + f.len) continue;
     const d = lateral(x, z);
     if (Math.abs(d) > W + 0.6) continue;
-    if (f.type === 'sand') out.grip = 0.35;
+    if (f.type === 'sand') out.grip = 0.3; // still slides wide even with grippy tyres
     else if (Math.abs(d - gardenLine(f, s)) > GARDEN_CLEAR) out.rough = 1;
   }
   return out;
