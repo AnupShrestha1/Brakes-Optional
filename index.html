@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#9ED7F0">
+<title>Brakes Optional</title>
+<link rel="stylesheet" href="style.css">
+<script src="https://game-cdn.poki.com/scripts/v2/poki-sdk.js"></script>
+</head>
+<body>
+<div id="app">
+  <canvas id="game"></canvas>
+
+  <!-- In-run HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <button class="icon-btn" id="btnPause" aria-label="Pause">
+        <svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg>
+      </button>
+      <div class="trip">
+        <div class="trip-bar">
+          <span class="trip-end trip-shop" title="Pickup"></span>
+          <div class="trip-track"><div class="trip-fill" id="tripFill"></div><div class="trip-bike" id="tripBike"></div></div>
+          <span class="trip-end trip-house" title="Drop-off"></span>
+        </div>
+        <div class="trip-time"><span id="timeNow">0.0</span><span class="trip-target" id="timeTarget">/ 0:38</span></div>
+      </div>
+      <div class="cargo-chip" id="cargoChip">
+        <canvas id="cargoIcon" width="64" height="64"></canvas>
+        <span id="cargoCount">12</span>
+      </div>
+    </div>
+    <div class="wobble" id="wobble" aria-label="Cargo wobble">
+      <div class="wobble-fill" id="wobbleFill"></div>
+    </div>
+    <div class="corner-sign hidden" id="cornerSign"><span id="cornerSpeed">30</span></div>
+    <div class="speedo"><span id="speedNum">0</span><small>km/h</small></div>
+    <div class="chaos-banner hidden" id="chaosBanner"><span class="chaos-icon" id="chaosIcon"></span><span id="chaosText"></span></div>
+    <div class="status-chip hidden" id="statusChip"></div>
+    <button class="btn btn-ad save-btn hidden" id="btnSave"><span class="tv"></span>Save the cargo</button>
+    <div class="tutorial hidden" id="tutorial">
+      <div class="tut-hand tut-left"><div class="hand"></div><div class="keys"><kbd>A</kbd><kbd>←</kbd></div></div>
+      <div class="tut-hand tut-right"><div class="hand"></div><div class="keys"><kbd>D</kbd><kbd>→</kbd></div></div>
+      <div class="tut-brake" id="tutBrake"><div class="hand"></div><div class="hand"></div><div class="keys"><kbd>Space</kbd></div><p>Hold both to brake</p></div>
+    </div>
+  </div>
+
+  <!-- Home -->
+  <section class="screen" id="scrHome">
+    <div class="home">
+      <div class="logo">
+        <div class="logo-sign"><span>Brakes</span></div>
+        <div class="logo-stamp">Optional</div>
+      </div>
+      <button class="btn btn-go btn-xl" id="btnRide">Ride</button>
+      <p class="home-next" id="homeNext"></p>
+      <div class="home-row">
+        <button class="btn btn-plain" id="btnRoutes">Routes</button>
+        <button class="btn btn-plain" id="btnGarage">Garage</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Routes -->
+  <section class="screen" id="scrRoutes">
+    <div class="sheet">
+      <header class="sheet-head"><button class="icon-btn back" data-back aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h2>Routes</h2><span class="sheet-spacer"></span></header>
+      <div class="routes" id="routeList"></div>
+    </div>
+  </section>
+
+  <!-- Garage -->
+  <section class="screen" id="scrGarage">
+    <div class="sheet">
+      <header class="sheet-head"><button class="icon-btn back" data-back aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h2>Garage</h2><span class="sheet-spacer"></span></header>
+      <div class="tabs" role="tablist">
+        <button class="tab on" data-tab="bikes">Bikes</button>
+        <button class="tab" data-tab="helmets">Helmets</button>
+        <button class="tab" data-tab="trails">Trails</button>
+      </div>
+      <div class="shop" id="shopList"></div>
+    </div>
+  </section>
+
+  <!-- Crash -->
+  <section class="screen screen-clear" id="scrCrash">
+    <div class="crash">
+      <button class="btn btn-go btn-xl" id="btnRetry">Retry</button>
+      <p class="crash-pay" id="crashPay"></p>
+      <button class="btn btn-plain btn-sm" id="btnCrashHome">Home</button>
+    </div>
+  </section>
+
+  <!-- Result docket -->
+  <section class="screen" id="scrResult">
+    <div class="docket">
+      <div class="docket-hole"></div>
+      <div class="docket-head">
+        <span id="resRoute">Village Lane · Delivery 1</span>
+      </div>
+      <div class="docket-body">
+        <div class="docket-info">
+          <p class="cust-name" id="custName">Auntie Maya</p>
+          <p class="cust-say" id="custSay">"Every single egg!"</p>
+          <dl class="docket-lines">
+            <div><dt>Delivered</dt><dd id="resCargo">12 / 12 eggs</dd></div>
+            <div><dt>Time</dt><dd id="resTime">0:31 (target 0:38)</dd></div>
+          </dl>
+        </div>
+      </div>
+      <div class="stamps" id="stamps"><span class="stamp"></span><span class="stamp"></span><span class="stamp"></span></div>
+      <div class="pay"><span class="coin"></span><span id="resCoins">+40</span><span class="pay-tip" id="resTip"></span></div>
+      <div class="docket-actions">
+        <button class="btn btn-ad" id="btnDouble"><span class="tv"></span>Double pay</button>
+        <button class="btn btn-go btn-lg" id="btnNext">Next delivery</button>
+        <div class="docket-small">
+          <button class="btn btn-plain btn-sm" id="btnResRetry">Ride again</button>
+          <button class="btn btn-plain btn-sm" id="btnResHome">Home</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Pause -->
+  <section class="screen" id="scrPause">
+    <div class="sheet sheet-small">
+      <h2 class="pause-title">Paused</h2>
+      <button class="btn btn-go btn-lg" id="btnResume">Resume</button>
+      <button class="btn btn-plain" id="btnRestart">Restart delivery</button>
+      <button class="btn btn-plain" id="btnPauseHome">Home</button>
+    </div>
+  </section>
+
+  <!-- Unlock toast -->
+  <div class="toast hidden" id="toast"></div>
+
+  <!-- Persistent top-right wallet + sound -->
+  <div class="wallet" id="wallet">
+    <span class="wallet-item"><span class="coin"></span><b id="walletCoins">0</b></span>
+    <span class="wallet-item"><span class="star"></span><b id="walletStars">0</b></span>
+    <button class="icon-btn sound" id="btnSound" aria-label="Sound on/off">
+      <svg class="on" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      <svg class="off" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
