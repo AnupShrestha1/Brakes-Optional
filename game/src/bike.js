@@ -37,8 +37,8 @@ export const P = {
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 // Landing stagger angle for a Stability upgrade level (0 = stock bike).
-// PLACEHOLDER numbers, still to be decided: 45° stock, 15% less per level, never below 10°.
-export const STABILITY = { base: Math.PI / 4, perLevel: 0.15, min: (10 * Math.PI) / 180 };
+// 25° on the stock bike. PLACEHOLDER, still to be decided: 15% less per level, never below 10°.
+export const STABILITY = { base: (25 * Math.PI) / 180, perLevel: 0.15, min: (10 * Math.PI) / 180 };
 export function staggerAngle(level) {
   return Math.max(STABILITY.min, STABILITY.base * (1 - STABILITY.perLevel * level));
 }

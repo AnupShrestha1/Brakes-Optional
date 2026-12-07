@@ -83,6 +83,21 @@ export function pathKappa(s) {
   return d2 / Math.pow(1 + sl * sl, 1.5);
 }
 export function pathHeading(s) { return Math.atan(pathSlope(s)); }
+// where a point d metres to the side of the trail at s sits along the trail: the horizontal
+// slice at s = -z meets the trail at an angle in a bend, so the true cross-section is skewed
+export function footS(s, d) { const sl = pathSlope(s); return s + (d * sl) / Math.sqrt(1 + sl * sl); }
+// corner banking, smoothed over about 10 m so linked bends roll over gently instead of twisting
+const BK = new Float32Array(N);
+(function buildBank() {
+  const raw = new Float32Array(N);
+  for (let i = 0; i < N; i++) raw[i] = pathKappa(S0 + i * DS);
+  const R = Math.round(5 / DS);
+  for (let i = 0; i < N; i++) {
+    let a = 0, n = 0;
+    for (let j = Math.max(0, i - R); j <= Math.min(N - 1, i + R); j++) { a += raw[j]; n++; }
+    BK[i] = clamp((a / n) * 6, -0.35, 0.35);
+  }
+})();
 
 function grade(s) {
   if (s < 0) return 0;
@@ -188,12 +203,13 @@ export function baseH(x, z) {
   const d = (x - pathX(s)) / Math.sqrt(1 + sl * sl);
   const ad = Math.abs(d);
   const hw = sample(HW, s), spl = sample(SPL, s), cliff = sample(d > 0 ? CLR : CLL, s), gap = sample(GAP, s);
-  let y = sample(TY, s);
+  const sf = footS(s, clamp(d, -hw - 8, hw + 8)); // flat cross-sections through bends
+  let y = sample(TY, sf);
   const m = ad < hw + 0.6 ? 1 : ad < hw + 3 ? 1 - smooth((ad - hw - 0.6) / 2.4) : 0;
   if (m > 0) {
-    y += sample(TO, s) * m;
+    y += sample(TO, sf) * m;
     // corners are banked: the outside rises like a real berm, more for tighter turns
-    const bank = clamp(pathKappa(s) * 7, -0.42, 0.42), dc = clamp(d, -W, W);
+    const bank = sample(BK, sf), dc = clamp(d, -W, W);
     y += (-dc * bank - 0.004 * dc * dc) * m;
   }
   if (spl > 0) y += SPINE_H * spl * smooth(1 - ad / 2.2);
@@ -254,7 +270,7 @@ export function structTop(x, z) {
     if (s < st.s0 || s > st.s1) continue;
     const d = lateral(x, z);
     if (d < st.d0 || d > st.d1) continue;
-    best = Math.max(best, sample(TY, s) + st.rel(s));
+    best = Math.max(best, sample(TY, footS(s, d)) + st.rel(s));
   }
   return best;
 }
@@ -658,41 +674,42 @@ function buildStructures(scene) {
     rows.push(s1);
     const bottom = (s, d, top) => (depth ? top - depth : Math.min(top - 0.3, baseH(pt(s, d, 0).x, -s) - 0.2));
     for (let i = 0; i < rows.length - 1; i++) {
-      const sa = rows[i], sb = rows[i + 1], ta = topY(sa), tb = topY(sb);
+      const sa = rows[i], sb = rows[i + 1];
+      const a0 = topY(sa, d0), a1 = topY(sa, d1), b0 = topY(sb, d0), b1 = topY(sb, d1);
       const col = plank[i & 1];
       // top (seen from above: rows run toward -z)
-      quad(pt(sa, d0, ta), pt(sa, d1, ta), pt(sb, d1, tb), pt(sb, d0, tb), col);
+      quad(pt(sa, d0, a0), pt(sa, d1, a1), pt(sb, d1, b1), pt(sb, d0, b0), col);
       // sides
-      quad(pt(sa, d0, bottom(sa, d0, ta)), pt(sa, d0, ta), pt(sb, d0, tb), pt(sb, d0, bottom(sb, d0, tb)), side);
-      quad(pt(sa, d1, ta), pt(sa, d1, bottom(sa, d1, ta)), pt(sb, d1, bottom(sb, d1, tb)), pt(sb, d1, tb), side);
+      quad(pt(sa, d0, bottom(sa, d0, a0)), pt(sa, d0, a0), pt(sb, d0, b0), pt(sb, d0, bottom(sb, d0, b0)), side);
+      quad(pt(sa, d1, a1), pt(sa, d1, bottom(sa, d1, a1)), pt(sb, d1, bottom(sb, d1, b1)), pt(sb, d1, b1), side);
     }
     // end caps
-    const ta = topY(s0), tb = topY(s1);
-    quad(pt(s0, d0, bottom(s0, d0, ta)), pt(s0, d1, bottom(s0, d1, ta)), pt(s0, d1, ta), pt(s0, d0, ta), dark);
-    quad(pt(s1, d1, bottom(s1, d1, tb)), pt(s1, d0, bottom(s1, d0, tb)), pt(s1, d0, tb), pt(s1, d1, tb), dark);
+    const a0 = topY(s0, d0), a1 = topY(s0, d1), b0 = topY(s1, d0), b1 = topY(s1, d1);
+    quad(pt(s0, d0, bottom(s0, d0, a0)), pt(s0, d1, bottom(s0, d1, a1)), pt(s0, d1, a1), pt(s0, d0, a0), dark);
+    quad(pt(s1, d1, bottom(s1, d1, b1)), pt(s1, d0, bottom(s1, d0, b0)), pt(s1, d0, b0), pt(s1, d1, b1), dark);
   };
 
   for (const st of structures) {
     if (st.kind === 'bridge') continue;
-    block(st.s0, st.s1, st.d0, st.d1, (s) => sample(TY, s) + st.rel(s), 0);
+    block(st.s0, st.s1, st.d0, st.d1, (s, d) => sample(TY, footS(s, d)) + st.rel(s), 0);
   }
 
   // bridges: a thin deck, rails both sides and a trestle down into the gap
   const posts = [];
   for (const st of structures) {
     if (st.kind !== 'bridge') continue;
-    block(st.s0, st.s1, st.d0, st.d1, (s) => sample(TY, s), 0.4);
+    block(st.s0, st.s1, st.d0, st.d1, (s, d) => sample(TY, footS(s, d)), 0.4);
     for (let s = st.s0 + 0.3; s <= st.s1; s += 2) for (const d of [st.d0 + 0.08, st.d1 - 0.08]) posts.push({ s, d, h: 1.05, w: 0.14 });
     for (const sm of [st.s0 + (st.s1 - st.s0) * 0.35, st.s0 + (st.s1 - st.s0) * 0.68]) {
       for (const d of [st.d0 + 0.3, st.d1 - 0.3]) {
-        const top = sample(TY, sm) - 0.4, p = pt(sm, d, 0), base = baseH(p.x, p.z);
+        const top = sample(TY, footS(sm, d)) - 0.4, p = pt(sm, d, 0), base = baseH(p.x, p.z);
         posts.push({ s: sm, d, y0: base - 1, h: top - base + 1, w: 0.45 });
       }
     }
     // rails
     for (const d of [st.d0 + 0.08, st.d1 - 0.08]) {
       for (let s = st.s0; s < st.s1 - 0.01; s += 1) {
-        const sb = Math.min(st.s1, s + 1), ya = sample(TY, s) + 0.95, yb = sample(TY, sb) + 0.95;
+        const sb = Math.min(st.s1, s + 1), ya = sample(TY, footS(s, d)) + 0.95, yb = sample(TY, footS(sb, d)) + 0.95;
         quad(pt(s, d, ya - 0.12), pt(sb, d, yb - 0.12), pt(sb, d, yb), pt(s, d, ya), side);
         quad(pt(sb, d, yb - 0.12), pt(s, d, ya - 0.12), pt(s, d, ya), pt(sb, d, yb), side);
       }
@@ -702,7 +719,7 @@ function buildStructures(scene) {
   for (const st of structures) {
     if (st.kind !== 'deck') continue;
     for (const s of [st.s0 + 0.4, st.s1 - 0.4]) for (const d of [st.d0 + 0.2, st.d1 - 0.2]) {
-      const p = pt(s, d, 0), base = baseH(p.x, p.z), top = sample(TY, s) + st.top;
+      const p = pt(s, d, 0), base = baseH(p.x, p.z), top = sample(TY, footS(s, d)) + st.top;
       posts.push({ s, d, y0: base - 0.3, h: top - base + 0.3 - 0.05, w: 0.22 });
     }
   }
@@ -718,7 +735,7 @@ function buildStructures(scene) {
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3();
   const postMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: '#5E3A22', flatShading: true }), posts.length);
   posts.forEach((p, i) => {
-    const c = pt(p.s, p.d, 0), y0 = p.y0 ?? sample(TY, p.s);
+    const c = pt(p.s, p.d, 0), y0 = p.y0 ?? sample(TY, footS(p.s, p.d));
     q.setFromEuler(e.set(0, -pathHeading(p.s), 0));
     m4.compose(c.setY(y0 + p.h / 2), q, sc.set(p.w, p.h, p.w));
     postMesh.setMatrixAt(i, m4);

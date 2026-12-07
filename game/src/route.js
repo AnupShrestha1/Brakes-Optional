@@ -116,12 +116,13 @@ export const ROUTE = {
   coinMult: { gold: 3, silver: 2, bronze: 1.5, none: 1 },
   finishMult: 1.5,
 
-  // Medal targets per stretch, seconds: [gold, silver, bronze]. Tuned against the test bot.
+  // Medal targets per stretch, seconds: [gold, silver, bronze]. Tuned against the test bot:
+  // a careful clean ride earns bronze, gold needs flat-out lines.
   medals: [
-    [30.2, 33.0, 37.0],
-    [28.4, 31.2, 35.5],
-    [27.4, 30.2, 34.5],
-    [30.9, 33.7, 38.0],
+    [27.7, 31.5, 40.0],
+    [23.9, 29.0, 39.0],
+    [22.0, 25.5, 34.0],
+    [22.5, 30.0, 41.0],
   ],
 };
 
