@@ -58,6 +58,8 @@ addEventListener('resize', resize); resize();
 const SAVE_KEY = 'bo-slice-v1';
 const save = Object.assign({ best: [], unlocked: 0, rides: 0, coins: 0 }, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'));
 const persist = () => localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+// best times are kept per stretch: when the checkpoints move, the old ones no longer fit (coins stay)
+if (save.layout !== ROUTE.checkpoints.join(',')) { save.best = []; save.unlocked = 0; save.layout = ROUTE.checkpoints.join(','); }
 addEventListener('pagehide', persist);
 
 // ---------- game state ----------

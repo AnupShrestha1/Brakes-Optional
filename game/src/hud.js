@@ -159,7 +159,7 @@ export class Hud {
         <h1>Brakes Optional</h1>
         <div class="panel card">
           <div class="ctitle">${ROUTE.mountain} · ${ROUTE.name}</div>
-          <div class="sub">Three checkpoints. Every stretch earns its own medal. Ride through a checkpoint without crashing and you keep your speed.</div>
+          <div class="sub">${ROUTE.checkpoints.length - 2} checkpoints. Every stretch earns its own medal. Ride through a checkpoint without crashing and you keep your speed.</div>
           <div class="mrow">${rows}</div>
           <button class="btn primary big ride">Ride</button>
         </div>
