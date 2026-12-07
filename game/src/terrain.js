@@ -87,7 +87,7 @@ export function pathHeading(s) { return Math.atan(pathSlope(s)); }
 // slice at s = -z meets the trail at an angle in a bend, so the true cross-section is skewed
 export function footS(s, d) { const sl = pathSlope(s); return s + (d * sl) / Math.sqrt(1 + sl * sl); }
 // corner banking, smoothed over about 10 m so linked bends roll over gently instead of twisting
-const BK = new Float32Array(N);
+const BK = new Float32Array(N), KA = new Float32Array(N); // bank, and smoothed |curvature|
 (function buildBank() {
   const raw = new Float32Array(N);
   for (let i = 0; i < N; i++) raw[i] = pathKappa(S0 + i * DS);
@@ -95,7 +95,8 @@ const BK = new Float32Array(N);
   for (let i = 0; i < N; i++) {
     let a = 0, n = 0;
     for (let j = Math.max(0, i - R); j <= Math.min(N - 1, i + R); j++) { a += raw[j]; n++; }
-    BK[i] = clamp((a / n) * 6, -0.35, 0.35);
+    BK[i] = clamp((a / n) * 4, -0.22, 0.22);
+    KA[i] = Math.abs(a / n);
   }
 })();
 
@@ -115,6 +116,9 @@ function grade(s) {
     const t = smooth(1 - Math.abs(s - cps[i]) / 14);
     g += (G0.checkpoint - g) * t;
   }
+  // tight bends are built flatter, like a real trail: otherwise the inside line, which drops
+  // the same height in a much shorter distance, turns into a steep chute that throws the bike
+  g *= 1 - 0.55 * smooth(sample(KA, s) / 0.06);
   if (s > L - 10) g += (0.02 - g) * smooth((s - L + 10) / 30);
   return g;
 }
@@ -209,7 +213,8 @@ export function baseH(x, z) {
   if (m > 0) {
     y += sample(TO, sf) * m;
     // corners are banked: the outside rises like a real berm, more for tighter turns
-    const bank = sample(BK, sf), dc = clamp(d, -W, W);
+    // the bank tilts the whole width and eases off smoothly at the edges (no kink to launch off)
+    const bank = sample(BK, sf), dc = hw * Math.tanh(d / hw);
     y += (-dc * bank - 0.004 * dc * dc) * m;
   }
   if (spl > 0) y += SPINE_H * spl * smooth(1 - ad / 2.2);
@@ -376,7 +381,7 @@ function buildTerrainMesh(scene) {
   // columns follow the trail width: `u` columns spread across the flat part of the trail,
   // `e` columns sit at fixed distances past it (dense over the berm or cliff lip, wider further out)
   const half = [];
-  const INNER = 9;
+  const INNER = 11;
   for (let k = 0; k < INNER; k++) half.push({ u: k / INNER });
   for (const e of [0, 0.6, 1.2, 1.9, 2.7, 3.7, 4.9, 6.4, 8.5, 11, 14, 17.5, 21, 25, 29, 33.5, 38, 43, 48.5, 55, 62]) half.push({ e });
   const cols = [];
@@ -385,8 +390,8 @@ function buildTerrainMesh(scene) {
   const colD = (c, s) => { const iw = hwAt(s) - BERM_IN; return c.sign * (c.u !== undefined ? c.u * iw : iw + c.e); };
 
   const rowSet = [];
-  // about one row every 2.5 m ridden (closer in s where the trail runs across the slope)
-  for (let s = -60; s <= L + 140; s += 2.5 / Math.sqrt(1 + pathSlope(s) ** 2)) rowSet.push(s);
+  // about one row every 1.8 m ridden (closer in s where the trail runs across the slope)
+  for (let s = -60; s <= L + 140; s += 1.8 / Math.sqrt(1 + pathSlope(s) ** 2)) rowSet.push(s);
   for (const f of ROUTE.features) {
     if (f.type === 'kicker') rowSet.push(f.s - f.len, f.s - f.len * 0.5, f.s - f.len * 0.2, f.s, f.s + 0.5);
     if (f.type === 'drop') rowSet.push(f.s, f.s + 0.5);

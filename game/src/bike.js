@@ -20,6 +20,12 @@ export const P = {
   logCrash: 9,       // hitting a log faster than this is a crash, m/s
   lipBreak: 12,      // hitting a cliff-edge rock lip faster than this (sideways, m/s) sends you over
   lipScrape: 3,      // speed lost per second while scraping along the lip, 1/s
+  crestHold: 2.5,   // the bike follows rolling ground unless it would leave it faster than this, m/s
+  slopeTol: 0.06,   // slope change per step the wheels still follow without leaving the ground
+  stick: 80,        // extra pull-down the suspension gives over crests before the bike leaves the ground, m/s²
+  bermWallIn: 0.2,  // from this far past the trail edge the berm starts holding you in, m
+  bermWallOut: 1.6, // and you can never get further up it than this, m
+  bermWall: 10,     // how fast it kills your outward speed, 1/s
   bermGrip: 9,      // most sideways push a berm can give, m/s² (caps its turning at speed)
   barsMax: Math.PI / 4, // the front wheel never turns past 45°
   bermSteer: 7,  // how hard a berm turns you back toward the trail, 1/s at full depth
@@ -159,6 +165,29 @@ export class Bike {
         }
       }
     }
+    // high on a berm the mountainside acts as a soft wall: overshooting a corner scrapes speed
+    // and turns you back along the trail instead of riding up it like a quarter-pipe
+    if (!this.airborne) {
+      const s = -this.pos.z, d = lateral(this.pos.x, this.pos.z), sg = Math.sign(d);
+      const e = Math.abs(d) - hwAt(s);
+      if (e > P.bermWallIn && cliffAt(s, d) < 0.5) {
+        const h = pathHeading(s), rx = Math.cos(h), rz = Math.sin(h);
+        const out = (this.vel.x * rx + this.vel.z * rz) * sg;
+        const k = Math.min(1, (e - P.bermWallIn) / (P.bermWallOut - P.bermWallIn));
+        if (out > 0) {
+          const cut = out * (k >= 1 ? 1 : 1 - Math.exp(-P.bermWall * k * dt));
+          this.vel.x -= rx * cut * sg; this.vel.z -= rz * cut * sg;
+          this.vel.multiplyScalar(1 - 0.6 * k * dt);
+          // the climb goes with it: keep the bike on the berm face
+          groundN(this.pos.x, this.pos.z, _g);
+          const vn = this.vel.dot(_g);
+          if (vn > 0) this.vel.addScaledVector(_g, -vn);
+        }
+        if (k >= 1) { const over = Math.abs(d) - (hwAt(s) + P.bermWallOut); this.pos.x -= rx * over * sg; this.pos.z -= rz * over * sg; this.pos.y = groundH(this.pos.x, this.pos.z); }
+        let eh = h - this.psi; eh = Math.atan2(Math.sin(eh), Math.cos(eh));
+        this.psi += eh * Math.min(1, 3 * k * dt);
+      }
+    }
     // over a cliff edge or off the bridge
     if (this.pos.y < trailBase(-this.pos.z) - 5) { this.crash('cliff'); return; }
     if (Math.abs(lateral(this.pos.x, this.pos.z)) > 64) this.crash('lost');
@@ -240,12 +269,14 @@ export class Bike {
       h = groundH(this.pos.x, this.pos.z);
     }
     const gap = this.pos.y - h;
-    if (gap <= 0.5 * P.g * dt * dt * 1.5 + 0.0015) {
+    // suspension keeps the wheels down over small crests: only a sharp lip (or a big crest at speed) launches you
+    // (the travel direction comes from the ground just behind the wheel, so allow a small slope mismatch too)
+    if (gap <= 0.5 * (P.g + P.stick) * dt * dt + sp * dt * P.slopeTol + 0.0015) {
       this.pos.y = h;
       groundN(this.pos.x - this.fwdX() * 0.1, this.pos.z - this.fwdZ() * 0.1, _n);
       // always cancel motion into the ground; cancel motion away from it only on gentle crests
       const vn = this.vel.dot(_n);
-      if (vn < 0.6) this.vel.addScaledVector(_n, -vn);
+      if (vn < P.crestHold) this.vel.addScaledVector(_n, -vn);
       const gp = this.groundPitch();
       this.pitch += clamp(gp - this.pitch, -3 * dt, 3 * dt); // wheels roll over edges, the frame doesn't snap
       if (this.rough) this.pitch += (Math.random() - 0.5) * 0.08 * Math.min(1, sp / 6); // rattling over rocks

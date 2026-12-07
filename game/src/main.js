@@ -326,6 +326,7 @@ window.__bo = {
   G, bike, rider, save, T, ROUTE, renderer, scene, camera, coins,
   botTop: 14, botMax: 24,
   bot(on = true) { input.override = on ? botInput : null; },
+  drive(fn) { input.override = fn; }, // custom test driver: fn() returns { steer, pedal, brake }
   start(cp = 0) { spawnAt(cp); },
   // run the simulation headless for `secs` of game time; returns a summary
   sim(secs, useBot = true) {
