@@ -1,0 +1,185 @@
+// DOM overlay: in-ride HUD, menu, pause, crash report and results. Follows the "Sunbaked low-poly" UI kit.
+
+import { ROUTE, CP_NAMES } from './route.js';
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const MEDAL_COL = { gold: ['#FFC83D', '#FFE08A', '#E0A21F'], silver: ['#C7CDD3', '#E6EAEE', '#9AA2AA'], bronze: ['#D0814A', '#E7A877', '#A55E2E'] };
+const cap = (s) => s[0].toUpperCase() + s.slice(1);
+
+export function medalSvg(m, w = 18) {
+  const [c, hi, lo] = MEDAL_COL[m];
+  const h = Math.round(w * 66 / 56);
+  return `<svg width="${w}" height="${h}" viewBox="0 0 56 66" aria-hidden="true"><polygon points="14,0 26,0 22,22 10,22" fill="#2F62D6"/><polygon points="30,0 42,0 46,22 34,22" fill="#1C3F93"/><polygon points="28,18 47,29 47,51 28,62 9,51 9,29" fill="${c}"/><polygon points="28,18 47,29 28,40 9,29" fill="${hi}"/><polygon points="28,40 47,51 28,62" fill="${lo}"/></svg>`;
+}
+export const fmt = (t) => { const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s < 10 ? '0' : ''}${s.toFixed(1)}`; };
+const watch = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="14" r="8"/><path d="M12 14V10M10 2h4M12 2v4M19 6l-1.5 1.5"/></svg>`;
+const hexCol = (m) => (m ? MEDAL_COL[m][0] : '#5FA83A');
+
+export class Hud {
+  constructor(touchDevice) {
+    this.el = $('#hud');
+    this.touchDevice = touchDevice;
+    document.body.classList.toggle('touch', touchDevice);
+    this.el.innerHTML = `
+      <button class="icon pause" aria-label="Pause"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M9 5v14M15 5v14"/></svg></button>
+      <div class="progress panel"><div class="ptop"><span class="pname">${ROUTE.mountain} · ${ROUTE.name}</span><span class="pcp"></span></div><div class="strip"></div></div>
+      <div class="timerbox"><div class="timer panel">${watch}<span class="tlabel"></span><span class="tval">0:00.0</span></div><div class="target panel"></div></div>
+      <div class="toastwrap"></div>
+      <div class="hint panel"><div><b>A</b><b>D</b> steer</div><div><b>W</b> hold to pedal</div><div><b>S</b> hold to brake</div><div class="sub">In the air: W / S tip the nose down / up</div></div>
+      <div class="touchpad">
+        <button data-touch="brake" class="tb brake"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>Brake</button>
+        <button data-touch="pedal" class="tb pedal"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18l7-12 7 12"/></svg>Pedal</button>
+        <button data-touch="left" class="tb steer l" aria-label="Steer left"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <button data-touch="right" class="tb steer r" aria-label="Steer right"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+      </div>`;
+    this.strip = $('.strip', this.el);
+    this.pcp = $('.pcp', this.el);
+    this.tlabel = $('.tlabel', this.el); this.tval = $('.tval', this.el); this.target = $('.target', this.el);
+    this.toastWrap = $('.toastwrap', this.el);
+    this.hint = $('.hint', this.el);
+    this.pauseBtn = $('.pause', this.el);
+    this.overlay = $('#overlay');
+    this.lastStrip = '';
+  }
+
+  showRide(showHint) {
+    this.overlay.hidden = true; this.overlay.innerHTML = '';
+    this.el.hidden = false;
+    this.hint.hidden = !showHint || this.touchDevice;
+  }
+  hideHint() { this.hint.hidden = true; }
+
+  // stretch = index of the stretch being ridden; frac = progress 0..1 inside it; medals = this run's medal per stretch
+  setProgress(stretch, frac, medals) {
+    const n = ROUTE.checkpoints.length;
+    this.pcp.textContent = stretch === 0 ? 'Start → Checkpoint 1' : stretch >= n - 2 ? `Checkpoint ${n - 2} → Finish` : `Checkpoint ${stretch} of ${n - 2}`;
+    const key = stretch + '|' + medals.join(',') + '|' + Math.round(frac * 50);
+    if (key === this.lastStrip) return;
+    this.lastStrip = key;
+    let h = '';
+    for (let i = 0; i < n; i++) {
+      const reached = i <= stretch;
+      const isFinish = i === n - 1;
+      const col = isFinish ? '#F6EBDD' : !reached ? '#5A4638' : i === 0 ? '#5FA83A' : medals[i - 1] === undefined ? '#5FA83A' : hexCol(medals[i - 1]);
+      h += `<i class="hex${isFinish ? ' fin' : ''}" style="background:${col}"></i>`;
+      if (i < n - 1) {
+        const f = i < stretch ? 1 : i === stretch ? frac : 0;
+        h += `<i class="seg" style="background:linear-gradient(90deg,#5FA83A 0 ${f * 100}%,#5A4638 ${f * 100}% 100%)">${i === stretch ? `<b style="left:${f * 100}%"></b>` : ''}</i>`;
+      }
+    }
+    this.strip.innerHTML = h;
+  }
+
+  setTimer(stretch, t, targets) {
+    const n = ROUTE.checkpoints.length;
+    this.tlabel.textContent = `${stretch === 0 ? 'S' : 'CP ' + stretch} → ${stretch === n - 2 ? 'F' : stretch + 1}`;
+    this.tval.textContent = fmt(t);
+    const m = t <= targets[0] ? 'gold' : t <= targets[1] ? 'silver' : t <= targets[2] ? 'bronze' : null;
+    const lim = m === 'gold' ? targets[0] : m === 'silver' ? targets[1] : m === 'bronze' ? targets[2] : null;
+    const html = m ? `${medalSvg(m, 14)}<span style="color:${MEDAL_COL[m][0]}">${cap(m)} under ${fmt(lim)}</span>` : `<span class="muted">No medal this stretch</span>`;
+    if (html !== this.lastTarget) { this.target.innerHTML = html; this.lastTarget = html; }
+  }
+
+  toast(cpIdx, medal, time) {
+    const t = document.createElement('div');
+    t.className = 'toast';
+    const name = CP_NAMES[cpIdx];
+    t.innerHTML = `<div class="tg"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>${name}</div>` +
+      (medal ? `<div class="tm" style="background:${MEDAL_COL[medal][1]}">${medalSvg(medal, 20)}${cap(medal)}<span>${fmt(time)}</span></div>` : `<div class="tm none">${fmt(time)}</div>`);
+    this.toastWrap.innerHTML = '';
+    this.toastWrap.appendChild(t);
+    setTimeout(() => t.classList.add('out'), 2200);
+    setTimeout(() => t.remove(), 2700);
+  }
+
+  flash(text) {
+    const t = document.createElement('div');
+    t.className = 'flash'; t.textContent = text;
+    this.toastWrap.appendChild(t);
+    setTimeout(() => t.remove(), 1300);
+  }
+
+  open(html) {
+    this.el.hidden = true;
+    this.overlay.hidden = false;
+    this.overlay.innerHTML = html;
+    return this.overlay;
+  }
+
+  showMenu(best, onRide) {
+    const rows = ROUTE.medals.map((_, i) => {
+      const b = best[i];
+      return `<div class="mcell">${b ? medalSvg(b.medal, 20) : '<span class="dash">—</span>'}<span>${i === 0 ? 'S' : i} → ${i === ROUTE.medals.length - 1 ? 'Finish' : i + 1}</span><small>${b ? fmt(b.time) : ''}</small></div>`;
+    }).join('');
+    const o = this.open(`
+      <div class="menu">
+        <div class="kicker">Slice build · test route</div>
+        <h1>Brakes Optional</h1>
+        <div class="panel card">
+          <div class="ctitle">${ROUTE.mountain} · ${ROUTE.name}</div>
+          <div class="sub">Three checkpoints. Every stretch earns its own medal. Ride through a checkpoint without crashing and you keep your speed.</div>
+          <div class="mrow">${rows}</div>
+          <button class="btn primary big ride">Ride</button>
+        </div>
+        <div class="keys">WASD or arrow keys · Esc to pause</div>
+      </div>`);
+    $('.ride', o).onclick = onRide;
+  }
+
+  showPause(cbs) {
+    const o = this.open(`<div class="pausebox panel"><h2>Paused</h2>
+      <button class="btn primary resume">Resume</button>
+      <button class="btn ghost restart">Restart from checkpoint</button>
+      <button class="btn ghost menu">Main menu</button></div>`);
+    $('.resume', o).onclick = cbs.resume; $('.restart', o).onclick = cbs.restart; $('.menu', o).onclick = cbs.menu;
+  }
+
+  showCrash(report, unlocked, def, cbs) {
+    const rows = report.items.map((j, i) => `<div class="irow"><span class="dot">${i + 1}</span><span class="bone">${j.bone}</span><span class="dmg">${j.damage}</span><span class="cost">$${j.cost.toLocaleString()}</span></div>`).join('')
+      + `<div class="irow"><span class="dot">·</span><span class="bone">Dignity</span><span class="dmg">Gone</span><span class="cost">Free</span></div>`;
+    const chips = unlocked.map((i) => `<button class="chip${i === def ? ' sel' : ''}" data-cp="${i}">${i === 0 ? 'Start' : 'CP ' + i}</button>`).join('');
+    const o = this.open(`
+      <div class="crash">
+        <div class="ctop"><div class="kicker">${ROUTE.mountain} · ${ROUTE.name}</div><h1>Wiped out</h1></div>
+        <div class="report">
+          <div class="rhead"><div><div class="hosp">Switchback General</div><div class="small">Patient report · Bill #${report.bill}</div></div>
+            <div class="small right">Patient: the rider<br>Cause: ${report.cause}</div></div>
+          <div class="ihead"><span></span><span>Bone</span><span>Damage</span><span>Cost</span></div>
+          ${rows}
+          <div class="total"><span>Total bill</span><b>$${report.total.toLocaleString()}</b></div>
+          <div class="small">This bill is a joke. Your bike is already fixed.</div>
+          <div class="stamp">Not covered</div>
+        </div>
+        <div class="cont">
+          <div class="clabel">Continue from</div>
+          <div class="chips">${chips}</div>
+          <div class="cbtns"><button class="btn primary go">Ride</button><button class="btn ghost menu">Main menu</button></div>
+        </div>
+      </div>`);
+    let sel = def;
+    o.querySelectorAll('.chip').forEach((c) => (c.onclick = () => {
+      sel = +c.dataset.cp;
+      o.querySelectorAll('.chip').forEach((x) => x.classList.toggle('sel', x === c));
+    }));
+    $('.go', o).onclick = () => cbs.go(sel);
+    $('.menu', o).onclick = cbs.menu;
+  }
+
+  showResults(run, best, cbs) {
+    const rows = Array.from({ length: ROUTE.medals.length }, (_, i) => run[i]).map((r, i) => {
+      const n = ROUTE.medals.length;
+      const lab = `${i === 0 ? 'Start' : i} → ${i === n - 1 ? 'Finish' : i + 1}`;
+      if (!r) return `<div class="rrow dim"><span>${lab}</span><span class="muted">Not ridden this run</span><span></span><span></span></div>`;
+      const nb = best[i] && best[i].time === r.time ? '<span class="nb">Best</span>' : '';
+      return `<div class="rrow"><span>${lab}</span><span class="med">${r.medal ? medalSvg(r.medal, 22) + `<b style="color:${MEDAL_COL[r.medal][0]}">${cap(r.medal)}</b>` : '<span class="muted">No medal</span>'}</span><span class="time">${fmt(r.time)}</span>${nb}</div>`;
+    }).join('');
+    const o = this.open(`
+      <div class="results">
+        <div class="ctop"><div class="kicker">${ROUTE.mountain} · ${ROUTE.name}</div><h1>Route complete</h1></div>
+        <div class="panel rtable"><div class="rrow head"><span>Stretch</span><span>Medal</span><span>Time</span><span></span></div>${rows}
+          <div class="small muted">Coins and medal multipliers come in a later build.</div></div>
+        <div class="rbtns"><button class="btn primary again">Ride again</button><button class="btn ghost menu">Main menu</button></div>
+      </div>`);
+    $('.again', o).onclick = cbs.again; $('.menu', o).onclick = cbs.menu;
+  }
+}

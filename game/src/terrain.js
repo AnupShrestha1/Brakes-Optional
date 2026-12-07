@@ -1,0 +1,365 @@
+// Terrain: one analytic height function shared by physics and the low-poly mesh.
+// The trail runs downhill along -z; its centre line is x = pathX(s) with s = -z.
+
+import * as THREE from '../../vendor/three.module.min.js';
+import { ROUTE } from './route.js';
+
+export const W = ROUTE.trailHalf;
+const L = ROUTE.length;
+const DS = 0.25, S0 = -80, S1 = L + 180;
+const N = Math.ceil((S1 - S0) / DS) + 2;
+const TY = new Float32Array(N); // trail height (grade + drops)
+const TO = new Float32Array(N); // on-trail features (kickers, rollers)
+
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+
+// ---------- noise ----------
+function hash(i, j) {
+  let h = Math.imul(i, 374761393) + Math.imul(j, 668265263);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+}
+function vnoise(x, y) {
+  const xi = Math.floor(x), yi = Math.floor(y);
+  const fx = x - xi, fy = y - yi;
+  const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+  const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+export function rng(seed) {
+  return () => {
+    seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// ---------- path ----------
+export function pathX(s) {
+  const a = smooth(s / 70);
+  return a * (26 * Math.sin(s / 74) + 10 * Math.sin(s / 33 + 0.8));
+}
+export function pathSlope(s) { return pathX(s + 0.5) - pathX(s - 0.5); }
+function pathCurv(s) { return (pathX(s + 2) - 2 * pathX(s) + pathX(s - 2)) / 4; }
+export function pathHeading(s) { return Math.atan(pathSlope(s)); }
+
+function grade(s) {
+  if (s < 0) return 0;
+  let g = 0.165 + 0.05 * Math.sin(s / 115) + 0.03 * Math.sin(s / 37 + 1);
+  g *= smooth(s / 35);
+  for (const f of ROUTE.features) {
+    if (f.type !== 'climb') continue;
+    const t = Math.min(smooth((s - f.s) / 8), smooth((f.s + f.len - s) / 8));
+    g += (f.grade - g) * t;
+  }
+  const cps = ROUTE.checkpoints;
+  for (let i = 1; i < cps.length - 1; i++) {
+    const t = smooth(1 - Math.abs(s - cps[i]) / 14);
+    g += (0.08 - g) * t;
+  }
+  if (s > L - 10) g += (0.02 - g) * smooth((s - L + 10) / 30);
+  return g;
+}
+
+function trailOffset(s) {
+  let o = 0;
+  for (const f of ROUTE.features) {
+    if (f.type === 'kicker') {
+      if (s >= f.s - f.len && s <= f.s) { const t = (s - (f.s - f.len)) / f.len; o += f.h * t * t; }
+      else if (s > f.s && s < f.s + 0.5) o += f.h * (1 - (s - f.s) / 0.5);
+    } else if (f.type === 'rollers') {
+      if (s >= f.s && s <= f.s + f.len) { const k = Math.sin(Math.PI * f.n * (s - f.s) / f.len); o += f.h * k * k; }
+    }
+  }
+  return o;
+}
+
+(function buildProfile() {
+  let y = 0;
+  for (let i = 0; i < N; i++) {
+    const s = S0 + i * DS;
+    TY[i] = y;
+    TO[i] = trailOffset(s);
+    y -= grade(s) * DS;
+    for (const f of ROUTE.features) if (f.type === 'drop' && s >= f.s && s < f.s + 0.5) y -= f.h * DS / 0.5;
+  }
+})();
+
+function sample(tab, s) {
+  let f = (s - S0) / DS;
+  if (f < 0) f = 0; else if (f > N - 2) f = N - 2;
+  const i = f | 0, t = f - i;
+  return tab[i] + (tab[i + 1] - tab[i]) * t;
+}
+export function trailY(s) { return sample(TY, s) + sample(TO, s); }
+
+// ---------- height field ----------
+export function lateral(x, z) {
+  const s = -z, sl = pathSlope(s);
+  return (x - pathX(s)) / Math.sqrt(1 + sl * sl);
+}
+
+export function groundH(x, z) {
+  const s = -z;
+  const sl = pathSlope(s);
+  const d = (x - pathX(s)) / Math.sqrt(1 + sl * sl);
+  const ad = Math.abs(d);
+  let y = sample(TY, s);
+  const m = ad < W + 0.6 ? 1 : ad < W + 3 ? 1 - smooth((ad - W - 0.6) / 2.4) : 0;
+  if (m > 0) {
+    y += sample(TO, s) * m;
+    const bank = clamp(pathCurv(s) * 16, -0.16, 0.16);
+    y += (-d * bank - 0.004 * d * d) * m;
+  }
+  if (ad > W) {
+    const e = ad - W;
+    y += 0.014 * e * e;
+    y += (vnoise(x * 0.09, z * 0.09) - 0.5) * 3.0 * Math.min(1, e / 6);
+    y += (vnoise(x * 0.31 + 7, z * 0.31) - 0.5) * 0.6 * Math.min(1, e / 4);
+    if (ad > 42) { const k = ad - 42; y += k * k * 0.09; }
+  }
+  return y;
+}
+
+export function groundN(x, z, out, e = 0.08) {
+  const hx = groundH(x + e, z) - groundH(x - e, z);
+  const hz = groundH(x, z + e) - groundH(x, z - e);
+  return out.set(-hx, 2 * e, -hz).normalize();
+}
+
+// ---------- obstacles ----------
+export const obstacles = []; // { x, z, s, r, top }, sorted by s
+export function obstaclesNear(s, range, out) {
+  out.length = 0;
+  let lo = 0, hi = obstacles.length;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (obstacles[mid].s < s - range) lo = mid + 1; else hi = mid; }
+  for (let i = lo; i < obstacles.length && obstacles[i].s <= s + range; i++) out.push(obstacles[i]);
+  return out;
+}
+
+// ---------- palette ----------
+const C = (h) => new THREE.Color(h);
+const PAL = {
+  sand: [C('#EBAA70'), C('#E8A56B'), C('#EEB079')],
+  sandEdge: [C('#D9955E'), C('#D38E58')],
+  ramp: [C('#F2BC85'), C('#F0B67E')],
+  lip: C('#B8743F'),
+  rock: [C('#D58552'), C('#CB7A47'), C('#DA8C57'), C('#C47342'), C('#CF7F4B'), C('#C97644')],
+  cliff: [C('#A9562C'), C('#8E4524'), C('#9C4D28'), C('#B4663A'), C('#9E4F27')],
+  green: [C('#7E9B52'), C('#6F8F45'), C('#86A85A')],
+};
+
+function faceColor(cx, cy, cz, ny, out) {
+  const s = -cz;
+  const ad = Math.abs(lateral(cx, cz));
+  const r = hash(Math.floor(cx * 3.1), Math.floor(cz * 2.7));
+  const pick = (arr) => arr[Math.floor(r * arr.length) % arr.length];
+  if (ad < W - 0.15) {
+    const off = sample(TO, s);
+    if (ny < 0.8 && off > 0.05) return out.copy(PAL.lip);
+    return out.copy(off > 0.05 ? pick(PAL.ramp) : pick(PAL.sand));
+  }
+  if (ad < W + 0.7) return out.copy(pick(PAL.sandEdge));
+  if (ny < 0.62) return out.copy(pick(PAL.cliff));
+  const g = vnoise(cx * 0.05 + 3, cz * 0.05);
+  if (g > 0.6 && ny > 0.8 && ad < 40) return out.copy(pick(PAL.green));
+  return out.copy(pick(PAL.rock));
+}
+
+// ---------- mesh ----------
+function buildTerrainMesh(scene) {
+  const cols = [];
+  const half = [0, 1.2, 2.4, 3.6, 4.8, 6, 7.5, 9, 11, 13.5, 16, 19, 22, 25.5, 29, 33, 37, 41, 45, 49.5, 54, 59, 65, 72];
+  for (let i = half.length - 1; i > 0; i--) cols.push(-half[i]);
+  for (const d of half) cols.push(d);
+
+  const rowSet = [];
+  for (let s = -60; s <= L + 140; s += 2.5) rowSet.push(s);
+  for (const f of ROUTE.features) {
+    if (f.type === 'kicker') rowSet.push(f.s - f.len, f.s - f.len * 0.5, f.s - f.len * 0.2, f.s, f.s + 0.5);
+    if (f.type === 'drop') rowSet.push(f.s, f.s + 0.5);
+    if (f.type === 'rollers') for (let k = 0; k <= f.n * 4; k++) rowSet.push(f.s + (f.len * k) / (f.n * 4));
+  }
+  rowSet.sort((a, b) => a - b);
+  const rows = [];
+  for (const s of rowSet) if (!rows.length || s - rows[rows.length - 1] > 0.3) rows.push(s);
+
+  const R = rows.length, Cn = cols.length;
+  const P = new Float32Array(R * Cn * 3);
+  const jit = rng(7);
+  for (let i = 0; i < R; i++) {
+    const s = rows[i], px = pathX(s), sl = pathSlope(s), k = Math.sqrt(1 + sl * sl);
+    for (let j = 0; j < Cn; j++) {
+      const d = cols[j];
+      const far = Math.abs(d) > W + 2;
+      const dj = far ? (jit() - 0.5) * 1.2 : 0;
+      const x = px + (d + dj) * k, z = -s;
+      const o = (i * Cn + j) * 3;
+      P[o] = x; P[o + 1] = groundH(x, z); P[o + 2] = z;
+    }
+  }
+
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  const CHUNK = 40;
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
+  const col = new THREE.Color();
+  for (let r0 = 0; r0 < R - 1; r0 += CHUNK) {
+    const r1 = Math.min(R - 1, r0 + CHUNK);
+    const pos = [], nor = [], clr = [];
+    const tri = (ia, ib, ic) => {
+      a.fromArray(P, ia * 3); b.fromArray(P, ib * 3); c.fromArray(P, ic * 3);
+      e1.subVectors(b, a); e2.subVectors(c, a); n.crossVectors(e1, e2).normalize();
+      if (n.y < 0) n.negate();
+      faceColor((a.x + b.x + c.x) / 3, (a.y + b.y + c.y) / 3, (a.z + b.z + c.z) / 3, n.y, col);
+      for (const v of [a, b, c]) { pos.push(v.x, v.y, v.z); nor.push(n.x, n.y, n.z); clr.push(col.r, col.g, col.b); }
+    };
+    for (let i = r0; i < r1; i++) {
+      for (let j = 0; j < Cn - 1; j++) {
+        const p00 = i * Cn + j, p01 = i * Cn + j + 1, p10 = (i + 1) * Cn + j, p11 = (i + 1) * Cn + j + 1;
+        // rows go toward -z; keep counter-clockwise winding seen from above
+        if ((i + j) & 1) { tri(p00, p01, p10); tri(p01, p11, p10); }
+        else { tri(p00, p11, p10); tri(p00, p01, p11); }
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(clr, 3));
+    g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, mat);
+    m.receiveShadow = true;
+    scene.add(m);
+  }
+}
+
+// ---------- props ----------
+function buildProps(scene) {
+  const rand = rng(1234);
+  const rockGeo = new THREE.IcosahedronGeometry(1, 0);
+  const rockMat = new THREE.MeshLambertMaterial({ flatShading: true });
+  const rockCols = ['#C06733', '#A9562C', '#D27540', '#9A4B24', '#B4663A', '#8C4421'].map(C);
+  const rocks = [];
+  const keepClear = (s) => ROUTE.features.some((f) => s > (f.type === 'kicker' ? f.s - f.len - 4 : f.s - 4) && s < f.s + 22)
+    || ROUTE.checkpoints.some((c) => Math.abs(s - c) < 10);
+
+  for (let i = 0; i < 520; i++) {
+    const s = -40 + rand() * (L + 160);
+    const side = rand() < 0.5 ? -1 : 1;
+    const edge = rand() < 0.22;
+    if (edge && keepClear(s)) continue;
+    const d = side * (edge ? W + 0.5 + rand() * 1.2 : W + 2 + Math.pow(rand(), 1.4) * 40);
+    const r = edge ? 0.45 + rand() * 0.45 : 0.6 + rand() * (rand() < 0.15 ? 2.6 : 1.2);
+    const sl = pathSlope(s), x = pathX(s) + d * Math.sqrt(1 + sl * sl), z = -s;
+    const y = groundH(x, z);
+    rocks.push({ x, y, z, s, r, sx: 0.8 + rand() * 0.5, sy: 0.55 + rand() * 0.45, sz: 0.8 + rand() * 0.5, rot: rand() * 6.28, c: rockCols[(rand() * rockCols.length) | 0] });
+  }
+  const rockMesh = new THREE.InstancedMesh(rockGeo, rockMat, rocks.length);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), p = new THREE.Vector3();
+  rocks.forEach((k, i) => {
+    e.set(rand() * 0.4, k.rot, rand() * 0.4); q.setFromEuler(e);
+    sc.set(k.r * k.sx, k.r * k.sy, k.r * k.sz);
+    p.set(k.x, k.y + k.r * k.sy * 0.35, k.z);
+    m4.compose(p, q, sc); rockMesh.setMatrixAt(i, m4); rockMesh.setColorAt(i, k.c);
+    obstacles.push({ x: k.x, z: k.z, s: k.s, r: k.r * Math.max(k.sx, k.sz) * 0.85, top: k.y + k.r * k.sy * 1.2 });
+  });
+  rockMesh.castShadow = true; rockMesh.receiveShadow = true;
+  scene.add(rockMesh);
+
+  // faceted trees: trunk + two crowns
+  const trees = [];
+  for (let i = 0; i < 260; i++) {
+    const s = -40 + rand() * (L + 160);
+    const side = rand() < 0.5 ? -1 : 1;
+    const d = side * (W + 5 + Math.pow(rand(), 1.2) * 34);
+    const sl = pathSlope(s), x = pathX(s) + d * Math.sqrt(1 + sl * sl), z = -s;
+    const n = new THREE.Vector3(); groundN(x, z, n);
+    if (n.y < 0.75) continue;
+    trees.push({ x, z, s, y: groundH(x, z), h: 2.2 + rand() * 2.2, rot: rand() * 6.28 });
+  }
+  const trunkGeo = new THREE.CylinderGeometry(0.12, 0.18, 1, 5);
+  const crownGeo = new THREE.IcosahedronGeometry(1, 0);
+  const trunk = new THREE.InstancedMesh(trunkGeo, new THREE.MeshLambertMaterial({ color: '#6B5A4C', flatShading: true }), trees.length);
+  const crown = new THREE.InstancedMesh(crownGeo, new THREE.MeshLambertMaterial({ flatShading: true }), trees.length * 2);
+  const greens = ['#6FA33F', '#8BBF4E', '#557F2E', '#4E7A2A'].map(C);
+  trees.forEach((t, i) => {
+    q.setFromEuler(e.set(0, t.rot, 0));
+    m4.compose(p.set(t.x, t.y + t.h * 0.3, t.z), q, sc.set(1, t.h * 0.6, 1)); trunk.setMatrixAt(i, m4);
+    m4.compose(p.set(t.x, t.y + t.h * 0.62, t.z), q, sc.set(t.h * 0.38, t.h * 0.34, t.h * 0.38)); crown.setMatrixAt(i * 2, m4);
+    m4.compose(p.set(t.x + 0.15, t.y + t.h * 0.92, t.z), q, sc.set(t.h * 0.26, t.h * 0.26, t.h * 0.26)); crown.setMatrixAt(i * 2 + 1, m4);
+    crown.setColorAt(i * 2, greens[i % 4]); crown.setColorAt(i * 2 + 1, greens[(i + 1) % 4]);
+    obstacles.push({ x: t.x, z: t.z, s: t.s, r: 0.35, top: t.y + t.h });
+  });
+  for (const m of [trunk, crown]) { m.castShadow = true; scene.add(m); }
+
+  obstacles.sort((a, b) => a.s - b.s);
+}
+
+function buildGates(scene) {
+  const post = new THREE.MeshLambertMaterial({ color: '#3A2418', flatShading: true });
+  const flag = new THREE.MeshLambertMaterial({ color: '#F08A3C', flatShading: true, side: THREE.DoubleSide });
+  const bone = new THREE.MeshLambertMaterial({ color: '#F6EBDD', flatShading: true, side: THREE.DoubleSide });
+  const flagGeo = new THREE.BufferGeometry();
+  flagGeo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, -0.55, 0, 0.9, -0.27, 0], 3));
+  flagGeo.computeVertexNormals();
+  ROUTE.checkpoints.forEach((s, idx) => {
+    const finish = idx === ROUTE.checkpoints.length - 1;
+    const sl = pathSlope(s), k = Math.sqrt(1 + sl * sl), heading = Math.atan(sl);
+    for (const side of [-1, 1]) {
+      const d = side * (W + 0.9);
+      const x = pathX(s) + d * k, z = -s, y = groundH(x, z);
+      const pm = new THREE.Mesh(new THREE.BoxGeometry(0.16, finish ? 4.6 : 3.2, 0.16), post);
+      pm.position.set(x, y + (finish ? 2.3 : 1.6), z); pm.castShadow = true; scene.add(pm);
+      if (!finish) {
+        const f = new THREE.Mesh(flagGeo, flag);
+        f.position.set(x, y + 3.15, z); f.rotation.y = -heading + (side > 0 ? 0 : Math.PI); scene.add(f);
+      }
+    }
+    if (finish) {
+      const x = pathX(s), z = -s, y = trailY(s);
+      const beam = new THREE.Mesh(new THREE.BoxGeometry((W + 0.9) * 2 * k, 0.6, 0.2), bone);
+      beam.position.set(x, y + 4.4, z); beam.rotation.y = -heading; beam.castShadow = true; scene.add(beam);
+    }
+    // painted line across the trail
+    const pts = [], segs = 8;
+    for (let i = 0; i <= segs; i++) {
+      const d = -W + (2 * W * i) / segs;
+      for (const ds of [-0.3, 0.3]) {
+        const ss = s + ds, sl2 = pathSlope(ss);
+        const x = pathX(ss) + d * Math.sqrt(1 + sl2 * sl2), z = -ss;
+        pts.push(x, groundH(x, z) + 0.03, z);
+      }
+    }
+    const idxs = [];
+    for (let i = 0; i < segs; i++) { const a = i * 2; idxs.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); g.setIndex(idxs); g.computeVertexNormals();
+    const line = new THREE.Mesh(g, finish ? bone : flag); line.receiveShadow = true; scene.add(line);
+  });
+}
+
+function buildSky(scene) {
+  const g = new THREE.SphereGeometry(800, 16, 10);
+  const top = C('#F2D7B6'), hor = C('#EBC29C');
+  const cols = [];
+  const pa = g.attributes.position;
+  for (let i = 0; i < pa.count; i++) {
+    const t = clamp(pa.getY(i) / 800, 0, 1);
+    const c = hor.clone().lerp(top, Math.pow(t, 0.6));
+    cols.push(c.r, c.g, c.b);
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }));
+  m.renderOrder = -1;
+  scene.add(m);
+  return m;
+}
+
+export function buildWorld(scene) {
+  const sky = buildSky(scene);
+  buildTerrainMesh(scene);
+  buildProps(scene);
+  buildGates(scene);
+  return { sky };
+}
