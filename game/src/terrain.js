@@ -592,13 +592,16 @@ function buildGates(scene) {
     // the finish banner sits well above the chase camera (about 7 m up) so it never fills the screen
     const postH = (finish ? 5.4 : 3.2) * GS, spread = hwAt(s) + 1.4;
     for (const side of [-1, 1]) {
-      const d = side * spread;
+      // on a cliff side the post stands right at the edge and reaches down the drop to the ground
+      const cliff = cliffAt(s, side) > 0.5;
+      const d = side * (cliff ? hwAt(s) + 0.6 : spread);
       const x = pathX(s) + d * k, z = -s, y = groundH(x, z);
-      const pm = new THREE.Mesh(new THREE.BoxGeometry(0.16 * GS, postH, 0.16 * GS), post);
-      pm.position.set(x, y + postH / 2, z); pm.castShadow = true; scene.add(pm);
+      const top = Math.max(y, trailY(s)) + postH, len = top - y + (cliff ? 1 : 0);
+      const pm = new THREE.Mesh(new THREE.BoxGeometry(0.16 * GS, len, 0.16 * GS), post);
+      pm.position.set(x, top - len / 2, z); pm.castShadow = true; scene.add(pm);
       if (!finish) {
         const f = new THREE.Mesh(flagGeo, flag);
-        f.position.set(x, y + postH - 0.05, z); f.rotation.y = -heading + (side > 0 ? 0 : Math.PI); scene.add(f);
+        f.position.set(x, top - 0.05, z); f.rotation.y = -heading + (side > 0 ? 0 : Math.PI); scene.add(f);
       }
     }
     if (finish) {

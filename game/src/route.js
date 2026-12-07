@@ -5,8 +5,8 @@ export const ROUTE = {
   mountain: 'Rocky',
   name: 'Route 1',
   length: 1600,
-  // start, checkpoints 1-5, finish: each sits on a calm spot between features
-  checkpoints: [0, 345, 640, 903, 1195, 1418, 1600],
+  // start, checkpoints 1-5, finish: spaced by riding time, each on a calm spot between features
+  checkpoints: [0, 183, 444, 716, 1012, 1335, 1600], // about 15-20 s of riding each
   trailHalf: 5.5,   // normal half-width of the trail, m; beyond it the ground rises into berms
 
   // Base steepness (rise over run): about 22° on average, steeper and gentler in waves.
@@ -119,12 +119,12 @@ export const ROUTE = {
   // Medal targets per stretch, seconds: [gold, silver, bronze]. Tuned against the test bot:
   // a careful clean ride earns bronze, gold needs flat-out lines.
   medals: [
-    [22.9, 26.1, 36.7],
-    [17.5, 20.7, 29.2],
-    [14.3, 18.1, 24.8],
-    [14.5, 16.7, 23.7],
-    [12.7, 15.8, 22.5],
-    [10.7, 13.4, 20.7],
+    [13.3, 14.8, 21.3],
+    [14.0, 17.3, 23.7],
+    [15.4, 17.8, 24.8],
+    [16.3, 18.3, 25.9],
+    [16.8, 20.5, 29.0],
+    [15.6, 19.1, 28.9],
   ],
 };
 
