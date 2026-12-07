@@ -136,7 +136,7 @@ function startCrash() {
   rider.startRagdoll(bike, kind, STEP);
 }
 
-const CAUSES = { log: 'log vs. front wheel', rock: 'rock vs. front wheel', wall: 'canyon wall vs. face', overBars: 'ground vs. front wheel', landing: 'ground vs. tailbone', lost: 'gravity, mostly' };
+const CAUSES = { log: 'log vs. front wheel', rock: 'rock vs. front wheel', wall: 'canyon wall vs. face', overBars: 'ground vs. front wheel', landing: 'ground vs. tailbone', lost: 'gravity, mostly', cliff: 'gravity vs. everything' };
 function crashReport() {
   const items = rider.injuries();
   if (!items.length) items.push({ bone: 'Pride', damage: 'Bruised', cost: 90 });
@@ -199,8 +199,9 @@ function stepCrash(h) {
 
 // ---------- camera ----------
 const camState = { init: false, yaw: 0, target: new THREE.Vector3(), pos: new THREE.Vector3() };
-const CAM_DIST = 11, CAM_ELEV = 0.6;
-const _tgt = new THREE.Vector3();
+const CAM_DIST = 11.5, CAM_ELEV = 0.5;
+const CAM_LOOK_UP = 1.9; // the camera looks this far above the rider, tilting the view up toward the trail ahead
+const _tgt = new THREE.Vector3(), _look = new THREE.Vector3();
 function updateCamera(dt) {
   if (G.state === 'crashing' || G.state === 'crashed') _tgt.copy(rider.pts[J.pelvis]);
   else _tgt.copy(bike.pos);
@@ -221,7 +222,7 @@ function updateCamera(dt) {
   let cy = camState.target.y + up;
   cy = Math.max(cy, T.groundH(cx, cz) + 2.5);
   camera.position.set(cx, cy, cz);
-  camera.lookAt(camState.target);
+  camera.lookAt(_look.copy(camState.target).setY(camState.target.y + CAM_LOOK_UP));
   // rattle through rock gardens
   if (G.state === 'ride' && bike.rough) {
     const k = 0.05 * Math.min(1, bike.speed / 8);
@@ -285,10 +286,19 @@ requestAnimationFrame(frame);
 // the line the bot aims for: around boulders, through log gaps, along a rock garden's clean line
 // (s = where the bike is, la = look-ahead; the bot holds a line until it is past the obstacle)
 function botLine(s, la) {
+  const sa = s + la;
+  if (window.__bo.botAlt) {
+    const p = ROUTE.platforms.find((q) => sa > q.s - 30 && s < q.s + 80);
+    if (p) return p.d;
+  }
   for (const f of ROUTE.features) {
     if (f.type === 'garden' && s + la >= f.s - 3 && s <= f.s + f.len) return T.gardenLine(f, Math.min(f.s + f.len, Math.max(f.s, s + la * 0.4)));
     if (f.type === 'boulder' && s > f.s - f.r - la - 20 && s < f.s + f.r + 1) return f.d + (f.d > 0 ? -1 : 1) * (f.r + 2.2);
-    if (f.type === 'log' && !f.full && s > f.s - la - 12 && s < f.s + 1) return f.side > 0 ? -T.W + 1.3 : T.W - 1.3;
+    if (f.type === 'log' && !f.full && s > f.s - la - 12 && s < f.s + 1) return f.side > 0 ? -T.hwAt(f.s) + 1.3 : T.hwAt(f.s) - 1.3;
+  }
+  // splits: the main line on the left, or the platform line on the right when __bo.botAlt is set
+  if (T.splitAt(sa) > 0.05 || T.splitAt(s) > 0.05) {
+    return -T.hwAt(sa) * 0.5 * Math.min(1, T.splitAt(sa) * 2);
   }
   return 0;
 }
@@ -313,7 +323,7 @@ function botInput() {
   return { steer: bike.airborne ? Math.max(-1, Math.min(1, err * 2)) : steer, pedal, brake: sp > vmax + 0.5, pitch: 0 };
 }
 window.__bo = {
-  G, bike, rider, save, T, ROUTE, renderer, scene, camera,
+  G, bike, rider, save, T, ROUTE, renderer, scene, camera, coins,
   botTop: 14, botMax: 24,
   bot(on = true) { input.override = on ? botInput : null; },
   start(cp = 0) { spawnAt(cp); },

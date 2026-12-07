@@ -68,8 +68,9 @@ export function pathHeading(s) { return Math.atan(pathSlope(s)); }
 
 function grade(s) {
   if (s < 0) return 0;
-  // a proper mountain descent: about 17° on average, steeper and gentler in waves
-  let g = 0.3 + 0.06 * Math.sin(s / 115) + 0.04 * Math.sin(s / 37 + 1);
+  // a proper mountain descent, steeper and gentler in waves
+  const G0 = ROUTE.grade;
+  let g = G0.base + G0.wave1 * Math.sin(s / 115) + G0.wave2 * Math.sin(s / 37 + 1);
   g *= smooth(s / 35);
   for (const f of ROUTE.features) {
     if (f.type !== 'climb') continue;
@@ -79,7 +80,7 @@ function grade(s) {
   const cps = ROUTE.checkpoints;
   for (let i = 1; i < cps.length - 1; i++) {
     const t = smooth(1 - Math.abs(s - cps[i]) / 14);
-    g += (0.13 - g) * t;
+    g += (G0.checkpoint - g) * t;
   }
   if (s > L - 10) g += (0.02 - g) * smooth((s - L + 10) / 30);
   return g;
@@ -116,6 +117,38 @@ function sample(tab, s) {
   return tab[i] + (tab[i + 1] - tab[i]) * t;
 }
 export function trailY(s) { return sample(TY, s) + sample(TO, s); }
+export function trailBase(s) { return sample(TY, s); }
+
+// ---------- sections: trail width, splits, ridges and cliffs ----------
+const HW = new Float32Array(N);   // half-width of the trail
+const SPL = new Float32Array(N);  // 0..1 how much of a split section this is
+const CLL = new Float32Array(N), CLR = new Float32Array(N); // 0..1 cliff on the left / right
+const DEP = new Float32Array(N);  // cliff depth
+const GAP = new Float32Array(N);  // 0..1 the whole cross-section falls away (under a bridge)
+const BLEND = 15;
+(function buildSections() {
+  for (let i = 0; i < N; i++) {
+    const s = S0 + i * DS;
+    let hw = W, spl = 0, cl = 0, cr = 0, dep = 0, gap = 0;
+    for (const c of ROUTE.sections) {
+      const t = Math.min(smooth((s - c.s + BLEND) / BLEND), smooth((c.s + c.len + BLEND - s) / BLEND));
+      if (t <= 0) continue;
+      hw += (c.hw - W) * t;
+      if (c.type === 'split') spl = Math.max(spl, t);
+      if (c.type === 'ridge') {
+        if (c.sides !== 'right') cl = Math.max(cl, t);
+        if (c.sides !== 'left') cr = Math.max(cr, t);
+        dep = Math.max(dep, c.depth);
+      }
+    }
+    for (const b of ROUTE.bridges) gap = Math.max(gap, Math.min(smooth((s - b.s + 0.6) / 1.2), smooth((b.s + b.len + 0.6 - s) / 1.2)));
+    HW[i] = hw; SPL[i] = spl; CLL[i] = cl; CLR[i] = cr; DEP[i] = dep || 26; GAP[i] = gap;
+  }
+})();
+export const hwAt = (s) => sample(HW, s);
+export const splitAt = (s) => sample(SPL, s);
+export const cliffAt = (s, side) => sample(side > 0 ? CLR : CLL, s);
+const SPINE_H = 0.9; // the low mound between the two lines of a split
 
 // ---------- height field ----------
 export function lateral(x, z) {
@@ -123,32 +156,89 @@ export function lateral(x, z) {
   return (x - pathX(s)) / Math.sqrt(1 + sl * sl);
 }
 
-export function groundH(x, z) {
+// the ground itself, without platforms and bridges (the terrain mesh is built from this)
+export function baseH(x, z) {
   const s = -z;
   const sl = pathSlope(s);
   const d = (x - pathX(s)) / Math.sqrt(1 + sl * sl);
   const ad = Math.abs(d);
+  const hw = sample(HW, s), spl = sample(SPL, s), cliff = sample(d > 0 ? CLR : CLL, s), gap = sample(GAP, s);
   let y = sample(TY, s);
-  const m = ad < W + 0.6 ? 1 : ad < W + 3 ? 1 - smooth((ad - W - 0.6) / 2.4) : 0;
+  const m = ad < hw + 0.6 ? 1 : ad < hw + 3 ? 1 - smooth((ad - hw - 0.6) / 2.4) : 0;
   if (m > 0) {
     y += sample(TO, s) * m;
     // corners are banked: the outside rises like a real berm, more for tighter turns
-    const bank = clamp(pathKappa(s) * 7, -0.42, 0.42);
-    y += (-d * bank - 0.004 * d * d) * m;
+    const bank = clamp(pathKappa(s) * 7, -0.42, 0.42), dc = clamp(d, -W, W);
+    y += (-dc * bank - 0.004 * dc * dc) * m;
   }
+  if (spl > 0) y += SPINE_H * spl * smooth(1 - ad / 2.2);
   // berms: the trail edge curves up into the mountainside, so a slight understeer
   // rides up the bank and gets turned back onto the trail (see bike.js)
-  if (ad > W - BERM_IN) { const e = ad - (W - BERM_IN); y += BERM_K * e * e; }
-  if (ad > W) {
-    const e = ad - W;
-    y += 0.014 * e * e;
+  let side = 0;
+  if (ad > hw - BERM_IN) { const e = ad - (hw - BERM_IN); side += BERM_K * e * e; }
+  if (ad > hw) {
+    const e = ad - hw;
+    side += 0.014 * e * e;
     // the berm itself stays smooth; lumpy mountainside starts above it
     const rough = Math.max(0, Math.min(1, (e - 4.5) / 6));
-    y += (vnoise(x * 0.09, z * 0.09) - 0.5) * 3.0 * rough;
-    y += (vnoise(x * 0.31 + 7, z * 0.31) - 0.5) * 0.6 * rough;
-    if (ad > 42) { const k = ad - 42; y += k * k * 0.09; }
+    side += (vnoise(x * 0.09, z * 0.09) - 0.5) * 3.0 * rough;
+    side += (vnoise(x * 0.31 + 7, z * 0.31) - 0.5) * 0.6 * rough;
+    if (ad > 42) { const k = ad - 42; side += k * k * 0.09; }
   }
+  // ridges and cliff edges: no berm on that side, the ground drops away instead
+  if (cliff > 0) {
+    const e = ad - hw;
+    let cy = 0;
+    if (e > 0) {
+      cy = -sample(DEP, s) * smooth((e - 0.2) / 4.5);
+      const rough = Math.max(0, Math.min(1, (e - 6) / 6));
+      cy += (vnoise(x * 0.07 + 3, z * 0.07) - 0.5) * 6 * rough;
+      if (e > 32) cy += (e - 32) * (e - 32) * 0.08;
+    }
+    side = side * (1 - cliff) + cy * cliff;
+  }
+  y += side;
+  if (gap > 0) y -= sample(DEP, s) * gap;
   return y;
+}
+
+// ---------- structures: platform decks, ramps and bridges ----------
+// each: s0..s1 along the trail, d0..d1 across it, rel(s) = top height above the trail base
+export const structures = [];
+const LIP = 0.3, LIP_LEN = 2.5;
+for (const p of ROUTE.platforms) {
+  const d0 = p.d - p.width / 2, d1 = p.d + p.width / 2;
+  structures.push({ kind: 'ramp', s0: p.s, s1: p.s + p.ramp, d0, d1, rel: (s) => p.h * smooth((s - p.s) / p.ramp), line: p });
+  let s = p.s + p.ramp;
+  p.decks.forEach(([len, gapLen], k) => {
+    const top = p.h - k * p.step, s0 = s, s1 = s + len, last = k === p.decks.length - 1;
+    structures.push({
+      kind: 'deck', s0, s1, d0, d1, line: p, top,
+      // a small kick at the end of every deck but the last pops you over the next gap
+      rel: (q) => top + (!last && q > s1 - LIP_LEN ? LIP * ((q - (s1 - LIP_LEN)) / LIP_LEN) ** 2 : 0),
+    });
+    s = s1 + gapLen;
+  });
+}
+for (const b of ROUTE.bridges) structures.push({ kind: 'bridge', s0: b.s - 1.5, s1: b.s + b.len + 1.5, d0: -b.width / 2, d1: b.width / 2, rel: () => 0 });
+
+export function structTop(x, z) {
+  const s = -z;
+  let best = -Infinity;
+  for (const st of structures) {
+    if (s < st.s0 || s > st.s1) continue;
+    const d = lateral(x, z);
+    if (d < st.d0 || d > st.d1) continue;
+    best = Math.max(best, sample(TY, s) + st.rel(s));
+  }
+  return best;
+}
+
+// the ground the bike rides on: terrain, or a deck / ramp / bridge where there is one
+export function groundH(x, z) {
+  const y = baseH(x, z);
+  const t = structTop(x, z);
+  return t > y ? t : y;
 }
 
 export function groundN(x, z, out, e = 0.08) {
@@ -160,8 +250,10 @@ export function groundN(x, z, out, e = 0.08) {
 // ---------- trail surfaces ----------
 const SURF = ROUTE.features.filter((f) => f.type === 'sand' || f.type === 'garden');
 // the clean line through a rock garden, as a lateral offset from the trail centre
-export function gardenLine(f, s) { return 1.7 * Math.sin(((s - f.s) / f.len) * Math.PI * 1.6 + f.s * 0.37); }
+export function gardenLine(f, s) { return (f.line || 0) + 1.7 * Math.sin(((s - f.s) / f.len) * Math.PI * 1.6 + f.s * 0.37); }
 const GARDEN_CLEAR = 0.75; // half-width of the clean line
+const inPatch = (f, s, d) => s >= f.s && s <= f.s + f.len && Math.abs(d) <= hwAt(s) + 0.3
+  && (f.d0 === undefined || (d >= f.d0 && d <= f.d1));
 // grip: 1 = normal, lower = loose. rough: 1 = rattling over a rock garden.
 export function surfaceAt(x, z, out) {
   out.grip = 1; out.rough = 0;
@@ -169,7 +261,7 @@ export function surfaceAt(x, z, out) {
   for (const f of SURF) {
     if (s < f.s || s > f.s + f.len) continue;
     const d = lateral(x, z);
-    if (Math.abs(d) > W + 0.6) continue;
+    if (!inPatch(f, s, d)) continue;
     if (f.type === 'sand') out.grip = 0.3; // still slides wide even with grippy tyres
     else if (Math.abs(d - gardenLine(f, s)) > GARDEN_CLEAR) out.rough = 1;
   }
@@ -177,7 +269,7 @@ export function surfaceAt(x, z, out) {
 }
 function surfaceKind(s, d) {
   for (const f of SURF) {
-    if (s < f.s || s > f.s + f.len || Math.abs(d) > W + 0.3) continue;
+    if (!inPatch(f, s, d)) continue;
     if (f.type === 'sand') return 'sand';
     return Math.abs(d - gardenLine(f, s)) > GARDEN_CLEAR ? 'garden' : null;
   }
@@ -219,10 +311,11 @@ const PAL = {
 
 function faceColor(cx, cy, cz, ny, out) {
   const s = -cz;
-  const ad = Math.abs(lateral(cx, cz));
+  const ad = Math.abs(lateral(cx, cz)), hw = hwAt(s);
   const r = hash(Math.floor(cx * 3.1), Math.floor(cz * 2.7));
   const pick = (arr) => arr[Math.floor(r * arr.length) % arr.length];
-  if (ad < W - 0.15) {
+  if (splitAt(s) > 0.5 && ad < 1.8) return out.copy(pick(PAL.green)); // the spine between the two lines
+  if (ad < hw - 0.15) {
     const off = sample(TO, s);
     if (ny < 0.8 && off > 0.05) return out.copy(PAL.lip);
     const k = surfaceKind(s, lateral(cx, cz));
@@ -230,7 +323,7 @@ function faceColor(cx, cy, cz, ny, out) {
     if (k === 'garden') return out.copy(pick(PAL.gravel));
     return out.copy(off > 0.05 ? pick(PAL.ramp) : pick(PAL.sand));
   }
-  if (ad < W + 0.7) return out.copy(pick(PAL.sandEdge));
+  if (ad < hw + 0.7 && ny > 0.62) return out.copy(pick(PAL.sandEdge));
   if (ny < 0.62) return out.copy(pick(PAL.cliff));
   const g = vnoise(cx * 0.05 + 3, cz * 0.05);
   if (g > 0.6 && ny > 0.8 && ad < 40) return out.copy(pick(PAL.green));
@@ -239,14 +332,16 @@ function faceColor(cx, cy, cz, ny, out) {
 
 // ---------- mesh ----------
 function buildTerrainMesh(scene) {
-  const cols = [];
-  // columns: even across the trail, dense over the berm, then wider out into the canyon
+  // columns follow the trail width: `u` columns spread across the flat part of the trail,
+  // `e` columns sit at fixed distances past it (dense over the berm or cliff lip, wider further out)
   const half = [];
-  for (let k = 0; k < 5; k++) half.push(((W - BERM_IN) * k) / 5);
-  for (const d of [W - BERM_IN, W - 0.5, W, W + 0.7, W + 1.5, W + 2.5, W + 3.7, W + 5.2]) half.push(d);
-  for (const d of [13.5, 16, 19, 22, 25.5, 29, 33, 37, 41, 45, 49.5, 54, 59, 65, 72]) if (d > W + 6.5) half.push(d);
-  for (let i = half.length - 1; i > 0; i--) cols.push(-half[i]);
-  for (const d of half) cols.push(d);
+  const INNER = 9;
+  for (let k = 0; k < INNER; k++) half.push({ u: k / INNER });
+  for (const e of [0, 0.6, 1.2, 1.9, 2.7, 3.7, 4.9, 6.4, 8.5, 11, 14, 17.5, 21, 25, 29, 33.5, 38, 43, 48.5, 55, 62]) half.push({ e });
+  const cols = [];
+  for (let i = half.length - 1; i > 0; i--) cols.push({ sign: -1, ...half[i] });
+  for (const h of half) cols.push({ sign: 1, ...h });
+  const colD = (c, s) => { const iw = hwAt(s) - BERM_IN; return c.sign * (c.u !== undefined ? c.u * iw : iw + c.e); };
 
   const rowSet = [];
   for (let s = -60; s <= L + 140; s += 2.5) rowSet.push(s);
@@ -256,6 +351,8 @@ function buildTerrainMesh(scene) {
     if (f.type === 'rollers') for (let k = 0; k <= f.n * 4; k++) rowSet.push(f.s + (f.len * k) / (f.n * 4));
     if (f.type === 'sand' || f.type === 'garden') for (let s = f.s; s <= f.s + f.len; s += 1.25) rowSet.push(s);
   }
+  // crisp edges where a bridge gap opens
+  for (const b of ROUTE.bridges) for (const s of [b.s - 0.6, b.s, b.s + 0.6, b.s + b.len - 0.6, b.s + b.len, b.s + b.len + 0.6]) rowSet.push(s);
   rowSet.sort((a, b) => a - b);
   const rows = [];
   for (const s of rowSet) if (!rows.length || s - rows[rows.length - 1] > 0.3) rows.push(s);
@@ -266,12 +363,12 @@ function buildTerrainMesh(scene) {
   for (let i = 0; i < R; i++) {
     const s = rows[i], px = pathX(s), sl = pathSlope(s), k = Math.sqrt(1 + sl * sl);
     for (let j = 0; j < Cn; j++) {
-      const d = cols[j];
-      const far = Math.abs(d) > W + 2;
+      const d = colD(cols[j], s);
+      const far = cols[j].e !== undefined && cols[j].e > 6;
       const dj = far ? (jit() - 0.5) * 1.2 : 0;
       const x = px + (d + dj) * k, z = -s;
       const o = (i * Cn + j) * 3;
-      P[o] = x; P[o + 1] = groundH(x, z); P[o + 2] = z;
+      P[o] = x; P[o + 1] = baseH(x, z); P[o + 2] = z;
     }
   }
 
@@ -325,7 +422,7 @@ function buildProps(scene) {
     // no rocks on the trail edge or the berm: the berm is there to catch you, not crash you
     const edge = rand() < 0.22;
     if (edge) continue;
-    const d = side * (W + 6 + Math.pow(rand(), 1.4) * 38);
+    const d = side * (hwAt(s) + 6 + Math.pow(rand(), 1.4) * 38);
     const r = edge ? 0.45 + rand() * 0.45 : 0.6 + rand() * (rand() < 0.15 ? 2.6 : 1.2);
     const sl = pathSlope(s), x = pathX(s) + d * Math.sqrt(1 + sl * sl), z = -s;
     const y = groundH(x, z);
@@ -348,7 +445,7 @@ function buildProps(scene) {
   for (let i = 0; i < 260; i++) {
     const s = -40 + rand() * (L + 160);
     const side = rand() < 0.5 ? -1 : 1;
-    const d = side * (W + 6 + Math.pow(rand(), 1.2) * 34);
+    const d = side * (hwAt(s) + 6 + Math.pow(rand(), 1.2) * 34);
     const sl = pathSlope(s), x = pathX(s) + d * Math.sqrt(1 + sl * sl), z = -s;
     const n = new THREE.Vector3(); groundN(x, z, n);
     if (n.y < 0.75) continue;
@@ -417,7 +514,8 @@ function buildTrailObstacles(scene) {
   for (const f of gardens) {
     const n = Math.round(f.len * 9);
     for (let i = 0; i < n; i++) {
-      const s = f.s + rand() * f.len, d = (rand() * 2 - 1) * (W - 0.1);
+      const s = f.s + rand() * f.len;
+      const lo = f.d0 ?? -(hwAt(s) - 0.1), hi = f.d1 ?? hwAt(s) - 0.1, d = lo + rand() * (hi - lo);
       if (Math.abs(d - gardenLine(f, s)) < GARDEN_CLEAR + 0.15) continue;
       small.push({ s, d, r: 0.1 + rand() * 0.16 });
     }
@@ -445,7 +543,7 @@ function buildGates(scene) {
     const finish = idx === ROUTE.checkpoints.length - 1;
     const sl = pathSlope(s), k = Math.sqrt(1 + sl * sl), heading = Math.atan(sl);
     // the finish banner sits well above the chase camera (about 7 m up) so it never fills the screen
-    const postH = (finish ? 5.4 : 3.2) * GS, spread = W + 1.4;
+    const postH = (finish ? 5.4 : 3.2) * GS, spread = hwAt(s) + 1.4;
     for (const side of [-1, 1]) {
       const d = side * spread;
       const x = pathX(s) + d * k, z = -s, y = groundH(x, z);
@@ -464,7 +562,7 @@ function buildGates(scene) {
     // painted line across the trail
     const pts = [], segs = 8;
     for (let i = 0; i <= segs; i++) {
-      const d = -W + (2 * W * i) / segs;
+      const hw = hwAt(s), d = -hw + (2 * hw * i) / segs;
       for (const ds of [-0.3 * GS, 0.3 * GS]) {
         const ss = s + ds, sl2 = pathSlope(ss);
         const x = pathX(ss) + d * Math.sqrt(1 + sl2 * sl2), z = -ss;
@@ -506,12 +604,131 @@ function buildCornerSigns(scene) {
     const side = right ? -1 : 1; // boards stand on the outside of the bend
     for (const f of [-0.15, 0.3, 0.75]) {
       const s = t.s + t.len * f, sl = pathSlope(s), k = Math.sqrt(1 + sl * sl);
-      const x = pathX(s) + side * (W + 1.6) * k, z = -s, y = groundH(x, z);
+      const x = pathX(s) + side * (hwAt(s) + 1.6) * k, z = -s, y = groundH(x, z);
       const p = new THREE.Mesh(post, postMat); p.position.set(x, y + 0.8, z); p.castShadow = true; scene.add(p);
       const b = new THREE.Mesh(board, right ? mats.r : mats.l);
       b.position.set(x, y + 1.75, z); b.rotation.y = -Math.atan(sl); b.castShadow = true; scene.add(b);
     }
   }
+}
+
+// ---------- wooden platforms, the bridge and rock arches ----------
+function buildStructures(scene) {
+  const pos = [], nor = [], clr = [];
+  const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), n = new THREE.Vector3();
+  const tri = (a, b, c, col) => {
+    e1.subVectors(b, a); e2.subVectors(c, a); n.crossVectors(e1, e2).normalize();
+    for (const v of [a, b, c]) { pos.push(v.x, v.y, v.z); nor.push(n.x, n.y, n.z); clr.push(col.r, col.g, col.b); }
+  };
+  // a quad as two triangles, wound so it faces `out` (any point on the side it should face)
+  const quad = (a, b, c, d, col) => { tri(a, b, c, col); tri(a, c, d, col); };
+  const pt = (s, d, y) => { const sl = pathSlope(s); return new THREE.Vector3(pathX(s) + d * Math.sqrt(1 + sl * sl), y, -s); };
+  const plank = [C('#C98A52'), C('#B97C47')], side = C('#7A4A2B'), dark = C('#5E3A22');
+
+  // a solid wooden block along the trail: top follows topY(s), sides drop to the ground (or `depth` below the top)
+  const block = (s0, s1, d0, d1, topY, depth) => {
+    const rows = [];
+    for (let s = s0; s < s1; s += 0.5) rows.push(s);
+    rows.push(s1);
+    const bottom = (s, d, top) => (depth ? top - depth : Math.min(top - 0.3, baseH(pt(s, d, 0).x, -s) - 0.2));
+    for (let i = 0; i < rows.length - 1; i++) {
+      const sa = rows[i], sb = rows[i + 1], ta = topY(sa), tb = topY(sb);
+      const col = plank[i & 1];
+      // top (seen from above: rows run toward -z)
+      quad(pt(sa, d0, ta), pt(sa, d1, ta), pt(sb, d1, tb), pt(sb, d0, tb), col);
+      // sides
+      quad(pt(sa, d0, bottom(sa, d0, ta)), pt(sa, d0, ta), pt(sb, d0, tb), pt(sb, d0, bottom(sb, d0, tb)), side);
+      quad(pt(sa, d1, ta), pt(sa, d1, bottom(sa, d1, ta)), pt(sb, d1, bottom(sb, d1, tb)), pt(sb, d1, tb), side);
+    }
+    // end caps
+    const ta = topY(s0), tb = topY(s1);
+    quad(pt(s0, d0, bottom(s0, d0, ta)), pt(s0, d1, bottom(s0, d1, ta)), pt(s0, d1, ta), pt(s0, d0, ta), dark);
+    quad(pt(s1, d1, bottom(s1, d1, tb)), pt(s1, d0, bottom(s1, d0, tb)), pt(s1, d0, tb), pt(s1, d1, tb), dark);
+  };
+
+  for (const st of structures) {
+    if (st.kind === 'bridge') continue;
+    block(st.s0, st.s1, st.d0, st.d1, (s) => sample(TY, s) + st.rel(s), 0);
+  }
+
+  // bridges: a thin deck, rails both sides and a trestle down into the gap
+  const posts = [];
+  for (const st of structures) {
+    if (st.kind !== 'bridge') continue;
+    block(st.s0, st.s1, st.d0, st.d1, (s) => sample(TY, s), 0.4);
+    for (let s = st.s0 + 0.3; s <= st.s1; s += 2) for (const d of [st.d0 + 0.08, st.d1 - 0.08]) posts.push({ s, d, h: 1.05, w: 0.14 });
+    for (const sm of [st.s0 + (st.s1 - st.s0) * 0.35, st.s0 + (st.s1 - st.s0) * 0.68]) {
+      for (const d of [st.d0 + 0.3, st.d1 - 0.3]) {
+        const top = sample(TY, sm) - 0.4, p = pt(sm, d, 0), base = baseH(p.x, p.z);
+        posts.push({ s: sm, d, y0: base - 1, h: top - base + 1, w: 0.45 });
+      }
+    }
+    // rails
+    for (const d of [st.d0 + 0.08, st.d1 - 0.08]) {
+      for (let s = st.s0; s < st.s1 - 0.01; s += 1) {
+        const sb = Math.min(st.s1, s + 1), ya = sample(TY, s) + 0.95, yb = sample(TY, sb) + 0.95;
+        quad(pt(s, d, ya - 0.12), pt(sb, d, yb - 0.12), pt(sb, d, yb), pt(s, d, ya), side);
+        quad(pt(sb, d, yb - 0.12), pt(s, d, ya - 0.12), pt(s, d, ya), pt(sb, d, yb), side);
+      }
+    }
+  }
+  // posts under the platforms' far ends, for the look of a built line
+  for (const st of structures) {
+    if (st.kind !== 'deck') continue;
+    for (const s of [st.s0 + 0.4, st.s1 - 0.4]) for (const d of [st.d0 + 0.2, st.d1 - 0.2]) {
+      const p = pt(s, d, 0), base = baseH(p.x, p.z), top = sample(TY, s) + st.top;
+      posts.push({ s, d, y0: base - 0.3, h: top - base + 0.3 - 0.05, w: 0.22 });
+    }
+  }
+
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(clr, 3));
+  const wood = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }));
+  wood.castShadow = true; wood.receiveShadow = true;
+  scene.add(wood);
+
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3();
+  const postMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: '#5E3A22', flatShading: true }), posts.length);
+  posts.forEach((p, i) => {
+    const c = pt(p.s, p.d, 0), y0 = p.y0 ?? sample(TY, p.s);
+    q.setFromEuler(e.set(0, -pathHeading(p.s), 0));
+    m4.compose(c.setY(y0 + p.h / 2), q, sc.set(p.w, p.h, p.w));
+    postMesh.setMatrixAt(i, m4);
+  });
+  postMesh.castShadow = true; scene.add(postMesh);
+
+  // rock arches: two stacked pillars beside the trail and a span over it
+  const blobs = [];
+  const rand = rng(555);
+  for (const a of ROUTE.arches) {
+    const s = a.s, hw = hwAt(s), top = trailY(s) + 8.5, off = hw + 2.4;
+    const ends = [];
+    for (const sgn of [-1, 1]) {
+      const p = pt(s, sgn * off, 0), base = Math.min(baseH(p.x, p.z), trailY(s)) - 1;
+      for (let y = base; y < top; y += 1.5) {
+        const r = 1.5 + rand() * 0.5;
+        blobs.push({ p: pt(s + (rand() - 0.5) * 0.6, sgn * (off + (rand() - 0.5) * 0.5), y), r });
+        if (y > trailY(s) - 2 && y < trailY(s) + 3) obstacles.push({ x: p.x, z: p.z, s, r: 1.6, top });
+      }
+      ends.push(sgn * off);
+    }
+    const n = 9;
+    for (let k = 0; k <= n; k++) {
+      const t = k / n, d = ends[0] + (ends[1] - ends[0]) * t;
+      blobs.push({ p: pt(s, d, top + Math.sin(Math.PI * t) * 1.6 + 0.3), r: 1.5 + rand() * 0.4 });
+    }
+  }
+  const archCols = ['#B4663A', '#A9562C', '#C06733', '#9A4B24'].map(C);
+  const archMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ flatShading: true }), blobs.length);
+  blobs.forEach((b, i) => {
+    q.setFromEuler(e.set(rand() * 3, rand() * 6.28, rand() * 3));
+    m4.compose(b.p, q, sc.set(b.r * 1.1, b.r * 0.85, b.r));
+    archMesh.setMatrixAt(i, m4); archMesh.setColorAt(i, archCols[i % archCols.length]);
+  });
+  archMesh.castShadow = true; archMesh.receiveShadow = true;
+  scene.add(archMesh);
 }
 
 function buildSky(scene) {
@@ -536,6 +753,7 @@ export function buildWorld(scene) {
   buildTerrainMesh(scene);
   buildProps(scene);
   buildTrailObstacles(scene);
+  buildStructures(scene);
   obstacles.sort((a, b) => a.s - b.s);
   buildGates(scene);
   buildCornerSigns(scene);

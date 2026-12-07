@@ -2,16 +2,17 @@
 // limited air control, landing judgement (clean / front-wheel twist / crash).
 
 import * as THREE from '../../vendor/three.module.min.js';
-import { groundH, groundN, pathX, pathHeading, lateral, obstaclesNear, surfaceAt, logs, LOG_R, W, BERM_IN } from './terrain.js';
+import { groundH, groundN, pathX, pathHeading, lateral, obstaclesNear, surfaceAt, logs, LOG_R, BERM_IN, hwAt, cliffAt, trailBase, structures } from './terrain.js';
+const bridges = structures.filter((st) => st.kind === 'bridge');
 
 export const P = {
   g: 9.8,
   gAir: 17,          // heavier gravity in the air so jumps feel punchy, not floaty
   accel: 4.8,        // pedal push, m/s²
   pedalTop: 17.5,    // pedalling stops helping above this speed
-  brake: 9.5,        // m/s²
+  brake: 11,         // m/s²
   roll: 0.25,        // rolling resistance, m/s²
-  drag: 0.0038,      // air drag coefficient (a = drag·v²); caps top speed near 26-30 m/s on the steep grade
+  drag: 0.0032,      // air drag coefficient (a = drag·v²); caps top speed near 32-35 m/s on the steep grade
   grip: 22,          // how fast sideways slip dies, 1/s (high = the bike goes where it points)
   sideHold: 4,       // tyres resist this much sideways pull from camber before sliding, m/s²
   sandDrag: 2.2,     // extra slow-down in loose sand, m/s²
@@ -124,6 +125,22 @@ export class Bike {
         if (into < 0) { this.vel.x -= into * nx; this.vel.z -= into * nz; }
       }
     }
+    // bridge rails keep you on the deck: scraping one bleeds speed and turns you back in
+    for (const b of bridges) {
+      const s = -this.pos.z;
+      if (s < b.s0 || s > b.s1 || this.pos.y < trailBase(s) - 0.6) continue;
+      const d = lateral(this.pos.x, this.pos.z), lim = b.d1 - 0.35;
+      if (Math.abs(d) <= lim) continue;
+      const h = pathHeading(s), rx = Math.cos(h), rz = Math.sin(h), sg = Math.sign(d);
+      this.pos.x -= rx * (Math.abs(d) - lim) * sg; this.pos.z -= rz * (Math.abs(d) - lim) * sg;
+      const out = (this.vel.x * rx + this.vel.z * rz) * sg;
+      if (out > 0) { this.vel.x -= rx * out * sg; this.vel.z -= rz * out * sg; this.vel.multiplyScalar(0.97); }
+      let e = h - this.psi; e = Math.atan2(Math.sin(e), Math.cos(e));
+      this.psi += e * 0.15;
+      this.events.push({ type: 'rail' });
+    }
+    // over a cliff edge or off the bridge
+    if (this.pos.y < trailBase(-this.pos.z) - 5) { this.crash('cliff'); return; }
     if (Math.abs(lateral(this.pos.x, this.pos.z)) > 64) this.crash('lost');
     this.s = -this.pos.z;
   }
@@ -142,7 +159,9 @@ export class Bike {
     vf += _g.dot(_f) * dt;
     // tyres hold sideways on camber; only the part beyond their grip (or on loose ground) slides
     const gr = _g.dot(_r);
-    const dLat = lateral(this.pos.x, this.pos.z), onBerm = Math.abs(dLat) - (W - BERM_IN);
+    // no berm on a cliff side: run wide there and you go over the edge
+    const dLat = lateral(this.pos.x, this.pos.z);
+    const onBerm = cliffAt(this.s, dLat) > 0.5 ? 0 : Math.abs(dLat) - (hwAt(this.s) - BERM_IN);
     // on a berm the bank is meant to push you back, so the tyres don't resist it
     const hold = onBerm > 0 ? 0 : P.sideHold * this.surfGrip;
     if (Math.abs(gr) > hold) vr += (gr - Math.sign(gr) * hold) * dt;
@@ -184,10 +203,11 @@ export class Bike {
 
     if (inp.pedal) this.crank += Math.max(sp, 3) / 0.34 * 0.42 * dt;
 
-    const pitch0 = this.pitch;
     this.pos.addScaledVector(this.vel, dt);
     const h = groundH(this.pos.x, this.pos.z);
     const gap = this.pos.y - h;
+    // riding into the face of a platform deck (from a gap or from the side)
+    if (gap < -0.5) { if (sp > 4) { this.crash('wall'); return; } this.vel.multiplyScalar(0); }
     if (gap <= 0.5 * P.g * dt * dt * 1.5 + 0.0015) {
       this.pos.y = h;
       groundN(this.pos.x - this.fwdX() * 0.1, this.pos.z - this.fwdZ() * 0.1, _n);

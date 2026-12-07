@@ -21,7 +21,7 @@ Then open:
 ## Layout
 
 - `game/`: the slice build
-  - `src/route.js`: the test route: jumps, obstacles (logs, boulders, rock gardens, sand), medal times, coin multipliers
+  - `src/route.js`: the test route: corners, splits with a platform line (always lined with coins), ridgelines and cliff edges, a bridge, rock arches, jumps, obstacles (logs, boulders, rock gardens, sand), medal times, coin multipliers
   - `src/terrain.js`: route profile, height field, trail surfaces and the low-poly world
   - `src/coins.js`: coin lines, pickup and the spinning hexagon coins
   - `src/bike.js`: bike physics and the landing stagger

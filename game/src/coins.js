@@ -4,7 +4,7 @@
 
 import * as THREE from '../../vendor/three.module.min.js';
 import { ROUTE } from './route.js';
-import { pathX, pathSlope, groundH, gardenLine, W } from './terrain.js';
+import { pathX, pathSlope, groundH, gardenLine, hwAt, splitAt, structures, trailBase } from './terrain.js';
 
 const GROUP = 5;      // coins per line
 const GAP = 2.6;      // metres between coins in a line
@@ -24,9 +24,14 @@ function coinLine(s, stretch) {
       const side = f.d > 0 ? -1 : 1;
       if (Math.abs(d - f.d) < f.r + 1.2) d = f.d + side * (f.r + 1.3);
     }
-    if (f.type === 'log' && !f.full && Math.abs(s - f.s) < 6) d = f.side > 0 ? -W + 1.3 : W - 1.3;
+    if (f.type === 'log' && !f.full && Math.abs(s - f.s) < 6) d = f.side > 0 ? -hwAt(s) + 1.3 : hwAt(s) - 1.3;
   }
-  return Math.max(-W + 0.8, Math.min(W - 0.8, d));
+  // in a split the regular coins stay on the main (left) line; the platform line has its own
+  const spl = splitAt(s);
+  if (spl > 0) d = d * (1 - spl) + (-hwAt(s) * 0.5 + d * 0.5) * spl;
+  let lim = hwAt(s) - 0.8;
+  for (const b of structures) if (b.kind === 'bridge' && s > b.s0 - 3 && s < b.s1 + 3) lim = Math.min(lim, b.d1 - 0.6);
+  return Math.max(-lim, Math.min(lim, d));
 }
 
 export class Coins {
@@ -43,6 +48,19 @@ export class Coins {
         }
       }
     }
+    // every platform deck always carries a line of gold, with one coin hanging over each gap
+    const stretchOf = (s) => { let i = 0; while (i < cps.length - 2 && s >= cps[i + 1]) i++; return i; };
+    const decks = structures.filter((st) => st.kind === 'deck');
+    decks.forEach((st, k) => {
+      const d = st.line.d;
+      const put = (ss, h) => {
+        const sl = pathSlope(ss), x = pathX(ss) + d * Math.sqrt(1 + sl * sl), z = -ss;
+        this.list.push({ x, y: trailBase(ss) + h, z, s: ss, stretch: stretchOf(ss), taken: false });
+      };
+      for (let ss = st.s0 + 1.2; ss < st.s1 - 2.6; ss += 2) put(ss, st.top + HEIGHT);
+      const next = decks[k + 1];
+      if (next && next.line === st.line) put((st.s1 + next.s0) / 2, st.top + HEIGHT + 0.5);
+    });
     const geo = new THREE.CylinderGeometry(0.36, 0.36, 0.1, 6);
     geo.rotateX(Math.PI / 2);
     const mat = new THREE.MeshLambertMaterial({ color: '#FFC83D', emissive: '#6A4300', flatShading: true });
