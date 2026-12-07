@@ -25,6 +25,17 @@ export class Hud {
       <button class="icon pause" aria-label="Pause"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M9 5v14M15 5v14"/></svg></button>
       <div class="progress panel"><div class="ptop"><span class="pname">${ROUTE.mountain} · ${ROUTE.name}</span><span class="pcp"></span></div><div class="strip"></div></div>
       <div class="coins panel">${COIN_SVG(28)}<span class="cval">0</span></div>
+      <div class="tilt panel" aria-hidden="true"><svg viewBox="-62 -66 124 82" width="124" height="82">
+        <g class="tground"><line x1="-58" y1="0" x2="58" y2="0" stroke="#F6EBDD" stroke-width="2.5" stroke-dasharray="6 5" stroke-linecap="round"/></g>
+        <g class="tbike">
+          <circle cx="-21" cy="-11" r="10.5" fill="none" stroke="#2B1A12" stroke-width="4"/><circle cx="-21" cy="-11" r="10.5" fill="none" stroke="#F6EBDD" stroke-width="1.2"/>
+          <circle cx="21" cy="-11" r="10.5" fill="none" stroke="#2B1A12" stroke-width="4"/><circle cx="21" cy="-11" r="10.5" fill="none" stroke="#F6EBDD" stroke-width="1.2"/>
+          <path d="M-21 -11 L-3 -12 L-8 -28 Z M-3 -12 L15 -29 L-8 -28 M15 -29 L21 -11 M15 -29 L13 -36" fill="none" stroke="#F08A3C" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+          <path d="M-7 -33 L-1 -21 L-3 -12 M-7 -33 L4 -24 L1 -13" fill="none" stroke="#3A2418" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M-7 -33 L4 -48" stroke="#2F62D6" stroke-width="7" stroke-linecap="round"/>
+          <path d="M4 -47 L10 -40 L13 -36" fill="none" stroke="#2F62D6" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="8" cy="-55" r="5.5" fill="#F6C9A0"/><path d="M2 -56 A6.5 6.5 0 0 1 15 -57 L16 -55 L2 -54 Z" fill="#F08A3C"/>
+        </g></svg></div>
       <div class="pops"></div>
       <div class="timerbox"><div class="timer panel">${watch}<span class="tlabel"></span><span class="tval">0:00.0</span></div><div class="target panel"></div></div>
       <div class="toastwrap"></div>
@@ -42,6 +53,8 @@ export class Hud {
     this.hint = $('.hint', this.el);
     this.pauseBtn = $('.pause', this.el);
     this.cval = $('.cval', this.el); this.pops = $('.pops', this.el);
+    this.tilt = $('.tilt', this.el); this.tbike = $('.tbike', this.el); this.tground = $('.tground', this.el);
+    this.tiltKey = '';
     this.overlay = $('#overlay');
     this.lastStrip = '';
   }
@@ -82,6 +95,20 @@ export class Hud {
     const lim = m === 'gold' ? targets[0] : m === 'silver' ? targets[1] : m === 'bronze' ? targets[2] : null;
     const html = m ? `${medalSvg(m, 14)}<span style="color:${MEDAL_COL[m][0]}">${cap(m)} under ${fmt(lim)}</span>` : `<span class="muted">No medal this stretch</span>`;
     if (html !== this.lastTarget) { this.target.innerHTML = html; this.lastTarget = html; }
+  }
+
+  // side-view rider: tilts with the bike's pitch over a line showing the ground's slope below.
+  // tol = the pitch error a landing tolerates before the front wheel gets knocked
+  setTilt(pitch, groundPitch, airborne, tol) {
+    const a = (-pitch * 180) / Math.PI, g = (-groundPitch * 180) / Math.PI;
+    const err = Math.abs(pitch - groundPitch) / tol;
+    const st = !airborne ? 'ground' : err < 0.5 ? 'ok' : err < 1 ? 'warn' : 'bad';
+    const key = `${a.toFixed(1)}|${g.toFixed(1)}|${st}`;
+    if (key === this.tiltKey) return;
+    this.tiltKey = key;
+    this.tbike.setAttribute('transform', `rotate(${a.toFixed(1)})`);
+    this.tground.setAttribute('transform', `rotate(${g.toFixed(1)})`);
+    this.tilt.dataset.state = st;
   }
 
   setCoins(n) { this.cval.textContent = n.toLocaleString(); }

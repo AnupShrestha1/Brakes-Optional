@@ -3,7 +3,7 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import { ROUTE } from './route.js';
 import * as T from './terrain.js';
-import { Bike } from './bike.js';
+import { Bike, P } from './bike.js';
 import { BikeModel } from './bikeModel.js';
 import { Rider, J } from './rider.js';
 import { Input } from './input.js';
@@ -248,6 +248,7 @@ function frame(now) {
       const a = CPS[G.stretch], b = CPS[G.stretch + 1];
       hud.setProgress(G.stretch, Math.min(1, Math.max(0, (bike.s - a) / (b - a))), medalsOfRun());
       hud.setTimer(G.stretch, G.stretchStart === null ? 0 : G.t - G.stretchStart, ROUTE.medals[G.stretch]);
+      hud.setTilt(bike.pitch, bike.groundPitch(), bike.airborne, P.landPitch);
     }
   } else if (G.state === 'crashing') {
     // a moment of slow motion, then real time
@@ -286,7 +287,7 @@ requestAnimationFrame(frame);
 function botLine(s, la) {
   for (const f of ROUTE.features) {
     if (f.type === 'garden' && s + la >= f.s - 3 && s <= f.s + f.len) return T.gardenLine(f, Math.min(f.s + f.len, Math.max(f.s, s + la * 0.4)));
-    if (f.type === 'boulder' && s > f.s - f.r - la - 12 && s < f.s + f.r + 1) return f.d + (f.d > 0 ? -1 : 1) * (f.r + 1.3);
+    if (f.type === 'boulder' && s > f.s - f.r - la - 20 && s < f.s + f.r + 1) return f.d + (f.d > 0 ? -1 : 1) * (f.r + 2.2);
     if (f.type === 'log' && !f.full && s > f.s - la - 12 && s < f.s + 1) return f.side > 0 ? -T.W + 1.3 : T.W - 1.3;
   }
   return 0;
@@ -300,9 +301,16 @@ function botInput() {
   const travel = Math.atan2(bike.vel.x, -bike.vel.z);
   let err = want - travel; err = Math.atan2(Math.sin(err), Math.cos(err));
   const sp = bike.speed;
-  const pedal = sp < (window.__bo.botTop ?? 14);
+  // corner speed: the fastest the bike can still turn through the tightest bend coming up
+  let kmax = 0;
+  for (let a = 0; a < 8 + sp * 1.1; a += 2) kmax = Math.max(kmax, Math.abs(T.pathKappa(s + a)));
+  let vc = 40;
+  const cf = window.__bo.botCorner ?? 0.85; // how close to the limit the bot corners (1 = full lock, >1 leans on the berm)
+  while (vc > 6 && vc * kmax > cf * P.turn / (1 + vc * P.turnFall)) vc -= 0.5;
+  const vmax = Math.min(window.__bo.botMax ?? 24, vc);
+  const pedal = sp < Math.min(window.__bo.botTop ?? 14, vmax);
   const steer = Math.max(-1, Math.min(1, err * 5 - bike.yawRate * 0.6));
-  return { steer: bike.airborne ? Math.max(-1, Math.min(1, err * 2)) : steer, pedal, brake: sp > (window.__bo.botMax ?? 24), pitch: 0 };
+  return { steer: bike.airborne ? Math.max(-1, Math.min(1, err * 2)) : steer, pedal, brake: sp > vmax + 0.5, pitch: 0 };
 }
 window.__bo = {
   G, bike, rider, save, T, ROUTE, renderer, scene, camera,

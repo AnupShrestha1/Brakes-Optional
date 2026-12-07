@@ -39,12 +39,31 @@ export function rng(seed) {
 }
 
 // ---------- path ----------
-export function pathX(s) {
-  const a = smooth(s / 70);
-  return a * (26 * Math.sin(s / 74) + 10 * Math.sin(s / 33 + 0.8));
+// The centre line comes from ROUTE.turns: the heading is eased from turn to turn, then integrated.
+const PX = new Float32Array(N), PS = new Float32Array(N);
+function headingDeg(s) {
+  let h = 0;
+  for (const t of ROUTE.turns) {
+    if (s <= t.s) break;
+    h += (t.to - h) * smooth((s - t.s) / t.len);
+  }
+  return h;
 }
-export function pathSlope(s) { return pathX(s + 0.5) - pathX(s - 0.5); }
-function pathCurv(s) { return (pathX(s + 2) - 2 * pathX(s) + pathX(s - 2)) / 4; }
+(function buildPath() {
+  let x = 0;
+  for (let i = 0; i < N; i++) {
+    const s = S0 + i * DS, sl = Math.tan((headingDeg(s) * Math.PI) / 180);
+    PX[i] = x; PS[i] = sl;
+    x += sl * DS;
+  }
+})();
+export function pathX(s) { return sample(PX, s); }
+export function pathSlope(s) { return sample(PS, s); }
+// signed curvature of the centre line, 1/m (+ = bending toward +x)
+export function pathKappa(s) {
+  const sl = pathSlope(s), d2 = (pathSlope(s + 1) - pathSlope(s - 1)) / 2;
+  return d2 / Math.pow(1 + sl * sl, 1.5);
+}
 export function pathHeading(s) { return Math.atan(pathSlope(s)); }
 
 function grade(s) {
@@ -113,7 +132,8 @@ export function groundH(x, z) {
   const m = ad < W + 0.6 ? 1 : ad < W + 3 ? 1 - smooth((ad - W - 0.6) / 2.4) : 0;
   if (m > 0) {
     y += sample(TO, s) * m;
-    const bank = clamp(pathCurv(s) * 16, -0.16, 0.16);
+    // corners are banked: the outside rises like a real berm, more for tighter turns
+    const bank = clamp(pathKappa(s) * 7, -0.42, 0.42);
     y += (-d * bank - 0.004 * d * d) * m;
   }
   // berms: the trail edge curves up into the mountainside, so a slight understeer
@@ -459,6 +479,41 @@ function buildGates(scene) {
   });
 }
 
+// orange-and-white chevron boards on the outside of tight corners, pointing the way
+function chevronTexture(right) {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = '#F08A3C'; g.fillRect(0, 0, 128, 64);
+  g.fillStyle = '#F6EBDD';
+  for (let i = 0; i < 3; i++) {
+    const x0 = 16 + i * 34;
+    g.beginPath();
+    if (right) { g.moveTo(x0, 8); g.lineTo(x0 + 14, 8); g.lineTo(x0 + 34, 32); g.lineTo(x0 + 14, 56); g.lineTo(x0, 56); g.lineTo(x0 + 20, 32); }
+    else { g.moveTo(x0 + 34, 8); g.lineTo(x0 + 20, 8); g.lineTo(x0, 32); g.lineTo(x0 + 20, 56); g.lineTo(x0 + 34, 56); g.lineTo(x0 + 14, 32); }
+    g.closePath(); g.fill();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+function buildCornerSigns(scene) {
+  const tex = { r: chevronTexture(true), l: chevronTexture(false) };
+  const mats = { r: new THREE.MeshLambertMaterial({ map: tex.r, side: THREE.DoubleSide }), l: new THREE.MeshLambertMaterial({ map: tex.l, side: THREE.DoubleSide }) };
+  const postMat = new THREE.MeshLambertMaterial({ color: '#3A2418', flatShading: true });
+  const board = new THREE.PlaneGeometry(1.6, 0.8), post = new THREE.BoxGeometry(0.12, 1.6, 0.12);
+  for (const t of ROUTE.turns) {
+    if (!t.tight) continue;
+    const right = t.to > headingDeg(t.s);
+    const side = right ? -1 : 1; // boards stand on the outside of the bend
+    for (const f of [-0.15, 0.3, 0.75]) {
+      const s = t.s + t.len * f, sl = pathSlope(s), k = Math.sqrt(1 + sl * sl);
+      const x = pathX(s) + side * (W + 1.6) * k, z = -s, y = groundH(x, z);
+      const p = new THREE.Mesh(post, postMat); p.position.set(x, y + 0.8, z); p.castShadow = true; scene.add(p);
+      const b = new THREE.Mesh(board, right ? mats.r : mats.l);
+      b.position.set(x, y + 1.75, z); b.rotation.y = -Math.atan(sl); b.castShadow = true; scene.add(b);
+    }
+  }
+}
+
 function buildSky(scene) {
   const g = new THREE.SphereGeometry(800, 16, 10);
   const top = C('#F2D7B6'), hor = C('#EBC29C');
@@ -483,5 +538,6 @@ export function buildWorld(scene) {
   buildTrailObstacles(scene);
   obstacles.sort((a, b) => a.s - b.s);
   buildGates(scene);
+  buildCornerSigns(scene);
   return { sky };
 }

@@ -17,7 +17,9 @@ export const P = {
   sandDrag: 2.2,     // extra slow-down in loose sand, m/s²
   roughDrag: 4.5,    // extra slow-down rattling through a rock garden, m/s²
   logCrash: 9,       // hitting a log faster than this is a crash, m/s
-  bermSteer: 7,    // how hard a berm turns you back toward the trail, 1/s at full depth
+  bermGrip: 9,       // most sideways push a berm can give, m/s² (caps its turning at speed)
+  barsMax: Math.PI / 4, // a bad landing knocks the front wheel up to 45°
+  bermSteer: 7,  // how hard a berm turns you back toward the trail, 1/s at full depth
   turn: 1.5,         // steering rate at low speed, rad/s
   turnFall: 0.04,    // steering rate falls off with speed
   steerEase: 4.5,    // how quickly the bars follow the input, 1/s (lower = calmer)
@@ -146,7 +148,9 @@ export class Bike {
       const travel = Math.atan2(this.vel.x, -this.vel.z);
       let err = want - travel; err = Math.atan2(Math.sin(err), Math.cos(err));
       // only push back when heading outward of that line: never fight a rider already steering in
-      if (Math.sign(dLat) * err < 0) this.psi += clamp(err, -0.6, 0.6) * P.bermSteer * k * dt;
+      // the berm can only push so hard: way too fast into a tight corner and you ride over it
+      const rate = Math.min(Math.abs(clamp(err, -0.6, 0.6)) * P.bermSteer * k, P.bermGrip / Math.max(vf, 1));
+      if (Math.sign(dLat) * err < 0) this.psi += Math.sign(err) * rate * dt;
     }
     if (inp.pedal) vf += P.accel * clamp(1 - vf / P.pedalTop, 0, 1) * dt;
     if (inp.brake) { const d = P.brake * dt; vf = Math.abs(vf) <= d ? 0 : vf - Math.sign(vf) * d; }
@@ -233,7 +237,7 @@ export class Bike {
       if (score >= 2 || impact > 18) { this.crash(this.pitch < gp ? 'overBars' : 'landing'); return; }
       if (score >= 1) {
         const sev = Math.min(1, score - 1);
-        const mag = Math.min(Math.PI / 2, (0.3 + 0.7 * Math.random()) * (0.45 + 0.55 * sev) * Math.PI / 2);
+        const mag = Math.min(P.barsMax, (0.3 + 0.7 * Math.random()) * (0.45 + 0.55 * sev) * P.barsMax);
         this.bars = (Math.random() < 0.5 ? -1 : 1) * mag;
         this.vel.multiplyScalar(0.85);
         this.events.push({ type: 'twist', angle: this.bars });

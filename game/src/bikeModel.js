@@ -99,7 +99,8 @@ export class BikeModel {
   updateRiding(bike, dt) {
     bikeMatrix(bike, this.root.matrix);
     this.root.matrixWorldNeedsUpdate = true;
-    const target = bike.steerSm * 0.32 + bike.bars;
+    // the front wheel never turns past 45°, knocked or not
+    const target = Math.max(-Math.PI / 4, Math.min(Math.PI / 4, bike.steerSm * 0.32 + bike.bars));
     this.barsVisual += (target - this.barsVisual) * Math.min(1, dt * 14);
     this.front.rotation.y = -this.barsVisual;
     if (!bike.airborne) this.spin += (bike.speed / 0.34) * dt; else this.spin += (bike.speed / 0.34) * dt * 0.6;
