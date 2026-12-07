@@ -5,6 +5,8 @@ import * as THREE from '../../vendor/three.module.min.js';
 import { ROUTE } from './route.js';
 
 export const W = ROUTE.trailHalf;
+export const BERM_IN = 1.2;   // the berm starts curving up this far inside the trail edge, m
+const BERM_K = 0.11;          // berm steepness: rise = K·e² (about 1.3 m up at 2.2 m past the edge)
 const L = ROUTE.length;
 const DS = 0.25, S0 = -80, S1 = L + 180;
 const N = Math.ceil((S1 - S0) / DS) + 2;
@@ -114,11 +116,16 @@ export function groundH(x, z) {
     const bank = clamp(pathCurv(s) * 16, -0.16, 0.16);
     y += (-d * bank - 0.004 * d * d) * m;
   }
+  // berms: the trail edge curves up into the mountainside, so a slight understeer
+  // rides up the bank and gets turned back onto the trail (see bike.js)
+  if (ad > W - BERM_IN) { const e = ad - (W - BERM_IN); y += BERM_K * e * e; }
   if (ad > W) {
     const e = ad - W;
     y += 0.014 * e * e;
-    y += (vnoise(x * 0.09, z * 0.09) - 0.5) * 3.0 * Math.min(1, e / 6);
-    y += (vnoise(x * 0.31 + 7, z * 0.31) - 0.5) * 0.6 * Math.min(1, e / 4);
+    // the berm itself stays smooth; lumpy mountainside starts above it
+    const rough = Math.max(0, Math.min(1, (e - 4.5) / 6));
+    y += (vnoise(x * 0.09, z * 0.09) - 0.5) * 3.0 * rough;
+    y += (vnoise(x * 0.31 + 7, z * 0.31) - 0.5) * 0.6 * rough;
     if (ad > 42) { const k = ad - 42; y += k * k * 0.09; }
   }
   return y;
@@ -161,8 +168,9 @@ function surfaceKind(s, d) {
 export const LOG_R = 0.3;
 export const logs = ROUTE.features.filter((f) => f.type === 'log').map((f) => ({
   s: f.s,
-  d0: f.full ? -W - 1 : f.side > 0 ? W - 4.6 : -W - 1,
-  d1: f.full ? W + 1 : f.side > 0 ? W + 1 : -W + 4.6,
+  // a part-width log blocks about 60% of the trail
+  d0: f.full ? -W - 1 : f.side > 0 ? W - 1.2 * W : -W - 1,
+  d1: f.full ? W + 1 : f.side > 0 ? W + 1 : -W + 1.2 * W,
 }));
 
 // ---------- obstacles ----------
@@ -212,7 +220,11 @@ function faceColor(cx, cy, cz, ny, out) {
 // ---------- mesh ----------
 function buildTerrainMesh(scene) {
   const cols = [];
-  const half = [0, 1.2, 2.4, 3.6, 4.8, 6, 7.5, 9, 11, 13.5, 16, 19, 22, 25.5, 29, 33, 37, 41, 45, 49.5, 54, 59, 65, 72];
+  // columns: even across the trail, dense over the berm, then wider out into the canyon
+  const half = [];
+  for (let k = 0; k < 5; k++) half.push(((W - BERM_IN) * k) / 5);
+  for (const d of [W - BERM_IN, W - 0.5, W, W + 0.7, W + 1.5, W + 2.5, W + 3.7, W + 5.2]) half.push(d);
+  for (const d of [13.5, 16, 19, 22, 25.5, 29, 33, 37, 41, 45, 49.5, 54, 59, 65, 72]) if (d > W + 6.5) half.push(d);
   for (let i = half.length - 1; i > 0; i--) cols.push(-half[i]);
   for (const d of half) cols.push(d);
 
@@ -290,9 +302,10 @@ function buildProps(scene) {
   for (let i = 0; i < 520; i++) {
     const s = -40 + rand() * (L + 160);
     const side = rand() < 0.5 ? -1 : 1;
+    // no rocks on the trail edge or the berm: the berm is there to catch you, not crash you
     const edge = rand() < 0.22;
-    if (edge && keepClear(s)) continue;
-    const d = side * (edge ? W + 0.5 + rand() * 1.2 : W + 2 + Math.pow(rand(), 1.4) * 40);
+    if (edge) continue;
+    const d = side * (W + 6 + Math.pow(rand(), 1.4) * 38);
     const r = edge ? 0.45 + rand() * 0.45 : 0.6 + rand() * (rand() < 0.15 ? 2.6 : 1.2);
     const sl = pathSlope(s), x = pathX(s) + d * Math.sqrt(1 + sl * sl), z = -s;
     const y = groundH(x, z);
@@ -315,7 +328,7 @@ function buildProps(scene) {
   for (let i = 0; i < 260; i++) {
     const s = -40 + rand() * (L + 160);
     const side = rand() < 0.5 ? -1 : 1;
-    const d = side * (W + 5 + Math.pow(rand(), 1.2) * 34);
+    const d = side * (W + 6 + Math.pow(rand(), 1.2) * 34);
     const sl = pathSlope(s), x = pathX(s) + d * Math.sqrt(1 + sl * sl), z = -s;
     const n = new THREE.Vector3(); groundN(x, z, n);
     if (n.y < 0.75) continue;

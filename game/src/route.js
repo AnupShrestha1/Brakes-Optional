@@ -7,7 +7,7 @@ export const ROUTE = {
   length: 1600,
   // start, checkpoint 1-3, finish
   checkpoints: [0, 400, 800, 1200, 1600],
-  trailHalf: 3.6,
+  trailHalf: 5.5,   // half the trail width, m; beyond it the ground rises into berms
 
   // Trail features. kicker: ramp of `len` metres rising `h`, sharp lip at s.
   // drop: ledge of `h` metres at s (full width). rollers: n pump bumps.
@@ -40,28 +40,18 @@ export const ROUTE = {
     // garden: rock garden, `len` metres of small rocks that shake you and bleed speed,
     //   with one clean line weaving through.
     // sand: `len` metres of loose sand, low grip, so the bike slides wide in turns.
-    { type: 'boulder', s: 126, d: 0.4, r: 1.3 },
+    // Two per stretch, spaced out.
     { type: 'log', s: 155, full: true },
-    { type: 'sand', s: 238, len: 24 },
-    { type: 'log', s: 345, side: 1 },
     { type: 'garden', s: 360, len: 25 },
 
-    { type: 'garden', s: 420, len: 25 },
-    { type: 'log', s: 476, full: true },
     { type: 'boulder', s: 588, d: -0.5, r: 1.4 },
     { type: 'sand', s: 655, len: 25 },
-    { type: 'boulder', s: 760, d: 0.6, r: 1.3 },
 
     { type: 'log', s: 830, side: -1 },
-    { type: 'log', s: 941, full: true },
     { type: 'garden', s: 1030, len: 25 },
-    { type: 'sand', s: 1150, len: 25 },
 
-    { type: 'garden', s: 1220, len: 25 },
     { type: 'log', s: 1281, full: true },
-    { type: 'boulder', s: 1320, d: -0.6, r: 1.4 },
     { type: 'sand', s: 1380, len: 25 },
-    { type: 'log', s: 1490, side: 1 },
   ],
 
   // Coins spawn only from 25% of the way into each stretch (anti-farming rule).
@@ -76,10 +66,10 @@ export const ROUTE = {
   // Tuned against the test bot: gold needs hard pedalling and a clean line,
   // usually with the speed carried in from the previous checkpoint.
   medals: [
-    [23.2, 25.8, 31],
-    [22.6, 24.8, 29],
-    [20.0, 22.8, 29],
-    [21.0, 23.2, 29],
+    [22.8, 25.3, 31],
+    [20.8, 23.3, 29],
+    [19.5, 22.0, 29],
+    [19.2, 21.7, 29],
   ],
 };
 

@@ -2,7 +2,7 @@
 // limited air control, landing judgement (clean / front-wheel twist / crash).
 
 import * as THREE from '../../vendor/three.module.min.js';
-import { groundH, groundN, pathX, pathHeading, lateral, obstaclesNear, surfaceAt, logs, LOG_R } from './terrain.js';
+import { groundH, groundN, pathX, pathHeading, lateral, obstaclesNear, surfaceAt, logs, LOG_R, W, BERM_IN } from './terrain.js';
 
 export const P = {
   g: 9.8,
@@ -17,6 +17,7 @@ export const P = {
   sandDrag: 2.2,     // extra slow-down in loose sand, m/s²
   roughDrag: 4.5,    // extra slow-down rattling through a rock garden, m/s²
   logCrash: 9,       // hitting a log faster than this is a crash, m/s
+  bermSteer: 7,    // how hard a berm turns you back toward the trail, 1/s at full depth
   turn: 1.5,         // steering rate at low speed, rad/s
   turnFall: 0.04,    // steering rate falls off with speed
   steerEase: 4.5,    // how quickly the bars follow the input, 1/s (lower = calmer)
@@ -131,8 +132,22 @@ export class Bike {
     _g.set(0, -P.g, 0); _g.addScaledVector(_n, -_g.dot(_n));
     vf += _g.dot(_f) * dt;
     // tyres hold sideways on camber; only the part beyond their grip (or on loose ground) slides
-    const gr = _g.dot(_r), hold = P.sideHold * this.surfGrip;
+    const gr = _g.dot(_r);
+    const dLat = lateral(this.pos.x, this.pos.z), onBerm = Math.abs(dLat) - (W - BERM_IN);
+    // on a berm the bank is meant to push you back, so the tyres don't resist it
+    const hold = onBerm > 0 ? 0 : P.sideHold * this.surfGrip;
     if (Math.abs(gr) > hold) vr += (gr - Math.sign(gr) * hold) * dt;
+    // riding up a berm lines the bike back up with the trail (pointing slightly inward),
+    // harder the higher you go; tyre grip then pulls the travel round with it
+    if (onBerm > 0 && vf > 2) {
+      const k = Math.min(1, onBerm * 0.8);
+      // steer by where the bike is actually going: on a steep bank that differs from where it points
+      const want = pathHeading(this.s) - Math.sign(dLat) * 0.1;
+      const travel = Math.atan2(this.vel.x, -this.vel.z);
+      let err = want - travel; err = Math.atan2(Math.sin(err), Math.cos(err));
+      // only push back when heading outward of that line: never fight a rider already steering in
+      if (Math.sign(dLat) * err < 0) this.psi += clamp(err, -0.6, 0.6) * P.bermSteer * k * dt;
+    }
     if (inp.pedal) vf += P.accel * clamp(1 - vf / P.pedalTop, 0, 1) * dt;
     if (inp.brake) { const d = P.brake * dt; vf = Math.abs(vf) <= d ? 0 : vf - Math.sign(vf) * d; }
     const res = (P.roll + P.drag * vf * vf + P.sandDrag * (1 - this.surfGrip) + P.roughDrag * this.rough) * dt;
