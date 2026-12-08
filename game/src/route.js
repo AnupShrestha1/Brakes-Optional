@@ -18,32 +18,32 @@ export const ROUTE = {
   // drops, the bridge and the platform lines get a short straight run-in.
   turns: [
     // stretch 1
-    { s: 18, len: 14, to: 45 }, { s: 34, len: 18, to: -50, tight: true }, { s: 54, len: 14, to: 0 }, // opening S
-    { s: 106, len: 8, to: 10 },                                                                 // kicker 125
-    { s: 142, len: 14, to: 58, tight: true }, { s: 158, len: 20, to: -55, tight: true }, { s: 180, len: 10, to: 0 }, // into the drop
-    { s: 250, len: 30, to: -8 },                                                                // split A (platform line)
-    { s: 306, len: 14, to: 45 }, { s: 322, len: 18, to: -58, tight: true }, { s: 342, len: 14, to: -12 }, // garden in the exit
-    { s: 386, len: 10, to: 0 },
+    { s: 18, len: 9, to: 45 }, { s: 34, len: 18, to: -50, tight: true }, { s: 54, len: 10, to: 0 }, // opening S
+    { s: 106, len: 7, to: 10 },                                                                 // kicker 125
+    { s: 142, len: 9, to: 58, tight: true }, { s: 158, len: 20, to: -55, tight: true }, { s: 180, len: 10, to: 0 }, // into the drop
+    { s: 250, len: 18, to: -8 },                                                                // split A (platform line)
+    { s: 306, len: 10, to: 45 }, { s: 322, len: 18, to: -58, tight: true }, { s: 342, len: 9, to: -12 }, // garden in the exit
+    { s: 386, len: 7, to: 0 },
     // stretch 2
-    { s: 406, len: 14, to: 52, tight: true }, { s: 422, len: 18, to: -52, tight: true }, { s: 442, len: 12, to: 25 }, { s: 455, len: 7, to: 0 },
-    { s: 490, len: 18, to: 28 }, { s: 510, len: 16, to: -10 },                                 // ridgeline, bridge at 545
-    { s: 566, len: 14, to: 22 },                                                                // rock arch at 585
-    { s: 600, len: 16, to: 62, tight: true }, { s: 618, len: 22, to: -62, tight: true },        // switchbacks on the breather
-    { s: 642, len: 14, to: -15 }, { s: 660, len: 20, to: 30 }, { s: 682, len: 10, to: 0 },     // sandy bend, drop 700
-    { s: 712, len: 16, to: -55, tight: true }, { s: 730, len: 16, to: 40 }, { s: 748, len: 12, to: 0 },
-    { s: 784, len: 12, to: -25 }, { s: 798, len: 8, to: 0 },
+    { s: 406, len: 10, to: 52, tight: true }, { s: 422, len: 18, to: -52, tight: true }, { s: 442, len: 12, to: 25 }, { s: 455, len: 7, to: 0 },
+    { s: 490, len: 11, to: 28 }, { s: 510, len: 10, to: -10 },                                 // ridgeline, bridge at 545
+    { s: 566, len: 8, to: 22 },                                                                // rock arch at 585
+    { s: 600, len: 10, to: 62, tight: true }, { s: 618, len: 22, to: -62, tight: true },        // switchbacks on the breather
+    { s: 642, len: 9, to: -15 }, { s: 660, len: 12, to: 30 }, { s: 682, len: 7, to: 0 },     // sandy bend, drop 700
+    { s: 712, len: 11, to: -55, tight: true }, { s: 730, len: 16, to: 40 }, { s: 748, len: 8, to: 0 },
+    { s: 784, len: 7, to: -25 }, { s: 798, len: 7, to: 0 },
     // stretch 3
-    { s: 806, len: 12, to: -30 }, { s: 836, len: 12, to: 35 }, { s: 850, len: 10, to: 0 },    // log, then the jump line
-    { s: 892, len: 10, to: -22 }, { s: 904, len: 10, to: 5 },
-    { s: 955, len: 16, to: -58, tight: true }, { s: 973, len: 14, to: -5 },                    // drop at 996
-    { s: 1075, len: 30, to: 6 },                                                                // split B
-    { s: 1122, len: 14, to: 52, tight: true }, { s: 1140, len: 18, to: -58, tight: true }, { s: 1160, len: 14, to: 30 }, { s: 1176, len: 14, to: 0 },
+    { s: 806, len: 7, to: -30 }, { s: 836, len: 12, to: 35 }, { s: 850, len: 7, to: 0 },    // log, then the jump line
+    { s: 892, len: 7, to: -22 }, { s: 904, len: 7, to: 5 },
+    { s: 955, len: 12, to: -58, tight: true }, { s: 973, len: 10, to: -5 },                    // drop at 996
+    { s: 1075, len: 18, to: 6 },                                                                // split B
+    { s: 1122, len: 9, to: 52, tight: true }, { s: 1140, len: 18, to: -58, tight: true }, { s: 1160, len: 14, to: 30 }, { s: 1176, len: 14, to: 0 },
     // stretch 4
-    { s: 1206, len: 12, to: 45 }, { s: 1220, len: 14, to: -45, tight: true }, { s: 1236, len: 12, to: 28 }, { s: 1250, len: 10, to: 0 },
-    { s: 1294, len: 40, to: -42 },                                                              // long left along the cliff edge
-    { s: 1362, len: 16, to: 25 }, { s: 1380, len: 14, to: -28 }, { s: 1396, len: 12, to: 0 }, // sandy S, big kicker 1450
-    { s: 1470, len: 14, to: -55, tight: true }, { s: 1486, len: 12, to: 0 },                   // arch at 1500
-    { s: 1505, len: 10, to: 30 }, { s: 1516, len: 5, to: 0 },                                  // last kicker 1530
+    { s: 1206, len: 9, to: 45 }, { s: 1220, len: 14, to: -45, tight: true }, { s: 1236, len: 12, to: 28 }, { s: 1250, len: 7, to: 0 },
+    { s: 1294, len: 24, to: -42 },                                                              // long left along the cliff edge
+    { s: 1362, len: 13, to: 25 }, { s: 1380, len: 10, to: -28 }, { s: 1396, len: 7, to: 0 }, // sandy S, big kicker 1450
+    { s: 1470, len: 11, to: -55, tight: true }, { s: 1486, len: 11, to: 0 },                   // arch at 1500
+    { s: 1505, len: 7, to: 30 }, { s: 1516, len: 5, to: 0 },                                  // last kicker 1530
     { s: 1545, len: 14, to: 55, tight: true }, { s: 1561, len: 16, to: -48, tight: true }, { s: 1579, len: 12, to: 0 },
   ],
   // On top of the corners the trail keeps snaking gently (degrees, metres per wiggle), except
@@ -119,12 +119,12 @@ export const ROUTE = {
   // Medal targets per stretch, seconds: [gold, silver, bronze]. Tuned against the test bot:
   // a careful clean ride earns bronze, gold needs flat-out lines.
   medals: [
-    [13.3, 14.8, 21.3],
-    [14.0, 17.3, 23.7],
-    [15.4, 17.8, 24.8],
-    [16.3, 18.3, 25.9],
-    [16.8, 20.5, 29.0],
-    [15.6, 19.1, 28.9],
+    [13.7, 15.5, 22.4],
+    [14.2, 17.6, 24.9],
+    [15.7, 18.4, 27.1],
+    [16.5, 19.9, 30.5],
+    [17.0, 21.7, 30.8],
+    [15.6, 20.2, 30.8],
   ],
 };
 
