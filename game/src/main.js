@@ -9,6 +9,11 @@ import { Rider, J } from './rider.js';
 import { Input } from './input.js';
 import { Hud } from './hud.js';
 import { Coins } from './coins.js';
+import { platform } from './platform.js';
+
+// CrazyGames: wait for the SDK (it preloads cloud saves), then report loading while the world builds
+await platform.init();
+platform.loadingStart();
 
 const STEP = 1 / 120;
 const CPS = ROUTE.checkpoints;
@@ -40,7 +45,8 @@ const bike = new Bike();
 const model = new BikeModel(scene);
 const rider = new Rider(scene);
 const coins = new Coins(scene);
-const touchDevice = matchMedia('(pointer: coarse)').matches;
+// on-screen controls follow the device type the platform reports (touch detection only as a fallback)
+const touchDevice = platform.device ? platform.device !== 'desktop' : matchMedia('(pointer: coarse)').matches;
 const input = new Input();
 const hud = new Hud(touchDevice);
 input.bindTouch(document.getElementById('hud'));
@@ -56,8 +62,8 @@ addEventListener('resize', resize); resize();
 
 // ---------- save ----------
 const SAVE_KEY = 'bo-slice-v1';
-const save = Object.assign({ best: [], unlocked: 0, rides: 0, coins: 0 }, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'));
-const persist = () => localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+const save = Object.assign({ best: [], unlocked: 0, rides: 0, coins: 0 }, JSON.parse(platform.load(SAVE_KEY) || '{}'));
+const persist = () => platform.store(SAVE_KEY, JSON.stringify(save));
 // best times are kept per stretch: when the checkpoints move, the old ones no longer fit (coins stay)
 if (save.layout !== ROUTE.checkpoints.join(',')) { save.best = []; save.unlocked = 0; save.layout = ROUTE.checkpoints.join(','); }
 addEventListener('pagehide', persist);
@@ -96,6 +102,7 @@ function spawnAt(cp) {
   camState.init = false;
   save.rides++; persist();
   hud.showRide(save.rides <= 2);
+  platform.gameplayStart();
   hud.setProgress(G.stretch, 0, medalsOfRun());
 }
 
@@ -128,10 +135,14 @@ function finish() {
   G.finishBonus = Math.round(sum * (ROUTE.finishMult - 1));
   save.coins += G.finishBonus;
   persist();
+  platform.gameplayStop();
+  // gold on every stretch of a full run is rare enough to celebrate
+  if (G.run.length === LAST && G.run.every((r) => r && r.medal === 'gold')) platform.happytime();
 }
 
 function startCrash() {
   G.state = 'crashing'; G.crashT = 0; G.stats.crashes++;
+  platform.gameplayStop();
   persist();
   const kind = bike.crashed.kind;
   model.startRagdoll(bike, kind, STEP);
@@ -149,23 +160,33 @@ function showCrashScreen() {
   G.state = 'crashed';
   const unlocked = []; for (let i = 0; i <= save.unlocked; i++) unlocked.push(i);
   const def = Math.min(G.stretch, save.unlocked);
-  hud.showCrash(crashReport(), unlocked, def, { go: (cp) => spawnAt(cp), menu: showMenu });
+  hud.showCrash(crashReport(), unlocked, def, { go: (cp) => afterBreak(() => spawnAt(cp)), menu: showMenu });
+}
+
+// a midgame ad at a natural break (riding again after a crash or a finished run), never on the menu button;
+// the first few rides are ad-free. CrazyGames itself spaces midgame ads at least 3 minutes apart.
+const AD_FREE_RIDES = 5;
+function afterBreak(go) {
+  if (save.rides < AD_FREE_RIDES) { go(); return; }
+  platform.midgame(go);
 }
 
 function showMenu() {
   G.state = 'menu';
+  platform.gameplayStop();
   hud.showMenu(save.best, () => spawnAt(0));
 }
 
 input.onPause = () => {
   if (G.state === 'ride' || G.state === 'crashing') {
     G.prevState = G.state; G.state = 'paused';
+    platform.gameplayStop();
     hud.showPause({
-      resume: () => { G.state = G.prevState; hud.showRide(false); },
+      resume: () => { G.state = G.prevState; hud.showRide(false); if (G.state === 'ride') platform.gameplayStart(); },
       restart: () => spawnAt(Math.min(G.stretch, save.unlocked)),
       menu: showMenu,
     });
-  } else if (G.state === 'paused') { G.state = G.prevState; hud.showRide(false); }
+  } else if (G.state === 'paused') { G.state = G.prevState; hud.showRide(false); if (G.state === 'ride') platform.gameplayStart(); }
 };
 hud.pauseBtn.onclick = () => input.onPause();
 
@@ -264,7 +285,7 @@ function frame(now) {
     acc += dt;
     while (acc >= STEP) { bike.step(STEP, { steer: 0, pedal: false, brake: true, pitch: 0 }); bike.events.length = 0; acc -= STEP; }
     if (!bike.crashed) { model.updateRiding(bike, dt); rider.poseFromBike(bike, model, dt); }
-    if (G.finishT > 1.6) { G.state = 'results'; hud.showResults(G.run, save.best, G.finishBonus, save.coins, { again: () => spawnAt(0), menu: showMenu }); }
+    if (G.finishT > 1.6) { G.state = 'results'; hud.showResults(G.run, save.best, G.finishBonus, save.coins, { again: () => afterBreak(() => spawnAt(0)), menu: showMenu }); }
   }
   coins.update(dt);
   updateCamera(dt);
@@ -281,6 +302,7 @@ function frame(now) {
 bike.spawn(1.5);
 model.updateRiding(bike, 0);
 rider.poseFromBike(bike, model, 1);
+platform.loadingStop();
 showMenu();
 requestAnimationFrame(frame);
 
@@ -325,7 +347,7 @@ function botInput() {
   return { steer: bike.airborne ? Math.max(-1, Math.min(1, err * 2)) : steer, pedal, brake: sp > vmax + 0.5, pitch: 0 };
 }
 window.__bo = {
-  G, bike, rider, save, T, ROUTE, renderer, scene, camera, coins,
+  G, bike, rider, save, T, ROUTE, renderer, scene, camera, coins, platform,
   botTop: 14, botMax: 24,
   bot(on = true) { input.override = on ? botInput : null; },
   drive(fn) { input.override = fn; }, // custom test driver: fn() returns { steer, pedal, brake }
@@ -354,3 +376,6 @@ window.__bo = {
     };
   },
 };
+
+// the test harness is for local testing only: keep it off the live CrazyGames site
+if (platform.env === 'crazygames') delete window.__bo;

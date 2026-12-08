@@ -13,6 +13,9 @@ export class Input {
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => this.keys.clear());
+    // inside the CrazyGames page: no page scrolling from the wheel, no right-click menu over the game
+    addEventListener('wheel', (e) => e.preventDefault(), { passive: false });
+    document.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
   bindTouch(root) {
