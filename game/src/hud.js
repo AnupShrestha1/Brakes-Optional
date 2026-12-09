@@ -151,7 +151,7 @@ export class Hud {
   showMenu(best, onRide) {
     const rows = ROUTE.medals.map((_, i) => {
       const b = best[i];
-      return `<div class="mcell">${b ? medalSvg(b.medal, 20) : '<span class="dash">—</span>'}<span>${i === 0 ? 'S' : i} → ${i === ROUTE.medals.length - 1 ? 'Finish' : i + 1}</span><small>${b ? fmt(b.time) : ''}</small></div>`;
+      return `<div class="mcell">${b && b.medal ? medalSvg(b.medal, 20) : '<span class="dash">—</span>'}<span>${i === 0 ? 'S' : i} → ${i === ROUTE.medals.length - 1 ? 'Finish' : i + 1}</span><small>${b ? fmt(b.time) : ''}</small></div>`;
     }).join('');
     const o = this.open(`
       <div class="menu">

@@ -97,6 +97,8 @@ export class Bike {
 
   step(dt, inp) {
     if (this.crashed) return;
+    // the bars ease into a turn, but letting go (or switching sides) straightens them at once
+    if (inp.steer === 0 || inp.steer * this.steerSm < 0) this.steerSm = 0;
     this.steerSm += (inp.steer - this.steerSm) * Math.min(1, dt * P.steerEase);
     this.pedaling = inp.pedal; this.braking = inp.brake;
     const s0 = -this.pos.z;
@@ -271,7 +273,10 @@ export class Bike {
     const gap = this.pos.y - h;
     // suspension keeps the wheels down over small crests: only a sharp lip (or a big crest at speed) launches you
     // (the travel direction comes from the ground just behind the wheel, so allow a small slope mismatch too)
-    if (gap <= 0.5 * (P.g + P.stick) * dt * dt + sp * dt * P.slopeTol + 0.0015) {
+    // up on a berm the tyres stay on its face: it is never a launch ramp
+    const dB = lateral(this.pos.x, this.pos.z);
+    const onBermFace = gap < 0.6 && Math.abs(dB) - hwAt(this.s) > 0 && cliffAt(this.s, dB) < 0.5 && gapAt(this.s) < 0.01;
+    if (onBermFace || gap <= 0.5 * (P.g + P.stick) * dt * dt + sp * dt * P.slopeTol + 0.0015) {
       this.pos.y = h;
       groundN(this.pos.x - this.fwdX() * 0.1, this.pos.z - this.fwdZ() * 0.1, _n);
       // always cancel motion into the ground; cancel motion away from it only on gentle crests

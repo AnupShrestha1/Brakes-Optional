@@ -95,7 +95,7 @@ const BK = new Float32Array(N), KA = new Float32Array(N); // bank, and smoothed 
   for (let i = 0; i < N; i++) {
     let a = 0, n = 0;
     for (let j = Math.max(0, i - R); j <= Math.min(N - 1, i + R); j++) { a += raw[j]; n++; }
-    BK[i] = clamp((a / n) * 4, -0.22, 0.22);
+    BK[i] = 0.22 * Math.tanh((a / n) * 4 / 0.22); // soft limit: a hard clamp leaves a kink to launch off
     KA[i] = Math.abs(a / n);
   }
 })();
@@ -137,13 +137,22 @@ function trailOffset(s) {
 }
 
 (function buildProfile() {
+  // average the grade over about 16 m so flatter bends ease back into the steep bits
+  // (a sudden steepening is a crest that throws the bike at speed)
+  const raw = new Float32Array(N), GR = new Float32Array(N), R = Math.round(8 / DS);
+  for (let i = 0; i < N; i++) raw[i] = grade(S0 + i * DS);
+  for (let i = 0; i < N; i++) {
+    let a = 0, n = 0;
+    for (let j = Math.max(0, i - R); j <= Math.min(N - 1, i + R); j++) { a += raw[j]; n++; }
+    GR[i] = a / n;
+  }
   let y = 0;
   for (let i = 0; i < N; i++) {
     const s = S0 + i * DS;
     TY[i] = y;
     TO[i] = trailOffset(s);
     // grade is per metre ridden, so the trail stays just as steep while it runs across the slope
-    y -= grade(s) * DS * Math.sqrt(1 + PS[i] * PS[i]);
+    y -= GR[i] * DS * Math.sqrt(1 + PS[i] * PS[i]);
     for (const f of ROUTE.features) if (f.type === 'drop' && s >= f.s && s < f.s + 0.5) y -= f.h * DS / 0.5;
   }
 })();
@@ -160,6 +169,7 @@ export function trailBase(s) { return sample(TY, s); }
 // ---------- sections: trail width, splits, ridges and cliffs ----------
 const HW = new Float32Array(N);   // half-width of the trail
 const SPL = new Float32Array(N);  // 0..1 how much of a split section this is
+const SPN = new Float32Array(N);  // 0..1 height of the spine between the two lines
 const CLL = new Float32Array(N), CLR = new Float32Array(N); // 0..1 cliff on the left / right
 const DEP = new Float32Array(N);  // cliff depth
 const GAP = new Float32Array(N);  // 0..1 the whole cross-section falls away (under a bridge)
@@ -167,12 +177,16 @@ const BLEND = 15;
 (function buildSections() {
   for (let i = 0; i < N; i++) {
     const s = S0 + i * DS;
-    let hw = W, spl = 0, cl = 0, cr = 0, dep = 0, gap = 0;
+    let hw = W, spl = 0, spn = 0, cl = 0, cr = 0, dep = 0, gap = 0;
     for (const c of ROUTE.sections) {
       const t = Math.min(smooth((s - c.s + BLEND) / BLEND), smooth((c.s + c.len + BLEND - s) / BLEND));
       if (t <= 0) continue;
       hw += (c.hw - W) * t;
-      if (c.type === 'split') spl = Math.max(spl, t);
+      if (c.type === 'split') {
+        spl = Math.max(spl, t);
+        // the spine is gone 15 m before the split ends, so riders can merge back without jumping it
+        spn = Math.max(spn, Math.min(t, smooth((c.s + c.len - 15 - s) / 25)));
+      }
       if (c.type === 'ridge') {
         if (c.sides !== 'right') cl = Math.max(cl, t);
         if (c.sides !== 'left') cr = Math.max(cr, t);
@@ -185,7 +199,7 @@ const BLEND = 15;
       const k = Math.min(smooth((s - b.s + 14) / 12), smooth((b.s + b.len + 14 - s) / 12));
       if (k > 0) hw += (Math.min(hw, b.width / 2 + 0.3) - hw) * k;
     }
-    HW[i] = hw; SPL[i] = spl; CLL[i] = cl; CLR[i] = cr; DEP[i] = dep || 26; GAP[i] = gap;
+    HW[i] = hw; SPL[i] = spl; SPN[i] = spn; CLL[i] = cl; CLR[i] = cr; DEP[i] = dep || 26; GAP[i] = gap;
   }
 })();
 export const hwAt = (s) => sample(HW, s);
@@ -217,7 +231,8 @@ export function baseH(x, z) {
     const bank = sample(BK, sf), dc = hw * Math.tanh(d / hw);
     y += (-dc * bank - 0.004 * dc * dc) * m;
   }
-  if (spl > 0) y += SPINE_H * spl * smooth(1 - ad / 2.2);
+  const spn = sample(SPN, s);
+  if (spn > 0) y += SPINE_H * spn * smooth(1 - ad / 2.2);
   // berms: the trail edge curves up into the mountainside, so a slight understeer
   // rides up the bank and gets turned back onto the trail (see bike.js)
   let side = 0;
@@ -275,9 +290,17 @@ export function structTop(x, z) {
     if (s < st.s0 || s > st.s1) continue;
     const d = lateral(x, z);
     if (d < st.d0 || d > st.d1) continue;
-    best = Math.max(best, sample(TY, footS(s, d)) + st.rel(s));
+    best = Math.max(best, structY(st, s, d, x, z));
   }
   return best;
+}
+// a structure's top at (s, d). A ramp starts flush with the ground it sits on (no step at its foot)
+// and blends up to its deck height.
+function structY(st, s, d, x, z) {
+  const top = sample(TY, footS(s, d)) + st.rel(s);
+  if (st.kind !== 'ramp') return top;
+  const g = baseH(x, z), t = smooth((s - st.s0) / (st.s1 - st.s0));
+  return top + (g - sample(TY, footS(s, d))) * (1 - t);
 }
 
 // the ground the bike rides on: terrain, or a deck / ramp / bridge where there is one
@@ -360,7 +383,7 @@ function faceColor(cx, cy, cz, ny, out) {
   const ad = Math.abs(lateral(cx, cz)), hw = hwAt(s);
   const r = hash(Math.floor(cx * 3.1), Math.floor(cz * 2.7));
   const pick = (arr) => arr[Math.floor(r * arr.length) % arr.length];
-  if (splitAt(s) > 0.5 && ad < 1.8) return out.copy(pick(PAL.green)); // the spine between the two lines
+  if (sample(SPN, s) > 0.4 && ad < 1.8) return out.copy(pick(PAL.green)); // the spine between the two lines
   if (ad < hw - 0.15) {
     const off = sample(TO, s);
     if (ny < 0.8 && off > 0.05) return out.copy(PAL.lip);
@@ -699,7 +722,10 @@ function buildStructures(scene) {
 
   for (const st of structures) {
     if (st.kind === 'bridge') continue;
-    block(st.s0, st.s1, st.d0, st.d1, (s, d) => sample(TY, footS(s, d)) + st.rel(s), 0);
+    block(st.s0, st.s1, st.d0, st.d1, (s, d) => {
+      const sl = pathSlope(s);
+      return structY(st, s, d, pathX(s) + d * Math.sqrt(1 + sl * sl), -s);
+    }, 0);
   }
 
   // bridges: a thin deck, rails both sides and a trestle down into the gap
