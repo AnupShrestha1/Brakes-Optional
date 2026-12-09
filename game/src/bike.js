@@ -26,6 +26,7 @@ export const P = {
   bermWallIn: 0.2,  // from this far past the trail edge the berm starts holding you in, m
   bermWallOut: 1.6, // and you can never get further up it than this, m
   bermWall: 10,     // how fast it kills your outward speed, 1/s
+  wallCrash: 10,    // PLACEHOLDER: hitting the side wall faster than this (sideways, m/s) is a crash; fast racing lines touch it at up to ~8.5
   bermGrip: 9,      // most sideways push a berm can give, m/s² (caps its turning at speed)
   barsMax: Math.PI / 4, // the front wheel never turns past 45°
   bermSteer: 7,  // how hard a berm turns you back toward the trail, 1/s at full depth
@@ -176,6 +177,8 @@ export class Bike {
         const h = pathHeading(s), rx = Math.cos(h), rz = Math.sin(h);
         const out = (this.vel.x * rx + this.vel.z * rz) * sg;
         const k = Math.min(1, (e - P.bermWallIn) / (P.bermWallOut - P.bermWallIn));
+        // slamming into it sideways is a crash (glancing off it in a fast corner is not)
+        if (out > P.wallCrash) { this.crash('wall'); return; }
         if (out > 0) {
           const cut = out * (k >= 1 ? 1 : 1 - Math.exp(-P.bermWall * k * dt));
           this.vel.x -= rx * cut * sg; this.vel.z -= rz * cut * sg;
