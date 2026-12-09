@@ -119,12 +119,12 @@ export const ROUTE = {
   // Medal targets per stretch, seconds: [gold, silver, bronze]. Tuned against the test bot:
   // a careful clean ride earns bronze, gold needs flat-out lines.
   medals: [
-    [13.7, 15.5, 22.4],
-    [14.2, 17.6, 24.9],
-    [15.7, 18.4, 27.1],
-    [16.5, 19.9, 30.5],
-    [17.0, 21.7, 30.8],
-    [15.6, 20.2, 30.8],
+    [13.0, 13.7, 19.1],
+    [14.2, 16.3, 22.0],
+    [14.8, 16.9, 23.3],
+    [15.9, 17.7, 25.9],
+    [15.7, 19.3, 27.0],
+    [15.0, 18.1, 26.0],
   ],
 };
 

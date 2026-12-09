@@ -8,7 +8,7 @@ const bridges = structures.filter((st) => st.kind === 'bridge');
 export const P = {
   g: 9.8,
   gAir: 17,          // heavier gravity in the air so jumps feel punchy, not floaty
-  accel: 4.8,        // pedal push, m/s²
+  accel: 7,          // pedal push, m/s²
   pedalTop: 17.5,    // pedalling stops helping above this speed
   brake: 11,         // m/s²
   roll: 0.25,        // rolling resistance, m/s²
@@ -29,9 +29,9 @@ export const P = {
   bermGrip: 9,      // most sideways push a berm can give, m/s² (caps its turning at speed)
   barsMax: Math.PI / 4, // the front wheel never turns past 45°
   bermSteer: 7,  // how hard a berm turns you back toward the trail, 1/s at full depth
-  turn: 1.5,         // steering rate at low speed, rad/s
+  turn: 2.0,         // steering rate at low speed, rad/s
   turnFall: 0.03,    // steering rate falls off with speed (lower = tighter lines at speed)
-  steerEase: 4.5,    // how quickly the bars follow the input, 1/s (lower = calmer)
+  steerEase: 6,      // how quickly the bars follow the input, 1/s (lower = calmer)
   airTurn: 1.0,      // yaw rate in the air, rad/s
   staggerGap: 0.75,   // a landing staggers if the bike got at least this high above the ground, m
   staggerKeep: 0.92, // share of speed kept through a stagger
