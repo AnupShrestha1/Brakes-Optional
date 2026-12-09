@@ -10,6 +10,7 @@ import { Input } from './input.js';
 import { Hud } from './hud.js';
 import { Coins } from './coins.js';
 import { platform } from './platform.js';
+import { audio } from './audio.js';
 
 // CrazyGames: wait for the SDK (it preloads cloud saves), then report loading while the world builds
 await platform.init();
@@ -68,6 +69,17 @@ const persist = () => platform.store(SAVE_KEY, JSON.stringify(save));
 if (save.layout !== ROUTE.checkpoints.join(',')) { save.best = []; save.unlocked = 0; save.layout = ROUTE.checkpoints.join(','); }
 addEventListener('pagehide', persist);
 
+// ---------- sound ----------
+if (save.sound === undefined) save.sound = true;
+if (save.music === undefined) save.music = true;
+audio.setSound(save.sound); audio.setMusic(save.music);
+audio.setPlatformMuted(platform.muted);
+platform.onMute = (m) => audio.setPlatformMuted(m); // the CrazyGames mute setting, and silence during ads
+// browsers only allow sound after the player's first tap or key press
+for (const ev of ['pointerdown', 'keydown', 'touchstart']) addEventListener(ev, () => audio.unlock(), { capture: true });
+// a click for every menu button (the sound and music switches make their own)
+document.getElementById('overlay').addEventListener('click', (e) => { if (e.target.closest('button:not(.switch)')) audio.click(); });
+
 // ---------- game state ----------
 const G = {
   state: 'menu',        // menu | ride | crashing | crashed | finished | paused
@@ -101,6 +113,7 @@ function spawnAt(cp) {
   rider.poseFromBike(bike, model, 1);
   camState.init = false; camState.glide = false;
   save.rides++; persist();
+  audio.setRiding(true);
   hud.showRide(save.rides <= 2);
   platform.gameplayStart();
   hud.setProgress(G.stretch, 0, medalsOfRun());
@@ -125,6 +138,7 @@ function reachCheckpoint() {
   persist();
   hud.toast(G.stretch, medal, time, mult);
   if (G.stretch === LAST) finish();
+  else audio.checkpoint(medal);
 }
 
 function finish() {
@@ -136,6 +150,7 @@ function finish() {
   save.coins += G.finishBonus;
   persist();
   platform.gameplayStop();
+  audio.finish(); audio.setRiding(false);
   // gold on every stretch of a full run is rare enough to celebrate
   if (G.run.length === LAST && G.run.every((r) => r && r.medal === 'gold')) platform.happytime();
 }
@@ -143,6 +158,7 @@ function finish() {
 function startCrash() {
   G.state = 'crashing'; G.crashT = 0; G.stats.crashes++;
   platform.gameplayStop();
+  audio.crash(); audio.setRiding(false);
   persist();
   const kind = bike.crashed.kind;
   model.startRagdoll(bike, kind, STEP);
@@ -174,13 +190,20 @@ function afterBreak(go) {
 function showMenu() {
   G.state = 'menu';
   platform.gameplayStop();
-  hud.showMenu(save.best, () => spawnAt(0));
+  audio.quiet(); audio.setRiding(false);
+  hud.showMain({
+    play: () => hud.showRoute(save.best, () => spawnAt(0), showMenu),
+    controls: () => hud.showControls(showMenu),
+    sound: (on) => { save.sound = on; audio.setSound(on); audio.toggle(on); persist(); },
+    music: (on) => { save.music = on; audio.setMusic(on); audio.toggle(on); persist(); },
+  }, { sound: save.sound, music: save.music });
 }
 
 input.onPause = () => {
   if (G.state === 'ride' || G.state === 'crashing') {
     G.prevState = G.state; G.state = 'paused';
     platform.gameplayStop();
+    audio.quiet();
     hud.showPause({
       resume: () => { G.state = G.prevState; hud.showRide(false); if (G.state === 'ride') platform.gameplayStart(); },
       restart: () => spawnAt(Math.min(G.stretch, save.unlocked)),
@@ -202,10 +225,15 @@ function stepRide(h) {
     G.runCoins[G.stretch] = (G.runCoins[G.stretch] || 0) + got.length;
     hud.setCoins(save.coins);
     for (const c of got) G.pops.push(c);
+    audio.coin(got.length);
   }
   for (const e of bike.events) {
-    if (e.type === 'land' || e.type === 'twist') G.stats.landings.push(bike.lastLanding);
+    if (e.type === 'land' || e.type === 'twist') { G.stats.landings.push(bike.lastLanding); audio.land(bike.lastLanding.impact, e.type === 'twist'); }
     if (e.type === 'twist') { G.stats.twists++; hud.flash('Stagger!'); }
+    if (e.type === 'launch') audio.launch();
+    else if (e.type === 'bump') audio.bump();
+    else if (e.type === 'rail') audio.rail();
+    else if (e.type === 'scrape') audio.scrape();
   }
   bike.events.length = 0;
   if (bike.crashed) { startCrash(); return; }
@@ -250,6 +278,8 @@ function updateCamera(dt) {
   // wobbles then barely move the view
   _look.copy(camState.target).setY(camState.target.y + CAM_LOOK_UP);
   _look.x += Math.sin(camState.yaw) * CAM_AHEAD; _look.z -= Math.cos(camState.yaw) * CAM_AHEAD;
+  // on the title screen, aim left of the rider so they stand clear of the menu on the right
+  if (G.state === 'menu' && innerWidth > innerHeight * 0.9) { _look.x -= Math.cos(camState.yaw) * 3.2; _look.z -= Math.sin(camState.yaw) * 3.2; }
   if (!camState.glide) { camState.pos.set(cx, cy, cz); camState.look.copy(_look); camState.glide = true; }
   const k = Math.min(1, dt * CAM_GLIDE);
   camState.pos.x += (cx - camState.pos.x) * k; camState.pos.z += (cz - camState.pos.z) * k;
@@ -285,6 +315,7 @@ function frame(now) {
       hud.setProgress(G.stretch, Math.min(1, Math.max(0, (bike.s - a) / (b - a))), medalsOfRun());
       hud.setTimer(G.stretch, G.stretchStart === null ? 0 : G.t - G.stretchStart, ROUTE.medals[G.stretch]);
       hud.setTilt(bike.pitch, bike.groundPitch(), bike.airborne);
+      audio.ride(dt, bike.speed, bike.airborne, bike.pedaling, bike.braking, bike.rough || 0);
     }
   } else if (G.state === 'crashing') {
     // a moment of slow motion, then real time
@@ -296,6 +327,7 @@ function frame(now) {
     G.finishT += dt;
     acc += dt;
     while (acc >= STEP) { bike.step(STEP, { steer: 0, pedal: false, brake: true, pitch: 0 }); bike.events.length = 0; acc -= STEP; }
+    if (G.finishT < 1.6) audio.ride(dt, bike.speed, bike.airborne, false, true, 0); else audio.quiet();
     if (!bike.crashed) { model.updateRiding(bike, dt); rider.poseFromBike(bike, model, dt); }
     if (G.finishT > 1.6) { G.state = 'results'; hud.showResults(G.run, save.best, G.finishBonus, save.coins, { again: () => afterBreak(() => spawnAt(0)), menu: showMenu }); }
   }

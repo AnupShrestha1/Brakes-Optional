@@ -12,7 +12,16 @@ export function medalSvg(m, w = 18) {
   const h = Math.round(w * 66 / 56);
   return `<svg width="${w}" height="${h}" viewBox="0 0 56 66" aria-hidden="true"><polygon points="14,0 26,0 22,22 10,22" fill="#2F62D6"/><polygon points="30,0 42,0 46,22 34,22" fill="#1C3F93"/><polygon points="28,18 47,29 47,51 28,62 9,51 9,29" fill="${c}"/><polygon points="28,18 47,29 28,40 9,29" fill="${hi}"/><polygon points="28,40 47,51 28,62" fill="${lo}"/></svg>`;
 }
-export const fmt = (t) => { const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s < 10 ? '0' : ''}${s.toFixed(1)}`; };
+// an on/off switch for the title screen (speaker for sound, a note for music)
+const SW_ICON = {
+  sound: '<path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="on" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+  music: '<path d="M9 17V5l11-2v12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><circle cx="6.5" cy="17.5" r="3" fill="currentColor"/><circle cx="17.5" cy="15" r="3" fill="currentColor"/>',
+};
+function switchBtn(k, label, on) {
+  return `<button class="switch sw-${k}" aria-pressed="${on}"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">${SW_ICON[k]}<path class="slash" d="M3 3l18 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg><span>${label}</span><i class="state"></i></button>`;
+}
+
+export const fmt =(t) => { const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s < 10 ? '0' : ''}${s.toFixed(1)}`; };
 const watch = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="14" r="8"/><path d="M12 14V10M10 2h4M12 2v4M19 6l-1.5 1.5"/></svg>`;
 const hexCol = (m) => (m ? MEDAL_COL[m][0] : '#5FA83A');
 
@@ -60,7 +69,7 @@ export class Hud {
   }
 
   showRide(showHint) {
-    this.overlay.hidden = true; this.overlay.innerHTML = '';
+    this.overlay.hidden = true; this.overlay.innerHTML = ''; this.overlay.className = '';
     this.el.hidden = false;
     this.hint.hidden = !showHint || this.touchDevice;
   }
@@ -141,31 +150,87 @@ export class Hud {
     setTimeout(() => t.remove(), 1300);
   }
 
-  open(html) {
+  open(html, bg = '') {
     this.el.hidden = true;
     this.overlay.hidden = false;
+    this.overlay.className = bg;
     this.overlay.innerHTML = html;
     return this.overlay;
   }
 
-  showMenu(best, onRide) {
+  // the title screen: play, controls, and the sound and music switches
+  showMain(cbs, audioState) {
+    const o = this.open(`
+      <div class="title">
+        <h1 class="logo"><span>Brakes</span><span>Optional</span></h1>
+        <nav class="steps">
+          <button class="btn primary big play">Play</button>
+          <button class="btn ghost big controls">Controls</button>
+        </nav>
+        <div class="switches">
+          ${switchBtn('sound', 'Sound', audioState.sound)}
+          ${switchBtn('music', 'Music', audioState.music)}
+        </div>
+      </div>`, 'title-bg');
+    $('.play', o).onclick = cbs.play;
+    $('.controls', o).onclick = cbs.controls;
+    for (const k of ['sound', 'music']) {
+      const b = $(`.sw-${k}`, o);
+      b.onclick = () => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); cbs[k](on); };
+    }
+    $('.play', o).focus({ preventScroll: true });
+  }
+
+  // the route card: medals per stretch and the ride button
+  showRoute(best, onRide, onBack) {
     const rows = ROUTE.medals.map((_, i) => {
       const b = best[i];
       return `<div class="mcell">${b && b.medal ? medalSvg(b.medal, 20) : '<span class="dash">—</span>'}<span>${i === 0 ? 'S' : i} → ${i === ROUTE.medals.length - 1 ? 'Finish' : i + 1}</span><small>${b ? fmt(b.time) : ''}</small></div>`;
     }).join('');
     const o = this.open(`
       <div class="menu">
-        <div class="kicker">Slice build · test route</div>
-        <h1>Brakes Optional</h1>
         <div class="panel card">
           <div class="ctitle">${ROUTE.mountain} · ${ROUTE.name}</div>
           <div class="sub">${ROUTE.checkpoints.length - 2} checkpoints. Every stretch earns its own medal. Ride through a checkpoint without crashing and you keep your speed.</div>
           <div class="mrow">${rows}</div>
-          <button class="btn primary big ride">Ride</button>
+          <div class="cbtns"><button class="btn ghost back">Back</button><button class="btn primary big ride">Ride</button></div>
         </div>
-        <div class="keys">WASD or arrow keys · Esc to pause</div>
       </div>`);
     $('.ride', o).onclick = onRide;
+    $('.back', o).onclick = onBack;
+    $('.ride', o).focus({ preventScroll: true });
+  }
+
+  showControls(onBack) {
+    const key = (k, wide) => `<b class="key${wide ? ' wide' : ''}">${k}</b>`;
+    const kb = `
+      <dl class="ctl-list">
+        <div><dt>${key('W')}</dt><dd>Hold to pedal</dd></div>
+        <div><dt>${key('S')}</dt><dd>Hold to brake</dd></div>
+        <div><dt>${key('A')}${key('D')}</dt><dd>Steer left and right</dd></div>
+        <div><dt>${key('Esc', true)}</dt><dd>Pause</dd></div>
+      </dl>
+      <p class="ctl-note">Arrow keys work too.</p>`;
+    const touch = `
+      <div class="ctl-phone" aria-hidden="true">
+        <i class="z brake">Brake</i><i class="z pedal">Pedal</i><i class="z l">◀</i><i class="z r">▶</i>
+      </div>
+      <dl class="ctl-list">
+        <div><dt><b class="key wide">Top left</b></dt><dd>Hold to brake</dd></div>
+        <div><dt><b class="key wide">Top right</b></dt><dd>Hold to pedal</dd></div>
+        <div><dt><b class="key wide">Sides</b></dt><dd>Steer with your thumbs</dd></div>
+      </dl>`;
+    const o = this.open(`
+      <div class="menu">
+        <div class="panel card ctl">
+          <h2>Controls</h2>
+          ${this.touchDevice ? touch : kb}
+          <p class="ctl-tip">Every jump lands with a stagger. Steer against it to straighten out. Hit the canyon wall too hard and you go down.</p>
+          <button class="btn primary back">Back</button>
+        </div>
+      </div>`);
+    $('.back', o).onclick = onBack;
+    $('.back', o).focus({ preventScroll: true });
   }
 
   showPause(cbs) {

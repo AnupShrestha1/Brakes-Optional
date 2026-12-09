@@ -330,6 +330,7 @@ export class Bike {
     // skimming over rollers isn't a landing; leaving the ground by a good margin is
     const counts = this.maxGap > P.staggerGap;
     this.lastLanding = { impact, airTime: this.airTime, gap: this.maxGap, counts };
+    if (!counts && this.maxGap > 0.15) this.events.push({ type: 'land' }); // a small hop: just the thud
     if (counts) {
       const mag = staggerAngle(this.stability);
       this.bars = (Math.random() < 0.5 ? -1 : 1) * mag;
