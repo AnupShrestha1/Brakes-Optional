@@ -64,8 +64,9 @@ export const ROUTE = {
   // kicks at the end of each and gaps between, every deck a little lower than the last.
   // Clearing the gaps needs about 15 m/s or more. Every deck carries a line of coins.
   platforms: [
-    { s: 228, d: 6.5, width: 4.2, h: 2.4, ramp: 14, step: 0.5, decks: [[16, 5], [16, 5], [16, 0]] },
-    { s: 1046, d: 6.5, width: 4.2, h: 2.4, ramp: 14, step: 0.5, decks: [[16, 5], [16, 5], [16, 0]] },
+    // (each ends, ramp down included, before the next bend)
+    { s: 222, d: 6.5, width: 4.2, h: 3.6, ramp: 18, step: 0.5, decks: [[14, 5], [14, 5], [14, 0]] },
+    { s: 1038, d: 6.5, width: 4.2, h: 3.6, ramp: 18, step: 0.5, decks: [[14, 5], [14, 5], [14, 0]] },
   ],
   // wooden bridges over a gap in a ridge (the ground under the whole trail falls away)
   bridges: [{ s: 545, len: 14, width: 3.4 }],
@@ -119,12 +120,12 @@ export const ROUTE = {
   // Medal targets per stretch, seconds: [gold, silver, bronze]. Tuned against the test bot:
   // a careful clean ride earns bronze, gold needs flat-out lines.
   medals: [
-    [12.9, 13.8, 19.0],
-    [13.0, 16.0, 21.9],
-    [14.1, 16.7, 23.3],
-    [15.7, 17.6, 25.8],
-    [15.4, 19.2, 27.0],
-    [14.5, 18.1, 25.9],
+    [13.0, 13.9, 19.0],
+    [13.0, 16.1, 22.0],
+    [14.1, 16.6, 23.3],
+    [15.8, 17.5, 25.8],
+    [15.6, 19.4, 27.0],
+    [14.7, 18.3, 25.9],
   ],
 };
 

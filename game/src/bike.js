@@ -32,7 +32,8 @@ export const P = {
   bermSteer: 7,  // how hard a berm turns you back toward the trail, 1/s at full depth
   turn: 2.0,         // steering rate at low speed, rad/s
   turnFall: 0.03,    // steering rate falls off with speed (lower = tighter lines at speed)
-  steerEase: 6,      // how quickly the bars follow the input, 1/s (lower = calmer)
+  steerEase: 9,      // how quickly the bars turn in, 1/s (lower = calmer)
+  steerRelease: 13,  // how quickly they straighten when you let go or switch sides, 1/s
   airTurn: 1.0,      // yaw rate in the air, rad/s
   staggerGap: 0.75,   // a landing staggers if the bike got at least this high above the ground, m
   staggerKeep: 0.92, // share of speed kept through a stagger
@@ -98,9 +99,9 @@ export class Bike {
 
   step(dt, inp) {
     if (this.crashed) return;
-    // the bars ease into a turn, but letting go (or switching sides) straightens them at once
-    if (inp.steer === 0 || inp.steer * this.steerSm < 0) this.steerSm = 0;
-    this.steerSm += (inp.steer - this.steerSm) * Math.min(1, dt * P.steerEase);
+    // the bars ease quickly into a turn and even quicker back out: no snap, no lingering
+    const easing = Math.abs(inp.steer) > Math.abs(this.steerSm) && inp.steer * this.steerSm >= 0 ? P.steerEase : P.steerRelease;
+    this.steerSm += (inp.steer - this.steerSm) * Math.min(1, dt * easing);
     this.pedaling = inp.pedal; this.braking = inp.brake;
     const s0 = -this.pos.z;
 
@@ -253,7 +254,7 @@ export class Bike {
     this.yawRate = rate;
     this.psi += rate * dt * (vf < -0.1 ? -1 : 1);
     const leanT = clamp(Math.atan(sp * rate / P.g), -0.7, 0.7);
-    this.lean += (leanT - this.lean) * Math.min(1, dt * 8);
+    this.lean += (leanT - this.lean) * Math.min(1, dt * 10);
 
     if (inp.pedal) this.crank += Math.max(sp, 3) / 0.34 * 0.42 * dt;
 

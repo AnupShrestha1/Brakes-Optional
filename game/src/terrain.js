@@ -49,7 +49,7 @@ for (const f of ROUTE.features) {
   if (f.type === 'drop') CALM.push([f.s - 12, f.s + 18]);
   if (f.type === 'log') CALM.push([f.s - 12, f.s + 8]);
 }
-for (const p of ROUTE.platforms) CALM.push([p.s - 15, p.s + p.ramp + p.decks.reduce((a, [l, g]) => a + l + g, 0) + 10]);
+for (const p of ROUTE.platforms) CALM.push([p.s - 15, p.s + p.ramp + p.decks.reduce((a, [l, g]) => a + l + g, 0) + 24]); // + the ramp down off the last deck
 for (const b of ROUTE.bridges) CALM.push([b.s - 18, b.s + b.len + 10]);
 for (const c of ROUTE.checkpoints) CALM.push([c - 12, c + 12]);
 function calm(s) {
@@ -266,7 +266,8 @@ export function baseH(x, z) {
 // ---------- structures: platform decks, ramps and bridges ----------
 // each: s0..s1 along the trail, d0..d1 across it, rel(s) = top height above the trail base
 export const structures = [];
-const LIP = 0.3, LIP_LEN = 2.5;
+const LIP = 0.3, LIP_LEN = 2.5; // the kick at the end of each deck
+const RAMP_DOWN = 14; // length of the ramp off the last deck, m
 for (const p of ROUTE.platforms) {
   const d0 = p.d - p.width / 2, d1 = p.d + p.width / 2;
   structures.push({ kind: 'ramp', s0: p.s, s1: p.s + p.ramp, d0, d1, rel: (s) => p.h * smooth((s - p.s) / p.ramp), line: p });
@@ -278,6 +279,17 @@ for (const p of ROUTE.platforms) {
       // a small kick at the end of every deck but the last pops you over the next gap
       rel: (q) => top + (!last && q > s1 - LIP_LEN ? LIP * ((q - (s1 - LIP_LEN)) / LIP_LEN) ** 2 : 0),
     });
+    // the gap to the next deck is a smooth step down, not a pit: pop off the kick and land on it at speed,
+    // or just roll down it slowly (no deck face to run into). It carries on from the kick's slope.
+    if (!last && gapLen > 0) {
+      const a = top + LIP, b = top - p.step, g0 = s1, sa = (2 * LIP / LIP_LEN) * gapLen;
+      const herm = (u) => { const u2 = u * u, u3 = u2 * u; return (2 * u3 - 3 * u2 + 1) * a + (u3 - 2 * u2 + u) * sa + (3 * u2 - 2 * u3) * b; };
+      structures.push({ kind: 'step', s0: g0, s1: g0 + gapLen, d0, d1, line: p, rel: (q) => herm(clamp((q - g0) / gapLen, 0, 1)) });
+    }
+    // the last deck rolls down a ramp back to the trail instead of ending in a drop
+    if (last) {
+      structures.push({ kind: 'rampDown', s0: s1, s1: s1 + RAMP_DOWN, d0, d1, line: p, rel: (q) => top * (1 - smooth((q - s1) / RAMP_DOWN)) });
+    }
     s = s1 + gapLen;
   });
 }
@@ -298,9 +310,10 @@ export function structTop(x, z) {
 // and blends up to its deck height.
 function structY(st, s, d, x, z) {
   const top = sample(TY, footS(s, d)) + st.rel(s);
-  if (st.kind !== 'ramp') return top;
+  if (st.kind !== 'ramp' && st.kind !== 'rampDown') return top;
+  // ramps meet the ground flush: at their foot (s0 going up, s1 coming down) they sit on the terrain
   const g = baseH(x, z), t = smooth((s - st.s0) / (st.s1 - st.s0));
-  return top + (g - sample(TY, footS(s, d))) * (1 - t);
+  return top + (g - sample(TY, footS(s, d))) * (st.kind === 'ramp' ? 1 - t : t);
 }
 
 // the ground the bike rides on: terrain, or a deck / ramp / bridge where there is one

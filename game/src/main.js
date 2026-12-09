@@ -99,7 +99,7 @@ function spawnAt(cp) {
   rider.rag = null; model.rag = null;
   model.updateRiding(bike, 0);
   rider.poseFromBike(bike, model, 1);
-  camState.init = false;
+  camState.init = false; camState.glide = false;
   save.rides++; persist();
   hud.showRide(save.rides <= 2);
   platform.gameplayStart();
@@ -221,7 +221,9 @@ function stepCrash(h) {
 }
 
 // ---------- camera ----------
-const camState = { init: false, yaw: 0, target: new THREE.Vector3(), pos: new THREE.Vector3() };
+const camState = { init: false, glide: false, yaw: 0, target: new THREE.Vector3(), pos: new THREE.Vector3(), look: new THREE.Vector3() };
+const CAM_AHEAD = 4;  // the camera aims this far ahead of the rider, m
+const CAM_GLIDE = 8;  // how quickly the camera catches up with where it wants to be, 1/s
 const CAM_DIST = 11.5, CAM_ELEV = 0.5;
 const CAM_LOOK_UP = 1.9; // the camera looks this far above the rider, tilting the view up toward the trail ahead
 const _tgt = new THREE.Vector3(), _look = new THREE.Vector3();
@@ -244,8 +246,18 @@ function updateCamera(dt) {
   const cz = camState.target.z + Math.cos(camState.yaw) * back;
   let cy = camState.target.y + up;
   cy = Math.max(cy, T.groundH(cx, cz) + 2.5);
-  camera.position.set(cx, cy, cz);
-  camera.lookAt(_look.copy(camState.target).setY(camState.target.y + CAM_LOOK_UP));
+  // aim a little way down the trail, not at the rider, and glide after both: small heading
+  // wobbles then barely move the view
+  _look.copy(camState.target).setY(camState.target.y + CAM_LOOK_UP);
+  _look.x += Math.sin(camState.yaw) * CAM_AHEAD; _look.z -= Math.cos(camState.yaw) * CAM_AHEAD;
+  if (!camState.glide) { camState.pos.set(cx, cy, cz); camState.look.copy(_look); camState.glide = true; }
+  const k = Math.min(1, dt * CAM_GLIDE);
+  camState.pos.x += (cx - camState.pos.x) * k; camState.pos.z += (cz - camState.pos.z) * k;
+  camState.pos.y += (cy - camState.pos.y) * k;
+  camState.pos.y = Math.max(camState.pos.y, T.groundH(camState.pos.x, camState.pos.z) + 2.5);
+  camState.look.lerp(_look, k);
+  camera.position.copy(camState.pos);
+  camera.lookAt(camState.look);
   // rattle through rock gardens
   if (G.state === 'ride' && bike.rough) {
     const k = 0.05 * Math.min(1, bike.speed / 8);
@@ -312,7 +324,7 @@ requestAnimationFrame(frame);
 function botLine(s, la) {
   const sa = s + la;
   if (window.__bo.botAlt) {
-    const p = ROUTE.platforms.find((q) => sa > q.s - 30 && s < q.s + 80);
+    const p = ROUTE.platforms.find((q) => sa > q.s - 30 && s < q.s + q.ramp + q.decks.reduce((a, [l, g]) => a + l + g, 0) + 12);
     if (p) return p.d;
   }
   for (const f of ROUTE.features) {
