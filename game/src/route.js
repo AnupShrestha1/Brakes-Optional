@@ -171,4 +171,17 @@ export const ROUTE = {
   ],
 };
 
+// Mountains (chapters) and their routes (levels). Finish every route on a mountain to open the next.
+// Only Rocky Route 1 exists so far: Routes 2 and 3 are PLACEHOLDER gates on the summit.
+export const MOUNTAINS = [
+  { name: 'Rocky', colors: ['#C56F3E', '#8E4524', '#E09A64'], routes: [
+    { name: 'Route 1', ride: true },
+    { name: 'Route 2', need: 'Finish Route 1' },
+    { name: 'Route 3', need: 'Finish Route 2' },
+  ] },
+  { name: 'Jungle', need: 'Finish Rocky', colors: ['#4E6B3A', '#33472A', '#5E7A48'] },
+  { name: 'Cliffs', need: 'Finish Jungle', colors: ['#7A6E66', '#554B45', '#8E827A'] },
+  { name: 'Snow', need: 'Finish Cliffs', colors: ['#8C949C', '#646B72', '#A3ABB3'] },
+];
+
 export const CP_NAMES = ['Start', 'Checkpoint 1', 'Checkpoint 2', 'Checkpoint 3', 'Checkpoint 4', 'Checkpoint 5', 'Finish'];

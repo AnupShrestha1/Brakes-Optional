@@ -1,0 +1,184 @@
+// The summit: a flat plain on top of the mountain, ringed by one gate per route.
+// Ride through an open gate to drop in at the start of that route; locked gates are boarded up.
+
+import * as THREE from '../../vendor/three.module.min.js';
+import { HUB, rng } from './terrain.js';
+import { ROUTE } from './route.js';
+
+const GATE_W = 7;        // opening between the posts, m
+const GATE_H = 5.2;      // height of the crossbeam, m
+const SPREAD = 1.45;     // angle between neighbouring gates, rad (the open one faces down the mountain)
+const MEDAL = { gold: '#FFC83D', silver: '#C7CDD3', bronze: '#D0814A' };
+
+export class Hub {
+  constructor(scene, mountain) {
+    Object.assign(this, { x: HUB.x, y: HUB.y, z: HUB.z, r: HUB.r });
+    // the first route's gate faces straight down the mountain (angle 0 = toward -z),
+    // the rest fan out to either side of it
+    this.gates = mountain.routes.map((route, i) => ({
+      route, open: !!route.ride, half: GATE_W / 2,
+      a: i === 0 ? 0 : (i % 2 ? -1 : 1) * SPREAD * Math.ceil(i / 2),
+    }));
+    this.banners = [];
+    this.buildGround(scene);
+    this.buildRim(scene);
+    for (const g of this.gates) this.buildGate(scene, g);
+  }
+
+  // where the bike starts: the back of the plain, looking at the open gate
+  spawnPoint() { return { x: this.x, z: this.z + this.r * 0.45, psi: 0 }; }
+
+  // rings from the middle out: a dead flat top, then the mountain falling away below it.
+  // Each ring gets as many points as its size needs, and neighbouring rings are zipped together.
+  buildGround(scene) {
+    const rand = rng(99), T = HUB.top;
+    const rings = [[0, 0], [3.5, 0], [7.5, 0], [11.5, 0], [15.5, 0], [19.5, 0], [23, 0], [T, 0],
+      [T + 3, -4], [T + 9, -12], [T + 18, -26], [T + 32, -46], [T + 52, -78], [T + 80, -125], [T + 120, -190], [T + 170, -280], [T + 230, -400], [T + 300, -520]];
+    const pts = rings.map(([r, y], k) => {
+      const n = r === 0 ? 1 : Math.min(84, Math.max(8, Math.round((Math.PI * 2 * r) / 4.2)));
+      const off = rand();
+      return Array.from({ length: n }, (_, j) => {
+        const flat = y === 0, edge = r === T;
+        const nom = ((j + off) / n) * Math.PI * 2;
+        const a = nom + (edge || r === 0 ? 0 : ((rand() - 0.5) * 0.5 * Math.PI * 2) / n);
+        const rr = r === 0 ? 0 : r + (flat ? (edge ? 0 : (rand() - 0.5) * 1.4) : (rand() - 0.5) * r * 0.12);
+        const yy = flat ? 0 : y + (rand() - 0.5) * Math.min(30, -y * 0.3);
+        const v = new THREE.Vector3(this.x + Math.sin(a) * rr, this.y + yy, this.z - Math.cos(a) * rr);
+        v.nom = nom;
+        return v;
+      });
+    });
+    const pos = [], col = [], c = new THREE.Color(), n = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
+    const top = [new THREE.Color('#DCA06A'), new THREE.Color('#D3935D'), new THREE.Color('#E2AB76')];
+    const tri = (a, b, d) => {
+      e1.subVectors(b, a); e2.subVectors(d, a); n.crossVectors(e1, e2).normalize();
+      if (n.y < 0) { const t = b; b = d; d = t; n.negate(); }
+      const yAvg = (a.y + b.y + d.y) / 3 - this.y;
+      if (yAvg > -0.01) c.copy(top[Math.floor(rand() * 3)]);
+      else {
+        // rock faces: darker and redder the steeper and lower they are
+        const steep = 1 - n.y, low = Math.min(1, -yAvg / 70);
+        c.set('#C4743F').lerp(new THREE.Color('#8E4524'), Math.min(1, steep * 0.9 + low * 0.3));
+        c.offsetHSL(0, 0, (rand() - 0.5) * 0.05);
+      }
+      for (const v of [a, b, d]) { pos.push(v.x, v.y, v.z); col.push(c.r, c.g, c.b); }
+    };
+    // zip ring k to ring k+1: always step along whichever ring's next point comes first round the circle
+    for (let k = 0; k < rings.length - 1; k++) {
+      const A = pts[k], B = pts[k + 1];
+      // start both walks at the same place round the circle
+      let j0 = 0; while (j0 + 1 < B.length && B[j0 + 1].nom <= A[0].nom) j0++;
+      const Bs = [...B.slice(j0), ...B.slice(0, j0).map((v) => Object.assign(v.clone(), { nom: v.nom + Math.PI * 2 }))];
+      const As = A.length === 1 ? [A[0]] : A;
+      let i = 0, j = 0;
+      const na = As.length, nb = Bs.length;
+      while (i < na || j < nb) {
+        const ai = As[i % na], bj = Bs[j % nb];
+        const nextA = i < na ? (i + 1 < na ? As[i + 1].nom : As[0].nom + Math.PI * 2) : Infinity;
+        const nextB = j < nb ? (j + 1 < nb ? Bs[j + 1].nom : Bs[0].nom + Math.PI * 2) : Infinity;
+        if (na > 1 && nextA <= nextB) { tri(ai, bj, As[(i + 1) % na]); i++; }
+        else { tri(ai, bj, Bs[(j + 1) % nb]); j++; if (na === 1 && j >= nb) i = na; }
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.computeVertexNormals();
+    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+    m.receiveShadow = true;
+    scene.add(m);
+  }
+
+  // a ring of boulders round the edge, with gaps where the gates stand
+  buildRim(scene) {
+    const rand = rng(31), list = [];
+    for (let a = 0; a < Math.PI * 2; a += 0.075 + rand() * 0.05) {
+      const inGate = this.gates.some((g) => Math.abs(Math.atan2(Math.sin(a - g.a), Math.cos(a - g.a))) * this.r < g.half + 0.9);
+      if (inGate) continue;
+      const s = 0.8 + rand() * 0.7;
+      list.push({ a, r: this.r + 1.1 + rand() * 0.8, s });
+      if (rand() < 0.35) list.push({ a: a + 0.03, r: this.r + 2.2, s: s * 1.3 });
+    }
+    const mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ flatShading: true }), list.length);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3();
+    const cols = ['#A85A33', '#B8693D', '#94502E', '#C27A49'].map((h) => new THREE.Color(h));
+    list.forEach((b, i) => {
+      p.set(this.x + Math.sin(b.a) * b.r, this.y + b.s * 0.25, this.z - Math.cos(b.a) * b.r);
+      q.setFromEuler(e.set(rand() * 3, rand() * 6, rand() * 3));
+      m4.compose(p, q, sc.set(b.s * 1.2, b.s * 0.85, b.s));
+      mesh.setMatrixAt(i, m4); mesh.setColorAt(i, cols[i % cols.length]);
+    });
+    mesh.castShadow = true; mesh.receiveShadow = true;
+    scene.add(mesh);
+  }
+
+  buildGate(scene, g) {
+    const grp = new THREE.Group();
+    grp.position.set(this.x + Math.sin(g.a) * this.r, this.y, this.z - Math.cos(g.a) * this.r);
+    grp.rotation.y = -g.a; // local +z points back into the plain, local x runs along the rim
+    const wood = new THREE.MeshLambertMaterial({ color: '#5E3A22', flatShading: true });
+    const dark = new THREE.MeshLambertMaterial({ color: '#3A2418', flatShading: true });
+    const box = (w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = true; grp.add(m); return m; };
+    for (const sx of [-1, 1]) {
+      box(0.45, GATE_H + 0.6, 0.45, dark, sx * (g.half + 0.2), (GATE_H + 0.6) / 2, 0);
+      if (g.open) {
+        const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.8), new THREE.MeshLambertMaterial({ color: '#F08A3C', side: THREE.DoubleSide }));
+        flag.position.set(sx * (g.half + 0.2) + sx * 0.65, GATE_H + 0.45, 0); grp.add(flag);
+      }
+    }
+    box(GATE_W + 1.4, 0.4, 0.5, wood, 0, GATE_H, 0);
+    // the name board hangs under the beam, facing the plain; its back is plain wood
+    const c = document.createElement('canvas'); c.width = 512; c.height = 160;
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const board = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.75), new THREE.MeshLambertMaterial({ map: tex }));
+    board.position.set(0, GATE_H - 1.15, 0.27); grp.add(board);
+    const back = box(5.7, 1.85, 0.08, wood, 0, GATE_H - 1.15, 0.2); back.castShadow = false;
+    this.banners.push({ g, c, tex });
+    if (g.open) {
+      // a painted start line between the posts
+      const line = new THREE.Mesh(new THREE.PlaneGeometry(GATE_W, 0.6), new THREE.MeshLambertMaterial({ color: '#F6EBDD' }));
+      line.rotation.x = -Math.PI / 2; line.position.set(0, 0.03, 0); line.receiveShadow = true; grp.add(line);
+    } else {
+      // boarded up: two planks across the opening
+      for (const [y, tilt] of [[0.75, 0.05], [1.5, -0.06]]) { const p = box(GATE_W + 0.6, 0.32, 0.12, wood, 0, y, 0.15); p.rotation.z = tilt; }
+    }
+    scene.add(grp);
+    this.draw(this.banners[this.banners.length - 1], []);
+  }
+
+  // repaint the name boards: open gates show the best medal on each stretch
+  setBest(best) { for (const b of this.banners) this.draw(b, best); }
+
+  draw({ g, c, tex }, best) {
+    const x = c.getContext('2d'), W = c.width, H = c.height;
+    x.fillStyle = g.open ? '#F08A3C' : '#4A372B'; x.fillRect(0, 0, W, H);
+    x.fillStyle = g.open ? '#2B1A12' : '#3A2A20'; x.fillRect(8, 8, W - 16, H - 16);
+    x.textBaseline = 'alphabetic';
+    x.fillStyle = g.open ? '#F6EBDD' : '#C9B29A';
+    x.font = 'italic 800 72px "Barlow Condensed", "Arial Narrow", sans-serif';
+    x.fillText(g.route.name.toUpperCase(), 30, 84);
+    x.font = '700 26px "Barlow Condensed", "Arial Narrow", sans-serif';
+    x.fillStyle = g.open ? '#F8B37A' : '#A8927E';
+    const km = (ROUTE.length / 1000).toFixed(1);
+    x.fillText((g.open ? `RIDE THROUGH TO START · ${km} KM` : `LOCKED · ${g.route.need}`).toUpperCase(), 32, 130);
+    if (g.open) {
+      // one hexagon per stretch, coloured by its best medal
+      const n = ROUTE.medals.length, hw = 26, gap = 6, x0 = W - 30 - n * hw - (n - 1) * gap;
+      for (let i = 0; i < n; i++) {
+        const b = best[i], cx = x0 + i * (hw + gap) + hw / 2, cy = 62;
+        x.fillStyle = b && b.medal ? MEDAL[b.medal] : '#5A4638';
+        x.beginPath();
+        for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2; x.lineTo(cx + Math.cos(a) * hw / 2, cy + Math.sin(a) * hw / 2 * 0.9); }
+        x.fill();
+      }
+    } else {
+      // a padlock
+      x.fillStyle = '#A8927E'; x.fillRect(W - 92, 58, 54, 44);
+      x.strokeStyle = '#A8927E'; x.lineWidth = 9; x.beginPath(); x.arc(W - 65, 58, 17, Math.PI, 0); x.stroke();
+    }
+    tex.needsUpdate = true;
+  }
+}
+
+// the boards use the game's condensed font: repaint once it has loaded
+export function whenFontsReady(fn) { if (document.fonts) document.fonts.ready.then(fn); }

@@ -49,6 +49,7 @@ This writes `dist/crazygames/` (`index.html` at the root, Three.js bundled in) a
   - `src/bike.js`: bike physics and the landing stagger
   - `src/rider.js`, `src/ragdoll.js`, `src/bikeModel.js`: models, pose and crash ragdolls
   - `src/platform.js`: CrazyGames SDK wrapper (loading, gameplay events, midgame ads, saves)
+  - `src/hub.js`: the summit, a flat plain on top of the mountain with one gate per route
   - `src/audio.js`: sound effects and music, synthesised with WebAudio (sound and music switches on the title screen)
   - `src/main.js`: game loop, camera, checkpoints, medals, crash flow, plus the `window.__bo` test harness
 - `design/`: the UI design boards and confirmed design decisions

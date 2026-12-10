@@ -45,6 +45,7 @@ export class Hud {
           <path d="M4 -47 L10 -40 L13 -36" fill="none" stroke="#2F62D6" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
           <circle cx="8" cy="-55" r="5.5" fill="#F6C9A0"/><path d="M2 -56 A6.5 6.5 0 0 1 15 -57 L16 -55 L2 -54 Z" fill="#F08A3C"/>
         </g></svg></div>
+      <div class="hubtag panel"><span class="kicker hname"></span><span>Ride through an open gate to start that route</span></div>
       <div class="pops"></div>
       <div class="timerbox"><div class="timer panel">${watch}<span class="tlabel"></span><span class="tval">0:00.0</span></div><div class="target panel"></div></div>
       <div class="toastwrap"></div>
@@ -66,9 +67,26 @@ export class Hud {
     this.tiltKey = '';
     this.overlay = $('#overlay');
     this.lastStrip = '';
+    this.hname = $('.hname', this.el);
+    this.fadeEl = document.createElement('div'); this.fadeEl.id = 'fade';
+    document.body.appendChild(this.fadeEl);
+  }
+
+  // fade to dark, run `fn` (which moves the scene), then fade back in
+  fadeThrough(fn) {
+    this.fadeEl.classList.add('on');
+    setTimeout(() => { fn(); requestAnimationFrame(() => requestAnimationFrame(() => this.fadeEl.classList.remove('on'))); }, 360);
+  }
+
+  // riding around the summit: no timer or route progress, just the coins and a line on what to do
+  showHub(mountain, showHint) {
+    this.showRide(showHint);
+    this.el.classList.add('hubmode');
+    this.hname.textContent = `${mountain} · Summit`;
   }
 
   showRide(showHint) {
+    this.el.classList.remove('hubmode');
     this.overlay.hidden = true; this.overlay.innerHTML = ''; this.overlay.className = '';
     this.el.hidden = false;
     this.hint.hidden = !showHint || this.touchDevice;
@@ -181,24 +199,24 @@ export class Hud {
     $('.play', o).focus({ preventScroll: true });
   }
 
-  // the route card: medals per stretch and the ride button
-  showRoute(best, onRide, onBack) {
-    const rows = ROUTE.medals.map((_, i) => {
-      const b = best[i];
-      return `<div class="mcell">${b && b.medal ? medalSvg(b.medal, 20) : '<span class="dash">—</span>'}<span>${i === 0 ? 'S' : i} → ${i === ROUTE.medals.length - 1 ? 'Finish' : i + 1}</span><small>${b ? fmt(b.time) : ''}</small></div>`;
+  // pick a mountain: open ones take you to their summit, locked ones say what opens them
+  showMountains(mountains, coins, cbs) {
+    const peaks = ([c1, c2, c3]) => `<svg width="64" height="44" viewBox="0 0 64 44" aria-hidden="true"><polygon points="0,44 22,8 40,44" fill="${c1}"/><polygon points="22,8 40,44 30,44" fill="${c2}"/><polygon points="26,44 46,16 64,44" fill="${c3}"/><polygon points="46,16 64,44 54,44" fill="${c2}"/></svg>`;
+    const lock = '<svg class="lock" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+    const cards = mountains.map((m, i) => {
+      const open = !m.need;
+      const tag = open ? `Open · ${m.routes.length} routes` : `Locked · ${m.need}`;
+      return `<button class="mcard${open ? '' : ' locked'}" data-i="${i}"${open ? '' : ' disabled'}><span class="mcin">${peaks(m.colors)}<span class="mtxt"><span class="mtag">${open ? '' : lock}${tag}</span><span class="mname">${m.name}</span></span></span></button>`;
     }).join('');
     const o = this.open(`
-      <div class="menu">
-        <div class="panel card">
-          <div class="ctitle">${ROUTE.mountain} · ${ROUTE.name}</div>
-          <div class="sub">${ROUTE.checkpoints.length - 2} checkpoints. Every stretch earns its own medal. Ride through a checkpoint without crashing and you keep your speed.</div>
-          <div class="mrow">${rows}</div>
-          <div class="cbtns"><button class="btn ghost back">Back</button><button class="btn primary big ride">Ride</button></div>
-        </div>
+      <div class="mtn">
+        <div class="mtop"><h2>Mountains</h2><div class="panel wallet">${COIN_SVG(26)}<span>${coins.toLocaleString()}</span></div></div>
+        <div class="mgrid">${cards}</div>
+        <div><button class="btn ghost back">Back</button></div>
       </div>`);
-    $('.ride', o).onclick = onRide;
-    $('.back', o).onclick = onBack;
-    $('.ride', o).focus({ preventScroll: true });
+    o.querySelectorAll('.mcard:not(.locked)').forEach((b) => (b.onclick = () => cbs.pick(+b.dataset.i)));
+    $('.back', o).onclick = cbs.back;
+    $('.mcard', o).focus({ preventScroll: true });
   }
 
   showControls(onBack) {
@@ -236,7 +254,7 @@ export class Hud {
   showPause(cbs) {
     const o = this.open(`<div class="pausebox panel"><h2>Paused</h2>
       <button class="btn primary resume">Resume</button>
-      <button class="btn ghost restart">Restart from checkpoint</button>
+      <button class="btn ghost restart">${cbs.restartLabel || 'Restart from checkpoint'}</button>
       <button class="btn ghost menu">Main menu</button></div>`);
     $('.resume', o).onclick = cbs.resume; $('.restart', o).onclick = cbs.restart; $('.menu', o).onclick = cbs.menu;
   }

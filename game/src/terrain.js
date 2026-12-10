@@ -219,6 +219,9 @@ export function lateral(x, z) {
   return (x - pathX(s)) / Math.sqrt(1 + sl * sl);
 }
 
+// the canyon walls are this share of their full height at the very top, and reach it by HEAD_S1
+const HEAD_LOW = 0.05, HEAD_S0 = -40, HEAD_S1 = 150;
+
 // the ground itself, without platforms and bridges (the terrain mesh is built from this)
 export function baseH(x, z) {
   const s = -z;
@@ -244,12 +247,15 @@ export function baseH(x, z) {
   if (ad > hw - BERM_IN) { const e = ad - (hw - BERM_IN); side += BERM_K * e * e; }
   if (ad > hw) {
     const e = ad - hw;
-    side += 0.014 * e * e;
+    let far = 0.014 * e * e;
     // the berm itself stays smooth; lumpy mountainside starts above it
     const rough = Math.max(0, Math.min(1, (e - 4.5) / 6));
-    side += (vnoise(x * 0.09, z * 0.09) - 0.5) * 3.0 * rough;
-    side += (vnoise(x * 0.31 + 7, z * 0.31) - 0.5) * 0.6 * rough;
-    if (ad > 42) { const k = ad - 42; side += k * k * 0.09; }
+    far += (vnoise(x * 0.09, z * 0.09) - 0.5) * 3.0 * rough;
+    far += (vnoise(x * 0.31 + 7, z * 0.31) - 0.5) * 0.6 * rough;
+    if (ad > 42) { const k = ad - 42; far += k * k * 0.09; }
+    // at the top of the mountain the trail starts on an open hilltop: the canyon walls grow as it descends
+    const open = HEAD_LOW + (1 - HEAD_LOW) * smooth((s - HEAD_S0) / (HEAD_S1 - HEAD_S0));
+    side += far * (1 - (1 - open) * smooth((e - 3) / 6));
   }
   // ridges and cliff edges: no berm on that side, the ground drops away instead
   if (cliff > 0) {
@@ -321,8 +327,15 @@ function structY(st, s, d, x, z) {
   return top + (g - sample(TY, footS(s, d))) * (st.kind === 'ramp' ? 1 - t : t);
 }
 
+// ---------- the summit ----------
+// A flat plain on the hilltop just above the start of the trail, looking down the mountain, ringed by one gate per route (see hub.js).
+// r = rideable radius; the flat top reaches a little further, under the rim rocks.
+export const HUB = { x: pathX(-60), z: 120, y: trailBase(-60) + 30, r: 24, top: 26.5 };
+
 // the ground the bike rides on: terrain, or a deck / ramp / bridge where there is one
 export function groundH(x, z) {
+  const hx = x - HUB.x, hz = z - HUB.z;
+  if (hx * hx + hz * hz < HUB.top * HUB.top) return HUB.y;
   const y = baseH(x, z);
   const t = structTop(x, z);
   return t > y ? t : y;

@@ -197,3 +197,27 @@ body.touch .tilt svg { width: 96px; height: 64px; }
 .cpop { position: absolute; display: flex; align-items: center; gap: 3px; transform: translate(-50%, -50%); font: italic 800 28px/1 'Barlow Condensed', sans-serif; color: #FFF4D6; text-shadow: 0 2px 0 #7A3B1F; animation: cpop .8s ease-out forwards; }
 @keyframes cpop { from { opacity: 1; margin-top: 0; } to { opacity: 0; margin-top: -70px; } }
 .toast .tm .mx { font: 800 16px/1 'Barlow Condensed', sans-serif; font-style: normal; color: #5A4638; }
+
+/* ---------- summit and mountain select ---------- */
+.hubtag { position: absolute; left: 50%; top: 20px; transform: translateX(-50%); padding: 10px 18px 12px; display: none; flex-direction: column; align-items: center; gap: 6px; font: 600 15px/1.2 Barlow, sans-serif; text-align: center; white-space: nowrap; }
+#hud.hubmode .hubtag { display: flex; }
+#hud.hubmode .progress, #hud.hubmode .timerbox, #hud.hubmode .tilt { display: none; }
+body.touch .hubtag { top: 110px; font-size: 13px; padding: 7px 12px 9px; }
+#fade { position: fixed; inset: 0; background: #1E120C; opacity: 0; pointer-events: none; transition: opacity .34s ease; z-index: 50; }
+#fade.on { opacity: 1; }
+.mtn { width: min(1100px, 100%); box-sizing: border-box; padding: clamp(20px, 4vh, 40px) clamp(20px, 4vw, 40px); display: flex; flex-direction: column; gap: clamp(18px, 4vh, 32px); }
+.mtop { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.mtop h2 { font-size: clamp(40px, 6vw, 56px); }
+.wallet { display: flex; align-items: center; gap: 10px; padding: 10px 18px 10px 12px; font: 700 26px/1 'Barlow Condensed', sans-serif; font-variant-numeric: tabular-nums; }
+.mgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.mcard { border: 0; padding: 3px; background: var(--orange); clip-path: var(--cut); text-align: left; }
+.mcin { display: flex; align-items: center; gap: 14px; background: var(--umber); clip-path: var(--cut); padding: 16px; min-height: 64px; color: var(--bone); }
+.mtxt { display: flex; flex-direction: column; gap: 6px; }
+.mtag { display: flex; align-items: center; gap: 6px; font: 700 12px/1 Barlow, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #F8B37A; }
+.mname { font: 800 28px/1 'Barlow Condensed', sans-serif; text-transform: uppercase; }
+.mcard:not(.locked):hover .mcin { background: var(--lift); }
+.mcard:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+.mcard.locked { background: #4A372B; cursor: default; }
+.mcard.locked .mcin { background: #3A2A20; color: #C9B29A; }
+.mcard.locked .mtag { color: #A8927E; }
+.mcard.locked svg:not(.lock) { opacity: .55; }

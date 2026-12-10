@@ -1,7 +1,7 @@
 // Brakes Optional — slice build: one route, checkpoints, per-stretch medals, crashes.
 
 import * as THREE from '../../vendor/three.module.min.js';
-import { ROUTE } from './route.js';
+import { ROUTE, MOUNTAINS } from './route.js';
 import * as T from './terrain.js';
 import { Bike, P } from './bike.js';
 import { BikeModel } from './bikeModel.js';
@@ -11,6 +11,7 @@ import { Hud } from './hud.js';
 import { Coins } from './coins.js';
 import { platform } from './platform.js';
 import { audio } from './audio.js';
+import { Hub, whenFontsReady } from './hub.js';
 
 // CrazyGames: wait for the SDK (it preloads cloud saves), then report loading while the world builds
 await platform.init();
@@ -30,7 +31,7 @@ const scene = new THREE.Scene();
 const HAZE = new THREE.Color('#EBC29C');
 scene.background = HAZE;
 scene.fog = new THREE.Fog(HAZE, 110, 380);
-const camera = new THREE.PerspectiveCamera(46, 1, 0.5, 1200);
+const camera = new THREE.PerspectiveCamera(46, 1, 0.5, 1600);
 
 scene.add(new THREE.HemisphereLight('#FFE9CF', '#A3552E', 1.55));
 const sun = new THREE.DirectionalLight('#FFD9AE', 2.35);
@@ -42,6 +43,7 @@ scene.add(sun, sun.target);
 const SUN_DIR = new THREE.Vector3(-0.55, 0.75, 0.35).normalize();
 
 const world = T.buildWorld(scene);
+const hub = new Hub(scene, MOUNTAINS[0]);
 const bike = new Bike();
 const model = new BikeModel(scene);
 const rider = new Rider(scene);
@@ -68,6 +70,8 @@ const persist = () => platform.store(SAVE_KEY, JSON.stringify(save));
 // best times are kept per stretch: when the checkpoints move, the old ones no longer fit (coins stay)
 if (save.layout !== ROUTE.checkpoints.join(',')) { save.best = []; save.unlocked = 0; save.layout = ROUTE.checkpoints.join(','); }
 addEventListener('pagehide', persist);
+hub.setBest(save.best);
+whenFontsReady(() => hub.setBest(save.best));
 
 // ---------- sound ----------
 if (save.sound === undefined) save.sound = true;
@@ -82,7 +86,7 @@ document.getElementById('overlay').addEventListener('click', (e) => { if (e.targ
 
 // ---------- game state ----------
 const G = {
-  state: 'menu',        // menu | ride | crashing | crashed | finished | paused
+  state: 'menu',        // menu | hub | leaving | ride | crashing | crashed | finished | results | paused
   t: 0,                  // ride clock
   stretch: 0,            // stretch being ridden (from CPS[stretch] to CPS[stretch+1])
   stretchStart: null,    // clock time the stretch timer started; null = waiting for first input
@@ -102,6 +106,7 @@ function medalFor(i, t) {
 }
 
 function spawnAt(cp) {
+  setFog(FOG_RIDE);
   bike.spawn(CPS[cp] + 1.5);
   G.stretch = cp; G.stretchStart = null; G.state = 'ride';
   if (cp === 0) G.run = [];
@@ -188,12 +193,49 @@ function afterBreak(go) {
   platform.midgame(go);
 }
 
+// the summit of a mountain: ride around the plain and through a route's gate to start it
+// from the summit you see far down the mountain: the haze sits further out up there
+const FOG_RIDE = [scene.fog.near, scene.fog.far], FOG_SUMMIT = [260, 1100];
+const setFog = ([n, f]) => { scene.fog.near = n; scene.fog.far = f; };
+function enterHub() {
+  G.state = 'hub';
+  setFog(FOG_SUMMIT);
+  bike.spawnHub(hub);
+  hub.setBest(save.best);
+  rider.rag = null; model.rag = null;
+  model.updateRiding(bike, 0);
+  rider.poseFromBike(bike, model, 1);
+  camState.init = false; camState.glide = false;
+  hud.setCoins(save.coins);
+  audio.setRiding(false);
+  hud.showHub(ROUTE.mountain, save.rides < 2);
+  platform.gameplayStart();
+}
+function stepHub(h) {
+  bike.step(h, input.read());
+  for (const e of bike.events) {
+    if (e.type === 'scrape') audio.scrape();
+    if (e.type === 'gate' && G.state === 'hub') {
+      G.state = 'leaving';
+      audio.launch();
+      hud.fadeThrough(() => spawnAt(0));
+    }
+  }
+  bike.events.length = 0;
+}
+function showMountains() {
+  G.state = 'menu';
+  hud.showMountains(MOUNTAINS, save.coins, { pick: () => hud.fadeThrough(enterHub), back: showMenu });
+}
+
 function showMenu() {
   G.state = 'menu';
   platform.gameplayStop();
   audio.quiet(); audio.setRiding(false);
+  // the title screen sits at the top of the trail
+  if (bike.hub || bike.crashed || bike.s > 3) { setFog(FOG_RIDE); bike.spawn(1.5); model.rag = null; rider.rag = null; model.updateRiding(bike, 0); rider.poseFromBike(bike, model, 1); camState.init = false; camState.glide = false; }
   hud.showMain({
-    play: () => hud.showRoute(save.best, () => spawnAt(0), showMenu),
+    play: showMountains,
     controls: () => hud.showControls(showMenu),
     sound: (on) => { save.sound = on; audio.setSound(on); audio.toggle(on); persist(); },
     music: (on) => { save.music = on; audio.setMusic(on); audio.toggle(on); persist(); },
@@ -201,7 +243,16 @@ function showMenu() {
 }
 
 input.onPause = () => {
-  if (G.state === 'ride' || G.state === 'crashing') {
+  if (G.state === 'hub') {
+    G.prevState = G.state; G.state = 'paused';
+    platform.gameplayStop();
+    audio.quiet();
+    hud.showPause({
+      resume: () => { G.state = 'hub'; hud.showHub(ROUTE.mountain, false); platform.gameplayStart(); },
+      restartLabel: 'Mountains', restart: showMountains,
+      menu: showMenu,
+    });
+  } else if (G.state === 'ride' || G.state === 'crashing') {
     G.prevState = G.state; G.state = 'paused';
     platform.gameplayStop();
     audio.quiet();
@@ -210,7 +261,11 @@ input.onPause = () => {
       restart: () => spawnAt(Math.min(G.stretch, save.unlocked)),
       menu: showMenu,
     });
-  } else if (G.state === 'paused') { G.state = G.prevState; hud.showRide(false); if (G.state === 'ride') platform.gameplayStart(); }
+  } else if (G.state === 'paused') {
+    G.state = G.prevState;
+    if (G.state === 'hub') hud.showHub(ROUTE.mountain, false); else hud.showRide(false);
+    if (G.state === 'ride' || G.state === 'hub') platform.gameplayStart();
+  }
 };
 hud.pauseBtn.onclick = () => input.onPause();
 
@@ -261,7 +316,7 @@ function updateCamera(dt) {
   else _tgt.copy(bike.pos);
   _tgt.y += 1.0;
   let yawT = camState.yaw;
-  if (G.state === 'ride' || G.state === 'finished' || G.state === 'paused') {
+  if (G.state === 'ride' || G.state === 'finished' || G.state === 'paused' || G.state === 'hub' || G.state === 'leaving') {
     const hs = Math.hypot(bike.vel.x, bike.vel.z);
     yawT = hs > 3 ? Math.atan2(bike.vel.x, -bike.vel.z) : bike.psi;
   }
@@ -318,6 +373,14 @@ function frame(now) {
       hud.setTilt(bike.pitch, bike.groundPitch(), bike.airborne);
       audio.ride(dt, bike.speed, bike.airborne, bike.pedaling, bike.braking, bike.rough || 0);
     }
+  } else if (G.state === 'hub' || G.state === 'leaving') {
+    acc += dt;
+    let n = 0;
+    while (acc >= STEP && n < 8) { if (G.state === 'hub') stepHub(STEP); else bike.step(STEP, { steer: 0, pedal: false, brake: false, pitch: 0 }); bike.events.length = 0; acc -= STEP; n++; }
+    if (acc > STEP) acc = 0;
+    model.updateRiding(bike, dt);
+    rider.poseFromBike(bike, model, dt);
+    audio.ride(dt, bike.speed, false, bike.pedaling, bike.braking, 0);
   } else if (G.state === 'crashing') {
     // a moment of slow motion, then real time
     G.slow = G.crashT < 0.5 ? 0.35 : Math.min(1, 0.35 + (G.crashT - 0.5) * 1.3);
@@ -397,6 +460,15 @@ window.__bo = {
   bot(on = true) { input.override = on ? botInput : null; },
   drive(fn) { input.override = fn; }, // custom test driver: fn() returns { steer, pedal, brake }
   start(cp = 0) { spawnAt(cp); },
+  hub, summit() { enterHub(); }, mountains() { showMountains(); },
+  // run the summit headless for `secs` (with the current input override), then draw one frame
+  hubSim(secs) {
+    for (let i = 0; i < Math.round(secs / STEP) && G.state === 'hub'; i++) stepHub(STEP);
+    model.updateRiding(bike, STEP); rider.poseFromBike(bike, model, STEP);
+    for (let i = 0; i < 60; i++) updateCamera(1 / 60);
+    renderer.render(scene, camera);
+    return G.state;
+  },
   // run the simulation headless for `secs` of game time; returns a summary
   sim(secs, useBot = true) {
     if (useBot) this.bot(true);

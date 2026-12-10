@@ -63,6 +63,7 @@ export class Bike {
   }
 
   spawn(s) {
+    this.hub = null;
     const x = pathX(s), z = -s;
     this.psi = pathHeading(s);
     this.pos.set(x, groundH(x, z), z);
@@ -79,6 +80,16 @@ export class Bike {
     this.lastLanding = null;
     this.s = s;
     this.events.length = 0;
+  }
+
+  // on the summit plain: flat ground, a rim that holds you in, and gates to ride through
+  spawnHub(hub) {
+    this.spawn(0);
+    const p = hub.spawnPoint();
+    this.hub = hub;
+    this.psi = p.psi;
+    this.pos.set(p.x, hub.y, p.z);
+    this.pitch = 0; this.s = -this.pos.z;
   }
 
   get speed() { return this.vel.length(); }
@@ -103,6 +114,7 @@ export class Bike {
     const easing = Math.abs(inp.steer) > Math.abs(this.steerSm) && inp.steer * this.steerSm >= 0 ? P.steerEase : P.steerRelease;
     this.steerSm += (inp.steer - this.steerSm) * Math.min(1, dt * easing);
     this.pedaling = inp.pedal; this.braking = inp.brake;
+    if (this.hub) { this.stepHub(dt, inp); return; }
     const s0 = -this.pos.z;
 
     if (!this.airborne) this.stepGround(dt, inp);
@@ -296,6 +308,39 @@ export class Bike {
       this.pitchVel = 0;
       this.events.push({ type: 'launch' });
     }
+  }
+
+  stepHub(dt, inp) {
+    const H = this.hub, fx = this.fwdX(), fz = this.fwdZ(), rx = -fz, rz = fx;
+    let vf = this.vel.x * fx + this.vel.z * fz, vr = this.vel.x * rx + this.vel.z * rz;
+    if (inp.pedal) vf += P.accel * clamp(1 - vf / P.pedalTop, 0, 1) * dt;
+    if (inp.brake) { const d = P.brake * dt; vf = Math.abs(vf) <= d ? 0 : vf - Math.sign(vf) * d; }
+    vf -= Math.sign(vf) * Math.min(Math.abs(vf), (P.roll + P.drag * vf * vf) * dt);
+    vr *= Math.exp(-P.grip * dt);
+    const sp = Math.abs(vf);
+    const rate = P.turn * this.steerSm * clamp(sp / 3, 0, 1) / (1 + sp * P.turnFall);
+    this.yawRate = rate;
+    this.psi += rate * dt * (vf < -0.1 ? -1 : 1);
+    this.lean += (clamp(Math.atan(sp * rate / P.g), -0.7, 0.7) - this.lean) * Math.min(1, dt * 10);
+    if (inp.pedal) this.crank += Math.max(sp, 3) / 0.34 * 0.42 * dt;
+    this.vel.set(fx * vf + rx * vr, 0, fz * vf + rz * vr);
+    this.pos.addScaledVector(this.vel, dt);
+    this.pos.y = H.y; this.pitch = 0;
+    // the rim: an open gate lets you through, everywhere else the rocks stop you
+    const dx = this.pos.x - H.x, dz = this.pos.z - H.z, dist = Math.hypot(dx, dz), lim = H.r - 0.6;
+    if (dist > lim) {
+      const ang = Math.atan2(dx, -dz);
+      const gate = H.gates.find((g) => g.open && Math.abs(Math.atan2(Math.sin(ang - g.a), Math.cos(ang - g.a))) * dist < g.half - 0.5);
+      if (gate) { if (dist > H.r + 1.2) this.events.push({ type: 'gate', gate }); }
+      else {
+        const nx = dx / dist, nz = dz / dist;
+        this.pos.x = H.x + nx * lim; this.pos.z = H.z + nz * lim;
+        const out = this.vel.x * nx + this.vel.z * nz;
+        if (out > 0) { this.vel.x -= nx * out; this.vel.z -= nz * out; this.vel.multiplyScalar(1 - 1.5 * dt); }
+        if (out > 1.5) this.events.push({ type: 'scrape' });
+      }
+    }
+    this.s = -this.pos.z;
   }
 
   stepAir(dt, inp) {
