@@ -63,8 +63,13 @@ function headingDeg(s) {
     if (s <= t.s) break;
     h += (t.to - h) * smooth((s - t.s) / t.len);
   }
-  const w = ROUTE.wiggle;
-  if (w) h += w.amp * Math.sin((2 * Math.PI * s) / w.period) * (1 - calm(s));
+  // each kind of trail snakes its own way (or not at all): wiggle zones blend in and out over 20 m
+  let wig = 0;
+  for (const z of ROUTE.wiggles) {
+    const k = Math.min(smooth((s - z.s + 20) / 20), smooth((z.s + z.len + 20 - s) / 20));
+    if (k > 0) wig += z.amp * k * Math.sin((2 * Math.PI * s) / z.period);
+  }
+  h += wig * (1 - calm(s));
   return clamp(h, -65, 65); // the trail never runs more than 65° across the slope
 }
 (function buildPath() {
@@ -107,7 +112,7 @@ function grade(s) {
   let g = G0.base + G0.wave1 * Math.sin(s / 115) + G0.wave2 * Math.sin(s / 37 + 1);
   g *= smooth(s / 35);
   for (const f of ROUTE.features) {
-    if (f.type !== 'climb') continue;
+    if (f.type !== 'climb' && f.type !== 'steep') continue; // a flatter breather, or a steeper chute
     const t = Math.min(smooth((s - f.s) / 8), smooth((f.s + f.len - s) / 8));
     g += (f.grade - g) * t;
   }
