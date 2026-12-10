@@ -182,8 +182,9 @@ function showCrashScreen() {
 // a midgame ad at a natural break (riding again after a crash or a finished run), never on the menu button;
 // the first few rides are ad-free. CrazyGames itself spaces midgame ads at least 3 minutes apart.
 const AD_FREE_RIDES = 5;
+const MIDGAME_ADS = false; // switched off for now: set to true to bring the midgame ads back
 function afterBreak(go) {
-  if (save.rides < AD_FREE_RIDES) { go(); return; }
+  if (!MIDGAME_ADS || save.rides < AD_FREE_RIDES) { go(); return; }
   platform.midgame(go);
 }
 
