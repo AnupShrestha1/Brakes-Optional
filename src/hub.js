@@ -6,7 +6,8 @@ import { HUB, rng } from './terrain.js';
 import { ROUTE } from './route.js';
 
 const GATE_W = 7;        // opening between the posts, m
-const GATE_H = 5.2;      // height of the crossbeam, m
+const GATE_H = 4.4;      // height of the crossbeam, m
+const BOARD_W = GATE_W + 1.2, BOARD_H = 3.1; // the name board on top of the beam, m
 const SPREAD = 1.45;     // angle between neighbouring gates, rad (the open one faces down the mountain)
 const MEDAL = { gold: '#FFC83D', silver: '#C7CDD3', bronze: '#D0814A' };
 
@@ -119,20 +120,23 @@ export class Hub {
     const wood = new THREE.MeshLambertMaterial({ color: '#5E3A22', flatShading: true });
     const dark = new THREE.MeshLambertMaterial({ color: '#3A2418', flatShading: true });
     const box = (w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = true; grp.add(m); return m; };
+    // the name board stands on the crossbeam, as wide as the gate, so it reads from across the plain
+    const boardY = GATE_H + 0.2 + BOARD_H / 2;
+    const postH = boardY + BOARD_H / 2 + 0.3;
     for (const sx of [-1, 1]) {
-      box(0.45, GATE_H + 0.6, 0.45, dark, sx * (g.half + 0.2), (GATE_H + 0.6) / 2, 0);
+      box(0.5, postH, 0.5, dark, sx * (g.half + 0.25), postH / 2, 0);
       if (g.open) {
-        const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.8), new THREE.MeshLambertMaterial({ color: '#F08A3C', side: THREE.DoubleSide }));
-        flag.position.set(sx * (g.half + 0.2) + sx * 0.65, GATE_H + 0.45, 0); grp.add(flag);
+        const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.9), new THREE.MeshLambertMaterial({ color: '#F08A3C', side: THREE.DoubleSide }));
+        flag.position.set(sx * (g.half + 0.25) + sx * 0.75, postH - 0.45, 0); grp.add(flag);
       }
     }
-    box(GATE_W + 1.4, 0.4, 0.5, wood, 0, GATE_H, 0);
-    // the name board hangs under the beam, facing the plain; its back is plain wood
-    const c = document.createElement('canvas'); c.width = 512; c.height = 160;
-    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-    const board = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.75), new THREE.MeshLambertMaterial({ map: tex }));
-    board.position.set(0, GATE_H - 1.15, 0.27); grp.add(board);
-    const back = box(5.7, 1.85, 0.08, wood, 0, GATE_H - 1.15, 0.2); back.castShadow = false;
+    box(GATE_W + 1.6, 0.4, 0.5, wood, 0, GATE_H, 0);
+    // facing the plain; its back is plain wood
+    const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round(1024 * BOARD_H / BOARD_W);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    const board = new THREE.Mesh(new THREE.PlaneGeometry(BOARD_W, BOARD_H), new THREE.MeshLambertMaterial({ map: tex }));
+    board.position.set(0, boardY, 0.3); grp.add(board);
+    const back = box(BOARD_W + 0.15, BOARD_H + 0.15, 0.1, wood, 0, boardY, 0.22); back.castShadow = false;
     this.banners.push({ g, c, tex });
     if (g.open) {
       // a painted start line between the posts
@@ -150,31 +154,33 @@ export class Hub {
   setBest(best) { for (const b of this.banners) this.draw(b, best); }
 
   draw({ g, c, tex }, best) {
-    const x = c.getContext('2d'), W = c.width, H = c.height;
+    // drawn on a 512-wide layout, at twice the resolution
+    const x = c.getContext('2d'), k = c.width / 512, W = 512, H = c.height / k;
+    x.setTransform(k, 0, 0, k, 0, 0);
     x.fillStyle = g.open ? '#F08A3C' : '#4A372B'; x.fillRect(0, 0, W, H);
-    x.fillStyle = g.open ? '#2B1A12' : '#3A2A20'; x.fillRect(8, 8, W - 16, H - 16);
+    x.fillStyle = g.open ? '#2B1A12' : '#3A2A20'; x.fillRect(9, 9, W - 18, H - 18);
     x.textBaseline = 'alphabetic';
     x.fillStyle = g.open ? '#F6EBDD' : '#C9B29A';
-    x.font = 'italic 800 72px "Barlow Condensed", "Arial Narrow", sans-serif';
-    x.fillText(g.route.name.toUpperCase(), 30, 84);
-    x.font = '700 26px "Barlow Condensed", "Arial Narrow", sans-serif';
+    x.font = 'italic 800 92px "Barlow Condensed", "Arial Narrow", sans-serif';
+    x.fillText(g.route.name.toUpperCase(), 32, 94);
+    x.font = '700 30px "Barlow Condensed", "Arial Narrow", sans-serif';
     x.fillStyle = g.open ? '#F8B37A' : '#A8927E';
     const km = (ROUTE.length / 1000).toFixed(1);
-    x.fillText((g.open ? `RIDE THROUGH TO START · ${km} KM` : `LOCKED · ${g.route.need}`).toUpperCase(), 32, 130);
+    x.fillText((g.open ? `Ride through to start · ${km} km` : `Locked · ${g.route.need}`).toUpperCase(), 34, g.open ? 132 : 150);
     if (g.open) {
-      // one hexagon per stretch, coloured by its best medal
-      const n = ROUTE.medals.length, hw = 26, gap = 6, x0 = W - 30 - n * hw - (n - 1) * gap;
+      // a row of hexagons under the text, one per stretch, coloured by its best medal
+      const n = ROUTE.medals.length, hw = 28, gap = 8, x0 = 34;
       for (let i = 0; i < n; i++) {
-        const b = best[i], cx = x0 + i * (hw + gap) + hw / 2, cy = 62;
+        const b = best[i], cx = x0 + i * (hw + gap) + hw / 2, cy = 162;
         x.fillStyle = b && b.medal ? MEDAL[b.medal] : '#5A4638';
         x.beginPath();
-        for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2; x.lineTo(cx + Math.cos(a) * hw / 2, cy + Math.sin(a) * hw / 2 * 0.9); }
+        for (let j = 0; j < 6; j++) { const a = (j / 6) * Math.PI * 2; x.lineTo(cx + Math.cos(a) * hw / 2, cy + Math.sin(a) * hw / 2 * 0.9); }
         x.fill();
       }
     } else {
       // a padlock
-      x.fillStyle = '#A8927E'; x.fillRect(W - 92, 58, 54, 44);
-      x.strokeStyle = '#A8927E'; x.lineWidth = 9; x.beginPath(); x.arc(W - 65, 58, 17, Math.PI, 0); x.stroke();
+      x.fillStyle = '#A8927E'; x.fillRect(W - 104, 60, 64, 52);
+      x.strokeStyle = '#A8927E'; x.lineWidth = 10; x.beginPath(); x.arc(W - 72, 60, 20, Math.PI, 0); x.stroke();
     }
     tex.needsUpdate = true;
   }
