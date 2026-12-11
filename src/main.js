@@ -85,6 +85,12 @@ function routeSave(id) {
   return rs;
 }
 let RS = routeSave(ROUTE.id);   // the current route's progress
+// testing shortcut, never on the live site: open the game with ?unlock to open every route's gate
+if (platform.env !== 'crazygames' && new URLSearchParams(location.search).has('unlock')) {
+  for (const m of MOUNTAINS) for (const id of m.routes || []) routeSave(id).done = true;
+  persist();
+  history.replaceState(null, '', location.pathname);
+}
 // a route's gate opens once the route before it on the mountain is finished
 const routeOpen = (m, i) => i === 0 || routeSave(m.routes[i - 1]).done;
 const hubProgress = () => hub.setProgress(MOUNTAINS[0].routes.map((id, i) => ({ open: routeOpen(MOUNTAINS[0], i), best: routeSave(id).best })));

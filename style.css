@@ -32,7 +32,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* HUD */
 #hud { position: fixed; inset: 0; pointer-events: none; }
 #hud button { pointer-events: auto; }
-.pause { position: absolute; left: 20px; top: 20px; }
+.pause { position: absolute; right: 20px; top: 20px; }
 .progress { position: absolute; left: 50%; top: 20px; width: min(500px, 46vw); transform: translateX(-50%); padding: 10px 16px 14px; display: flex; flex-direction: column; gap: 8px; }
 .ptop { display: flex; justify-content: space-between; font: 700 14px/1 'Barlow Condensed', sans-serif; letter-spacing: .1em; text-transform: uppercase; }
 .pcp { color: var(--muted); }
@@ -62,7 +62,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* touch: thumbs steer mid-left / mid-right, index fingers brake / pedal in the top corners */
 .touchpad { display: none; }
 body.touch .touchpad { display: block; }
-body.touch .pause { left: 50%; top: auto; bottom: 16px; transform: translateX(-50%); width: 44px; height: 44px; }
+body.touch .pause { left: 50%; right: auto; top: auto; bottom: 16px; transform: translateX(-50%); width: 44px; height: 44px; }
 body.touch .progress { top: 12px; width: min(340px, 40vw); padding: 7px 12px 9px; }
 body.touch .timerbox { right: 50%; transform: translateX(50%); top: 74px; flex-direction: row; }
 body.touch .toastwrap { top: 140px; }
@@ -193,7 +193,7 @@ body.touch .tilt { left: 14px; bottom: 14px; transform: none; }
 body.touch .tilt svg { width: 96px; height: 64px; }
 
 /* coins */
-.coins { position: absolute; right: 20px; top: 20px; display: flex; align-items: center; gap: 10px; padding: 8px 18px 8px 12px; font: 700 28px/1 'Barlow Condensed', sans-serif; font-variant-numeric: tabular-nums; }
+.coins { position: absolute; left: 20px; top: 20px; display: flex; align-items: center; gap: 10px; padding: 8px 18px 8px 12px; font: 700 28px/1 'Barlow Condensed', sans-serif; font-variant-numeric: tabular-nums; }
 .pops { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .cpop { position: absolute; display: flex; align-items: center; gap: 3px; transform: translate(-50%, -50%); font: italic 800 28px/1 'Barlow Condensed', sans-serif; color: #FFF4D6; text-shadow: 0 2px 0 #7A3B1F; animation: cpop .8s ease-out forwards; }
 @keyframes cpop { from { opacity: 1; margin-top: 0; } to { opacity: 0; margin-top: -70px; } }
