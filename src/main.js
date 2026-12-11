@@ -1,496 +1,498 @@
-// Boot, loop, input and every screen. Poki flow: init -> gameLoadingFinished -> gameplayStart/Stop around play.
-import { ROUTES, BIKES, COSMETICS, CHAOS, KMH, LINES, CARGO } from './data.js';
-import { buildRoad } from './road.js';
-import { createRun, update, resolveSave } from './game.js';
-import * as Scene from './scene3d.js';
-import { drawTrailPreview } from './art.js';
-import { Audio } from './audio.js';
-import { SDK } from './sdk.js';
-import { Save } from './save.js';
+// Brakes Optional — slice build: one route, checkpoints, per-stretch medals, crashes.
 
-const $ = id => document.getElementById(id);
-const app = $('app'), canvas = $('game');
-let W = 0, H = 0, dpr = 1;
+import * as THREE from '../../vendor/three.module.min.js';
+import { ROUTE, MOUNTAINS } from './route.js';
+import * as T from './terrain.js';
+import { Bike, P } from './bike.js';
+import { BikeModel } from './bikeModel.js';
+import { Rider, J } from './rider.js';
+import { Input } from './input.js';
+import { Hud } from './hud.js';
+import { Coins } from './coins.js';
+import { platform } from './platform.js';
+import { audio } from './audio.js';
+import { Hub, whenFontsReady } from './hub.js';
 
-// ---------------------------------------------------------------- local mock of the SDK (only offline on localhost)
-if (!window.PokiSDK && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
-  const wait = ms => new Promise(r => setTimeout(r, ms));
-  window.PokiSDK = {
-    init: () => Promise.resolve(), setDebug() {}, gameLoadingFinished() {}, gameplayStart() {}, gameplayStop() {},
-    commercialBreak: async cb => { cb && cb(); await wait(500); },
-    rewardedBreak: async cb => { cb && cb(); await wait(700); return true; },
-  };
-  console.info('[sdk] using local mock');
+// CrazyGames: wait for the SDK (it preloads cloud saves), then report loading while the world builds
+await platform.init();
+platform.loadingStart();
+
+const STEP = 1 / 120;
+const CPS = ROUTE.checkpoints;
+const LAST = CPS.length - 1;
+
+// ---------- renderer & scene ----------
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+const HAZE = new THREE.Color('#EBC29C');
+scene.background = HAZE;
+scene.fog = new THREE.Fog(HAZE, 110, 380);
+const camera = new THREE.PerspectiveCamera(46, 1, 0.5, 1600);
+
+scene.add(new THREE.HemisphereLight('#FFE9CF', '#A3552E', 1.55));
+const sun = new THREE.DirectionalLight('#FFD9AE', 2.35);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 160 });
+sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04;
+scene.add(sun, sun.target);
+const SUN_DIR = new THREE.Vector3(-0.55, 0.75, 0.35).normalize();
+
+const world = T.buildWorld(scene);
+const hub = new Hub(scene, MOUNTAINS[0]);
+const bike = new Bike();
+const model = new BikeModel(scene);
+const rider = new Rider(scene);
+const coins = new Coins(scene);
+// on-screen controls follow the device type the platform reports (touch detection only as a fallback)
+const touchDevice = platform.device ? platform.device !== 'desktop' : matchMedia('(pointer: coarse)').matches;
+const input = new Input();
+const hud = new Hud(touchDevice);
+input.bindTouch(document.getElementById('hud'));
+
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.fov = w / h < 1.2 ? 58 : 46;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+
+// ---------- save ----------
+const SAVE_KEY = 'bo-slice-v1';
+const save = Object.assign({ best: [], unlocked: 0, rides: 0, coins: 0 }, JSON.parse(platform.load(SAVE_KEY) || '{}'));
+const persist = () => platform.store(SAVE_KEY, JSON.stringify(save));
+// best times are kept per stretch: when the checkpoints move, the old ones no longer fit (coins stay)
+if (save.layout !== ROUTE.checkpoints.join(',')) { save.best = []; save.unlocked = 0; save.layout = ROUTE.checkpoints.join(','); }
+addEventListener('pagehide', persist);
+hub.setBest(save.best);
+whenFontsReady(() => hub.setBest(save.best));
+
+// ---------- sound ----------
+if (save.sound === undefined) save.sound = true;
+if (save.music === undefined) save.music = true;
+audio.setSound(save.sound); audio.setMusic(save.music);
+audio.setPlatformMuted(platform.muted);
+platform.onMute = (m) => audio.setPlatformMuted(m); // the CrazyGames mute setting, and silence during ads
+// browsers only allow sound after the player's first tap or key press
+for (const ev of ['pointerdown', 'keydown', 'touchstart']) addEventListener(ev, () => audio.unlock(), { capture: true });
+// a click for every menu button (the sound and music switches make their own)
+document.getElementById('overlay').addEventListener('click', (e) => { if (e.target.closest('button:not(.switch)')) audio.click(); });
+
+// ---------- game state ----------
+const G = {
+  state: 'menu',        // menu | hub | leaving | ride | crashing | crashed | finished | results | paused
+  t: 0,                  // ride clock
+  stretch: 0,            // stretch being ridden (from CPS[stretch] to CPS[stretch+1])
+  stretchStart: null,    // clock time the stretch timer started; null = waiting for first input
+  run: [],               // this run's result per stretch {time, medal, coins, mult, earned}
+  runCoins: [],          // coins picked up per stretch this run (already banked)
+  finishBonus: 0,
+  pops: [],              // coins grabbed since the last frame, for the "+1" pop
+  crashT: 0,
+  slow: 1,
+  prevState: null,
+  stats: { landings: [], twists: 0, crashes: 0 },
+};
+
+function medalFor(i, t) {
+  const m = ROUTE.medals[i];
+  return t <= m[0] ? 'gold' : t <= m[1] ? 'silver' : t <= m[2] ? 'bronze' : null;
 }
 
-// ---------------------------------------------------------------- state
-const roads = {};
-const getRoad = r => roads[r] || (roads[r] = buildRoad(ROUTES[r]));
-let mode = 'boot';         // boot | home | menu | play | paused | crash | result
-let run = null;
-let demo = null;
-let adBusy = false;
-let pendingTrial = null;   // bike id unlocked for one delivery by a rewarded ad
-let sessionDeliveries = 0;
-let lastAd = Date.now();
-let tutorialT = -1;
-let time = 0;
+function spawnAt(cp) {
+  setFog(FOG_RIDE);
+  bike.spawn(CPS[cp] + 1.5);
+  G.stretch = cp; G.stretchStart = null; G.state = 'ride';
+  if (cp === 0) G.run = [];
+  for (let i = cp; i < LAST; i++) G.runCoins[i] = 0;
+  coins.reset();
+  hud.setCoins(save.coins);
+  rider.rag = null; model.rag = null;
+  model.updateRiding(bike, 0);
+  rider.poseFromBike(bike, model, 1);
+  camState.init = false; camState.glide = false;
+  save.rides++; persist();
+  audio.setRiding(true);
+  hud.showRide(save.rides <= 2);
+  platform.gameplayStart();
+  hud.setProgress(G.stretch, 0, medalsOfRun());
+}
 
-// ---------------------------------------------------------------- input
-const keys = new Set();
-const pointers = new Map();
-let mouseButtons = 0, mouseX = 0;
-const GAME_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', 'Space', 'KeyA', 'KeyD', 'KeyS', 'KeyW'];
+const medalsOfRun = () => G.run.map((r) => (r ? r.medal : undefined));
 
-addEventListener('keydown', e => {
-  Audio.unlock();
-  if (GAME_KEYS.includes(e.code)) {
-    if (mode === 'play' || mode === 'crash' || e.code !== 'Space' || !(e.target instanceof HTMLButtonElement)) e.preventDefault();
-    keys.add(e.code);
+function reachCheckpoint() {
+  const i = G.stretch;
+  const time = G.t - (G.stretchStart ?? G.t);
+  const medal = medalFor(i, time);
+  // the medal multiplies the coins picked up on this stretch; the base coins are already banked
+  const got = G.runCoins[i] || 0, mult = ROUTE.coinMult[medal || 'none'], earned = Math.round(got * mult);
+  save.coins += earned - got;
+  hud.setCoins(save.coins);
+  G.run[i] = { time, medal, coins: got, mult, earned };
+  const b = save.best[i];
+  if (!b || time < b.time) save.best[i] = { time, medal };
+  G.stretch++;
+  G.stretchStart = G.t;  // rolling through keeps your speed: the head start is yours
+  if (G.stretch < LAST) save.unlocked = Math.max(save.unlocked, G.stretch);
+  persist();
+  hud.toast(G.stretch, medal, time, mult);
+  if (G.stretch === LAST) finish();
+  else audio.checkpoint(medal);
+}
+
+function finish() {
+  G.state = 'finished';
+  G.finishT = 0;
+  // finishing the route multiplies what the ridden stretches earned
+  const sum = G.run.reduce((a, r) => a + (r ? r.earned : 0), 0);
+  G.finishBonus = Math.round(sum * (ROUTE.finishMult - 1));
+  save.coins += G.finishBonus;
+  persist();
+  platform.gameplayStop();
+  audio.finish(); audio.setRiding(false);
+  // gold on every stretch of a full run is rare enough to celebrate
+  if (G.run.length === LAST && G.run.every((r) => r && r.medal === 'gold')) platform.happytime();
+}
+
+function startCrash() {
+  G.state = 'crashing'; G.crashT = 0; G.stats.crashes++;
+  platform.gameplayStop();
+  audio.crash(); audio.setRiding(false);
+  persist();
+  const kind = bike.crashed.kind;
+  model.startRagdoll(bike, kind, STEP);
+  rider.startRagdoll(bike, kind, STEP);
+}
+
+const CAUSES = { log: 'log vs. front wheel', rock: 'rock vs. front wheel', wall: 'canyon wall vs. face', overBars: 'ground vs. front wheel', landing: 'ground vs. tailbone', lost: 'gravity, mostly', cliff: 'gravity vs. everything' };
+function crashReport() {
+  const items = rider.injuries();
+  if (!items.length) items.push({ bone: 'Pride', damage: 'Bruised', cost: 90 });
+  return { items, total: items.reduce((a, b) => a + b.cost, 0), cause: CAUSES[bike.crashed.kind] || 'physics', bill: String(1000 + Math.floor(Math.random() * 9000)).padStart(5, '0') };
+}
+
+function showCrashScreen() {
+  G.state = 'crashed';
+  const unlocked = []; for (let i = 0; i <= save.unlocked; i++) unlocked.push(i);
+  const def = Math.min(G.stretch, save.unlocked);
+  hud.showCrash(crashReport(), unlocked, def, { go: (cp) => afterBreak(() => spawnAt(cp)), menu: showMenu });
+}
+
+// a midgame ad at a natural break (riding again after a crash or a finished run), never on the menu button;
+// the first few rides are ad-free. CrazyGames itself spaces midgame ads at least 3 minutes apart.
+const AD_FREE_RIDES = 5;
+const MIDGAME_ADS = false; // switched off for now: set to true to bring the midgame ads back
+function afterBreak(go) {
+  if (!MIDGAME_ADS || save.rides < AD_FREE_RIDES) { go(); return; }
+  platform.midgame(go);
+}
+
+// the summit of a mountain: ride around the plain and through a route's gate to start it
+// from the summit you see far down the mountain: the haze sits further out up there
+const FOG_RIDE = [scene.fog.near, scene.fog.far], FOG_SUMMIT = [260, 1100];
+const setFog = ([n, f]) => { scene.fog.near = n; scene.fog.far = f; };
+function enterHub() {
+  G.state = 'hub';
+  setFog(FOG_SUMMIT);
+  bike.spawnHub(hub);
+  hub.setBest(save.best);
+  rider.rag = null; model.rag = null;
+  model.updateRiding(bike, 0);
+  rider.poseFromBike(bike, model, 1);
+  camState.init = false; camState.glide = false;
+  hud.setCoins(save.coins);
+  audio.setRiding(false);
+  hud.showHub(ROUTE.mountain, save.rides < 2);
+  platform.gameplayStart();
+}
+function stepHub(h) {
+  bike.step(h, input.read());
+  for (const e of bike.events) {
+    if (e.type === 'scrape') audio.scrape();
+    if (e.type === 'gate' && G.state === 'hub') {
+      G.state = 'leaving';
+      audio.launch();
+      hud.fadeThrough(() => spawnAt(0));
+    }
   }
-  if ((e.code === 'Escape' || e.code === 'KeyP') && mode === 'play') pause();
-  if ((e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyR') && mode === 'crash' && $('scrCrash').classList.contains('on')) { e.preventDefault(); retry(); }
-});
-addEventListener('keyup', e => keys.delete(e.code));
-addEventListener('blur', () => { keys.clear(); pointers.clear(); mouseButtons = 0; });
-canvas.addEventListener('contextmenu', e => e.preventDefault());
-document.addEventListener('contextmenu', e => e.preventDefault());
-canvas.addEventListener('pointerdown', e => {
-  Audio.unlock();
-  if (e.pointerType === 'mouse') { mouseButtons = e.buttons; mouseX = e.clientX; }
-  else { app.classList.add('touch'); pointers.set(e.pointerId, e.clientX); }
-  e.preventDefault();
-});
-canvas.addEventListener('pointermove', e => {
-  if (e.pointerType === 'mouse') { mouseButtons = e.buttons; mouseX = e.clientX; }
-  else if (pointers.has(e.pointerId)) pointers.set(e.pointerId, e.clientX);
-});
-const up = e => { if (e.pointerType === 'mouse') mouseButtons = e.buttons || 0; else pointers.delete(e.pointerId); };
-addEventListener('pointerup', up);
-addEventListener('pointercancel', up);
-document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
-
-function readInput() {
-  let left = keys.has('KeyA') || keys.has('ArrowLeft');
-  let right = keys.has('KeyD') || keys.has('ArrowRight');
-  let brake = keys.has('KeyS') || keys.has('ArrowDown') || keys.has('Space');
-  let pl = false, pr = false;
-  for (const x of pointers.values()) (x < W / 2 ? (pl = true) : (pr = true));
-  if (mouseButtons & 1) (mouseX < W / 2 ? (pl = true) : (pr = true));
-  if (mouseButtons & 2) brake = true;
-  if (pl && pr) brake = true;
-  else { if (pl) left = true; if (pr) right = true; }
-  if (left && right) { brake = true; left = right = false; }
-  return { steer: (right ? 1 : 0) - (left ? 1 : 0), brake };
+  bike.events.length = 0;
+}
+function showMountains() {
+  G.state = 'menu';
+  hud.showMountains(MOUNTAINS, save.coins, { pick: () => hud.fadeThrough(enterHub), back: showMenu });
 }
 
-// ---------------------------------------------------------------- screens
-const screens = ['scrHome', 'scrRoutes', 'scrGarage', 'scrCrash', 'scrResult', 'scrPause'];
-function show(id) {
-  for (const s of screens) $(s).classList.toggle('on', s === id);
-  const playing = id === null || id === 'scrCrash';
-  $('hud').classList.toggle('hidden', !(mode === 'play' || mode === 'paused' || mode === 'crash'));
-  app.classList.toggle('playing', playing);
-  refreshWallet();
-  if (id) { const f = $(id).querySelector('.btn-go, .btn'); if (f && !app.classList.contains('touch')) f.focus({ preventScroll: true }); }
+function showMenu() {
+  G.state = 'menu';
+  platform.gameplayStop();
+  audio.quiet(); audio.setRiding(false);
+  // the title screen sits at the top of the trail
+  if (bike.hub || bike.crashed || bike.s > 3) { setFog(FOG_RIDE); bike.spawn(1.5); model.rag = null; rider.rag = null; model.updateRiding(bike, 0); rider.poseFromBike(bike, model, 1); camState.init = false; camState.glide = false; }
+  hud.showMain({
+    play: showMountains,
+    controls: () => hud.showControls(showMenu),
+    sound: (on) => { save.sound = on; audio.setSound(on); audio.toggle(on); persist(); },
+    music: (on) => { save.music = on; audio.setMusic(on); audio.toggle(on); persist(); },
+  }, { sound: save.sound, music: save.music });
 }
-function refreshWallet() {
-  $('walletCoins').textContent = Save.d.coins;
-  $('walletStars').textContent = Save.totalStars();
-  app.classList.toggle('muted', Save.d.muted);
-}
-let toastTimer = 0;
-function toast(msg, ms = 1800) {
-  const t = $('toast'); t.textContent = msg; t.classList.remove('hidden');
-  t.style.animation = 'none'; void t.offsetWidth; t.style.animation = '';
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add('hidden'), ms);
-}
-const click = fn => e => { Audio.unlock(); Audio.click(); fn(e); };
 
-function nextDelivery() {
-  const total = Save.totalStars();
-  // first unfinished delivery on the highest open route, else the weakest one there
-  for (let r = ROUTES.length - 1; r >= 0; r--) {
-    const R = ROUTES[r];
-    if (!R.available || total < R.unlock) continue;
-    for (let d = 0; d < 6; d++) if (Save.starsFor(r, d) === 0) return { r, d };
-    let best = 0;
-    for (let d = 1; d < 6; d++) if (Save.starsFor(r, d) < Save.starsFor(r, best)) best = d;
-    return { r, d: best };
+input.onPause = () => {
+  if (G.state === 'hub') {
+    G.prevState = G.state; G.state = 'paused';
+    platform.gameplayStop();
+    audio.quiet();
+    hud.showPause({
+      resume: () => { G.state = 'hub'; hud.showHub(ROUTE.mountain, false); platform.gameplayStart(); },
+      restartLabel: 'Mountains', restart: showMountains,
+      menu: showMenu,
+    });
+  } else if (G.state === 'ride' || G.state === 'crashing') {
+    G.prevState = G.state; G.state = 'paused';
+    platform.gameplayStop();
+    audio.quiet();
+    hud.showPause({
+      resume: () => { G.state = G.prevState; hud.showRide(false); if (G.state === 'ride') platform.gameplayStart(); },
+      restart: () => spawnAt(Math.min(G.stretch, save.unlocked)),
+      menu: showMenu,
+    });
+  } else if (G.state === 'paused') {
+    G.state = G.prevState;
+    if (G.state === 'hub') hud.showHub(ROUTE.mountain, false); else hud.showRide(false);
+    if (G.state === 'ride' || G.state === 'hub') platform.gameplayStart();
   }
-  return { r: 0, d: 0 };
-}
+};
+hud.pauseBtn.onclick = () => input.onPause();
 
-function goHome() {
-  SDK.gameplayStop();
-  mode = 'home'; run = null; Audio.stopLoops();
-  const n = nextDelivery();
-  $('homeNext').textContent = `${ROUTES[n.r].name}, delivery ${n.d + 1}`;
-  startDemo();
-  show('scrHome');
-}
-
-function startDemo() {
-  if (demo) return;
-  demo = createRun({ road: getRoad(0), d: 3, demo: true, bikeId: Save.d.bike, helmet: Save.d.helmet });
-}
-
-// ---------------------------------------------------------------- deliveries
-function canInterstitial() {
-  if (Save.d.sessions === 1 && sessionDeliveries < 2) return false; // none in a new player's first 2 deliveries
-  return Date.now() - lastAd >= 180000;                              // at most once every 3 minutes
-}
-
-async function startDelivery(r, d, { betweenDeliveries = false } = {}) {
-  if (betweenDeliveries && canInterstitial()) {
-    adBusy = true;
-    await SDK.commercialBreak();
-    adBusy = false;
-    lastAd = Date.now();
+// ---------- simulation ----------
+function stepRide(h) {
+  const inp = input.read();
+  if (G.stretchStart === null && (inp.pedal || inp.steer || bike.speed > 0.5)) { G.stretchStart = G.t; if (save.rides > 2) hud.hideHint(); }
+  bike.step(h, inp);
+  G.t += h;
+  const got = coins.collect(bike);
+  if (got.length) {
+    save.coins += got.length;
+    G.runCoins[G.stretch] = (G.runCoins[G.stretch] || 0) + got.length;
+    hud.setCoins(save.coins);
+    for (const c of got) G.pops.push(c);
+    audio.coin(got.length);
   }
-  const first = !Save.d.tutorialDone && r === 0 && d === 0;
-  const bikeId = pendingTrial || Save.d.bike;
-  run = createRun({
-    road: getRoad(r), d, bikeId, helmet: Save.d.helmet, trail: Save.d.trail, adsReady: SDK.adsReady, first, cargo: window.__forceCargo,
-    hooks: runHooks,
-  });
-  run.r = r; run.trial = !!pendingTrial; pendingTrial = null;
-  demo = null;
-  mode = 'play';
-  show(null);
-  hideHudBits();
-  const ic = $('cargoIcon').getContext('2d'); ic.clearRect(0, 0, 64, 64); ic.drawImage(Scene.preview('cargo', run.cargo.type, 64, 64), 0, 0);
-  setCargo(run.cargo.left, run.cargo.total);
-  $('timeTarget').textContent = `/ ${fmt(run.del.target)}`;
-  const c = CARGO[run.cargo.type];
-  toast(`Deliver ${c.pieces > 1 ? c.pieces + ' ' : ''}${c.unit === 'chicken' ? 'a chicken' : c.unit} to ${run.cust.name}`, 2200);
-  if (first) { tutorialT = 0; $('tutorial').classList.remove('hidden', 'brake'); }
-  else { tutorialT = -1; $('tutorial').classList.add('hidden'); }
-  SDK.gameplayStart();
+  for (const e of bike.events) {
+    if (e.type === 'land' || e.type === 'twist') { G.stats.landings.push(bike.lastLanding); audio.land(bike.lastLanding.impact, e.type === 'twist'); }
+    if (e.type === 'twist') { G.stats.twists++; hud.flash('Stagger!'); }
+    if (e.type === 'launch') audio.launch();
+    else if (e.type === 'bump') audio.bump();
+    else if (e.type === 'rail') audio.rail();
+    else if (e.type === 'scrape') audio.scrape();
+  }
+  bike.events.length = 0;
+  if (bike.crashed) { startCrash(); return; }
+  if (bike.s >= CPS[G.stretch + 1]) reachCheckpoint();
 }
 
-function retry() {
-  if (!run) return;
-  startDelivery(run.r, run.d);
+function stepCrash(h) {
+  G.crashT += h;
+  model.stepRagdoll(h);
+  rider.stepRagdoll(h);
+  const settled = G.crashT > 1.6 && rider.rag.energy < 0.6;
+  if (G.crashT > 3.6 || settled) showCrashScreen();
 }
 
-function hideHudBits() {
-  ['chaosBanner', 'statusChip', 'btnSave', 'cornerSign'].forEach(id => $(id).classList.add('hidden'));
-}
-function setCargo(left, total) {
-  $('cargoCount').textContent = total > 1 ? `${left}/${total}` : left ? '1' : '0';
+// ---------- camera ----------
+const camState = { init: false, glide: false, yaw: 0, target: new THREE.Vector3(), pos: new THREE.Vector3(), look: new THREE.Vector3() };
+const CAM_AHEAD = 4;  // the camera aims this far ahead of the rider, m
+const CAM_GLIDE = 8;  // how quickly the camera catches up with where it wants to be, 1/s
+const CAM_DIST = 11.5, CAM_ELEV = 0.5;
+const CAM_LOOK_UP = 1.9; // the camera looks this far above the rider, tilting the view up toward the trail ahead
+const _tgt = new THREE.Vector3(), _look = new THREE.Vector3();
+function updateCamera(dt) {
+  if (G.state === 'crashing' || G.state === 'crashed') _tgt.copy(rider.pts[J.pelvis]);
+  else _tgt.copy(bike.pos);
+  _tgt.y += 1.0;
+  let yawT = camState.yaw;
+  if (G.state === 'ride' || G.state === 'finished' || G.state === 'paused' || G.state === 'hub' || G.state === 'leaving') {
+    const hs = Math.hypot(bike.vel.x, bike.vel.z);
+    yawT = hs > 3 ? Math.atan2(bike.vel.x, -bike.vel.z) : bike.psi;
+  }
+  if (!camState.init) { camState.yaw = yawT; camState.target.copy(_tgt); camState.init = true; }
+  let dy = yawT - camState.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+  camState.yaw += dy * Math.min(1, dt * 2.6);
+  camState.target.x = _tgt.x; camState.target.z = _tgt.z;
+  camState.target.y += (_tgt.y - camState.target.y) * Math.min(1, dt * 7);
+  const back = CAM_DIST * Math.cos(CAM_ELEV), up = CAM_DIST * Math.sin(CAM_ELEV);
+  const cx = camState.target.x - Math.sin(camState.yaw) * back;
+  const cz = camState.target.z + Math.cos(camState.yaw) * back;
+  let cy = camState.target.y + up;
+  cy = Math.max(cy, T.groundH(cx, cz) + 2.5);
+  // aim a little way down the trail, not at the rider, and glide after both: small heading
+  // wobbles then barely move the view
+  _look.copy(camState.target).setY(camState.target.y + CAM_LOOK_UP);
+  _look.x += Math.sin(camState.yaw) * CAM_AHEAD; _look.z -= Math.cos(camState.yaw) * CAM_AHEAD;
+  // on the title screen, aim left of the rider so they stand clear of the menu on the right
+  if (G.state === 'menu' && innerWidth > innerHeight * 0.9) { _look.x -= Math.cos(camState.yaw) * 3.2; _look.z -= Math.sin(camState.yaw) * 3.2; }
+  if (!camState.glide) { camState.pos.set(cx, cy, cz); camState.look.copy(_look); camState.glide = true; }
+  const k = Math.min(1, dt * CAM_GLIDE);
+  camState.pos.x += (cx - camState.pos.x) * k; camState.pos.z += (cz - camState.pos.z) * k;
+  camState.pos.y += (cy - camState.pos.y) * k;
+  camState.pos.y = Math.max(camState.pos.y, T.groundH(camState.pos.x, camState.pos.z) + 2.5);
+  camState.look.lerp(_look, k);
+  camera.position.copy(camState.pos);
+  camera.lookAt(camState.look);
+  // rattle through rock gardens
+  if (G.state === 'ride' && bike.rough) {
+    const k = 0.05 * Math.min(1, bike.speed / 8);
+    camera.position.x += (Math.random() - 0.5) * k; camera.position.y += (Math.random() - 0.5) * k;
+  }
+  sun.position.copy(camState.target).addScaledVector(SUN_DIR, 80);
+  sun.target.position.copy(camState.target);
+  world.sky.position.copy(camera.position);
 }
 
-const runHooks = {
-  cargo(left, total) {
-    setCargo(left, total);
-    const c = $('cargoChip'); c.classList.remove('hit'); void c.offsetWidth; c.classList.add('hit');
+// ---------- loop ----------
+let last = performance.now(), acc = 0;
+const _pop = new THREE.Vector3();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (G.state === 'ride') {
+    acc += dt;
+    let n = 0;
+    while (acc >= STEP && n < 8 && G.state === 'ride') { stepRide(STEP); acc -= STEP; n++; }
+    if (acc > STEP) acc = 0;
+    if (G.state === 'ride') {
+      model.updateRiding(bike, dt);
+      rider.poseFromBike(bike, model, dt);
+      const a = CPS[G.stretch], b = CPS[G.stretch + 1];
+      hud.setProgress(G.stretch, Math.min(1, Math.max(0, (bike.s - a) / (b - a))), medalsOfRun());
+      hud.setTimer(G.stretch, G.stretchStart === null ? 0 : G.t - G.stretchStart, ROUTE.medals[G.stretch]);
+      hud.setTilt(bike.pitch, bike.groundPitch(), bike.airborne);
+      audio.ride(dt, bike.speed, bike.airborne, bike.pedaling, bike.braking, bike.rough || 0);
+    }
+  } else if (G.state === 'hub' || G.state === 'leaving') {
+    acc += dt;
+    let n = 0;
+    while (acc >= STEP && n < 8) { if (G.state === 'hub') stepHub(STEP); else bike.step(STEP, { steer: 0, pedal: false, brake: false, pitch: 0 }); bike.events.length = 0; acc -= STEP; n++; }
+    if (acc > STEP) acc = 0;
+    model.updateRiding(bike, dt);
+    rider.poseFromBike(bike, model, dt);
+    audio.ride(dt, bike.speed, false, bike.pedaling, bike.braking, 0);
+  } else if (G.state === 'crashing') {
+    // a moment of slow motion, then real time
+    G.slow = G.crashT < 0.5 ? 0.35 : Math.min(1, 0.35 + (G.crashT - 0.5) * 1.3);
+    acc += dt * G.slow;
+    while (acc >= STEP && G.state === 'crashing') { stepCrash(STEP); acc -= STEP; }
+  } else if (G.state === 'finished') {
+    // coast and brake to a stop past the line, then show results
+    G.finishT += dt;
+    acc += dt;
+    while (acc >= STEP) { bike.step(STEP, { steer: 0, pedal: false, brake: true, pitch: 0 }); bike.events.length = 0; acc -= STEP; }
+    if (G.finishT < 1.6) audio.ride(dt, bike.speed, bike.airborne, false, true, 0); else audio.quiet();
+    if (!bike.crashed) { model.updateRiding(bike, dt); rider.poseFromBike(bike, model, dt); }
+    if (G.finishT > 1.6) { G.state = 'results'; hud.showResults(G.run, save.best, G.finishBonus, save.coins, { again: () => afterBreak(() => spawnAt(0)), menu: showMenu }); }
+  }
+  coins.update(dt);
+  updateCamera(dt);
+  if (G.pops.length) {
+    _pop.copy(bike.pos); _pop.y += 1.4; _pop.project(camera);
+    hud.coinPop((_pop.x * 0.5 + 0.5) * innerWidth, (-_pop.y * 0.5 + 0.5) * innerHeight, G.pops.length);
+    G.pops.length = 0;
+  }
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+
+// pose the rider at the start for the menu backdrop
+bike.spawn(1.5);
+model.updateRiding(bike, 0);
+rider.poseFromBike(bike, model, 1);
+platform.loadingStop();
+showMenu();
+requestAnimationFrame(frame);
+
+// ---------- test harness ----------
+// the line the bot aims for: around boulders, through log gaps, along a rock garden's clean line
+// (s = where the bike is, la = look-ahead; the bot holds a line until it is past the obstacle)
+function botLine(s, la) {
+  const sa = s + la;
+  if (window.__bo.botAlt) {
+    const p = ROUTE.platforms.find((q) => sa > q.s - 30 && s < q.s + q.ramp + q.decks.reduce((a, [l, g]) => a + l + g, 0) + 12);
+    if (p) return p.d;
+  }
+  for (const f of ROUTE.features) {
+    if (f.type === 'garden' && s + la >= f.s - 3 && s <= f.s + f.len) return T.gardenLine(f, Math.min(f.s + f.len, Math.max(f.s, s + la * 0.4)));
+    if (f.type === 'boulder' && s > f.s - f.r - la - 20 && s < f.s + f.r + 1) return f.d + (f.d > 0 ? -1 : 1) * (f.r + 2.2);
+    if (f.type === 'log' && !f.full && s > f.s - la - 12 && s < f.s + 1) return f.side > 0 ? -T.hwAt(f.s) + 1.3 : T.hwAt(f.s) - 1.3;
+  }
+  // splits: the main line on the left, or the platform line on the right when __bo.botAlt is set
+  if (T.splitAt(sa) > 0.05 || T.splitAt(s) > 0.05) {
+    return -T.hwAt(sa) * 0.5 * Math.min(1, T.splitAt(sa) * 2);
+  }
+  return 0;
+}
+function botInput() {
+  const s = bike.s, la = 8 + bike.speed * 0.5;
+  const sl = T.pathSlope(s + la), d = botLine(s, la);
+  const tx = T.pathX(s + la) + d * Math.sqrt(1 + sl * sl), tz = -(s + la);
+  const want = Math.atan2(tx - bike.pos.x, -(tz - bike.pos.z));
+  // steer from where the bike is actually going, not where it points, and lead the slow bars
+  const travel = Math.atan2(bike.vel.x, -bike.vel.z);
+  let err = want - travel; err = Math.atan2(Math.sin(err), Math.cos(err));
+  const sp = bike.speed;
+  // corner speed: the fastest the bike can still turn through the tightest bend coming up
+  let kmax = 0;
+  for (let a = 0; a < 8 + sp * 1.1; a += 2) kmax = Math.max(kmax, Math.abs(T.pathKappa(s + a)));
+  let vc = 40;
+  const cf = window.__bo.botCorner ?? 0.85; // how close to the limit the bot corners (1 = full lock, >1 leans on the berm)
+  while (vc > 6 && vc * kmax > cf * P.turn / (1 + vc * P.turnFall)) vc -= 0.5;
+  const vmax = Math.min(window.__bo.botMax ?? 24, vc);
+  const pedal = sp < Math.min(window.__bo.botTop ?? 14, vmax);
+  const steer = Math.max(-1, Math.min(1, err * 5 - bike.yawRate * 0.6));
+  return { steer: bike.airborne ? Math.max(-1, Math.min(1, err * 2)) : steer, pedal, brake: sp > vmax + 0.5, pitch: 0 };
+}
+window.__bo = {
+  G, bike, rider, save, T, ROUTE, renderer, scene, camera, coins, platform,
+  botTop: 14, botMax: 24,
+  bot(on = true) { input.override = on ? botInput : null; },
+  drive(fn) { input.override = fn; }, // custom test driver: fn() returns { steer, pedal, brake }
+  start(cp = 0) { spawnAt(cp); },
+  hub, summit() { enterHub(); }, mountains() { showMountains(); },
+  // run the summit headless for `secs` (with the current input override), then draw one frame
+  hubSim(secs) {
+    for (let i = 0; i < Math.round(secs / STEP) && G.state === 'hub'; i++) stepHub(STEP);
+    model.updateRiding(bike, STEP); rider.poseFromBike(bike, model, STEP);
+    for (let i = 0; i < 60; i++) updateCamera(1 / 60);
+    renderer.render(scene, camera);
+    return G.state;
   },
-  savePrompt(on) { $('btnSave').classList.toggle('hidden', !on); },
-  chaosWarn(type) {
-    $('chaosIcon').textContent = CHAOS[type].icon; $('chaosText').textContent = CHAOS[type].text;
-    const b = $('chaosBanner'); b.classList.remove('hidden'); b.style.animation = 'none'; void b.offsetWidth; b.style.animation = '';
-    setTimeout(() => b.classList.add('hidden'), 2600);
+  // run the simulation headless for `secs` of game time; returns a summary
+  sim(secs, useBot = true) {
+    if (useBot) this.bot(true);
+    const steps = Math.round(secs / STEP);
+    for (let i = 0; i < steps; i++) {
+      if (G.state === 'ride') stepRide(STEP);
+      else if (G.state === 'crashing') stepCrash(STEP);
+      else break;
+    }
+    if (G.state === 'ride') { model.updateRiding(bike, STEP); rider.poseFromBike(bike, model, STEP); }
+    G.pops.length = 0;
+    return this.summary();
   },
-  chaosStart() {},
-  toast(msg) { toast(msg, 1400); },
-  arrive() {},
-  crash() {
-    mode = 'crash';
-    SDK.gameplayStop();
-    $('btnSave').classList.add('hidden');
-    $('tutorial').classList.add('hidden');
-    setCargo(0, run.cargo.total);
-    const pay = Math.ceil(run.route.pay * 0.25);   // a crash still pays 25%, so no run is wasted
-    Save.addCoins(pay);
-    $('crashPay').innerHTML = `<span class="coin"></span>+${pay} for trying`;
-  },
-  crashUI() { if (mode === 'crash') show('scrCrash'); },
-  done(res) {
-    SDK.gameplayStop();
-    sessionDeliveries++;
-    const R = ROUTES[run.r];
-    const before = Save.totalStars();
-    Save.setStars(run.r, run.d, res.stars);
-    Save.addCoins(res.coins + res.tip);
-    const after = Save.totalStars();
-    const unlocked = ROUTES.find(x => x.unlock > before && x.unlock <= after);
-    if (res.stars === 3) Audio.cheer(); else if (res.stars === 0) Audio.door(); else Audio.hmm();
-    if (!Save.d.tutorialDone) { Save.d.tutorialDone = true; Save.write(); }
-    setTimeout(() => {
-      if (!run || run.phase !== 'done') return;
-      mode = 'result';
-      showResult(res, R);
-      if (unlocked) setTimeout(() => toast(unlocked.available ? `${unlocked.name} unlocked!` : `${unlocked.name} is coming in an update`, 2600), 900);
-    }, 900);
+  summary() {
+    const ls = G.stats.landings;
+    return {
+      state: G.state, s: +bike.s.toFixed(1), speed: +bike.speed.toFixed(1), t: +G.t.toFixed(1), stretch: G.stretch,
+      run: G.run.map((r) => r && `${r.time.toFixed(1)}s ${r.medal || '-'}`),
+      landings: ls.length, hardest: ls.length ? +Math.max(...ls.map((l) => l.impact)).toFixed(1) : 0,
+      twists: G.stats.twists, crashes: G.stats.crashes, crash: bike.crashed && bike.crashed.kind,
+      coins: save.coins, runCoins: G.runCoins.slice(), finishBonus: G.finishBonus,
+    };
   },
 };
 
-// ---------------------------------------------------------------- result docket
-function showResult(res, R) {
-  $('resRoute').textContent = `${R.name}, delivery ${run.d + 1}`;
-  $('custName').textContent = run.cust.name;
-  const lines = LINES[res.stars];
-  $('custSay').textContent = `"${lines[Math.floor(Math.random() * lines.length)]}"`;
-  const c = CARGO[run.cargo.type];
-  $('resCargo').textContent = c.pieces > 1 ? `${res.left} / ${res.total} ${c.unit}` : res.left ? 'One happy chicken' : 'No chicken';
-  $('resTime').textContent = `${fmt(res.time)} (target ${fmt(res.target)})`;
-  $('resCoins').textContent = `+${res.coins}`;
-  $('resTip').textContent = res.tip ? `+${res.tip} tip` : '';
-  const stamps = [...$('stamps').children];
-  stamps.forEach(s => { s.classList.remove('got'); s.style.setProperty('--rot', `${(Math.random() * 24 - 12).toFixed(0)}deg`); });
-  for (let i = 0; i < res.stars; i++) setTimeout(() => { stamps[i].classList.add('got'); Audio.stamp(); }, 350 + i * 300);
-  setTimeout(() => Audio.coin(), 400 + res.stars * 300);
-  const dbl = $('btnDouble');
-  dbl.classList.toggle('hidden', !SDK.adsReady || res.coins + res.tip <= 0);
-  dbl.disabled = false;
-  dbl.dataset.amount = res.coins + res.tip;
-  const nx = nextAfter(run.r, run.d);
-  $('btnNext').textContent = nx ? 'Next delivery' : res.stars === 0 ? 'Try again' : 'Routes';
-  $('btnResRetry').classList.toggle('hidden', !nx && res.stars === 0);
-  show('scrResult');
-}
-function nextAfter(r, d) {
-  if (d < 5 && Save.deliveryOpen(r, d + 1)) return { r, d: d + 1 };
-  const nr = r + 1;
-  if (d === 5 && ROUTES[nr] && ROUTES[nr].available && Save.totalStars() >= ROUTES[nr].unlock) return { r: nr, d: 0 };
-  return null;
-}
-
-$('btnDouble').addEventListener('click', click(async () => {
-  const b = $('btnDouble'); b.disabled = true;
-  adBusy = true;
-  const ok = await SDK.rewardedBreak();
-  adBusy = false;
-  if (ok) { const n = +b.dataset.amount; Save.addCoins(n); $('resCoins').textContent = `+${n * 2}`; Audio.coin(0); Audio.coin(1); refreshWallet(); b.classList.add('hidden'); }
-  else b.disabled = false;
-}));
-$('btnNext').addEventListener('click', click(() => {
-  const nx = nextAfter(run.r, run.d);
-  if (nx) startDelivery(nx.r, nx.d, { betweenDeliveries: true });
-  else if (run.result && run.result.stars === 0) startDelivery(run.r, run.d, { betweenDeliveries: true });
-  else openRoutes();
-}));
-$('btnResRetry').addEventListener('click', click(() => startDelivery(run.r, run.d, { betweenDeliveries: true })));
-$('btnResHome').addEventListener('click', click(goHome));
-
-// ---------------------------------------------------------------- crash / pause
-$('btnRetry').addEventListener('click', click(retry));
-$('btnCrashHome').addEventListener('click', click(goHome));
-function pause() {
-  if (mode !== 'play') return;
-  mode = 'paused'; SDK.gameplayStop(); Audio.stopLoops(); show('scrPause');
-}
-function resume() {
-  if (mode !== 'paused') return;
-  mode = 'play'; show(null); SDK.gameplayStart();
-}
-$('btnPause').addEventListener('click', click(pause));
-$('btnResume').addEventListener('click', click(resume));
-$('btnRestart').addEventListener('click', click(retry));
-$('btnPauseHome').addEventListener('click', click(goHome));
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { pause(); Audio.suspend(); } else Audio.resume();
-});
-
-$('btnSave').addEventListener('click', click(async () => {
-  if (!run || !run.savePrompt) return;
-  run.savePrompt.waiting = true;
-  $('btnSave').classList.add('hidden');
-  adBusy = true;
-  const ok = await SDK.rewardedBreak();
-  adBusy = false;
-  resolveSave(run, ok);
-  if (ok) toast('Cargo saved!', 1200);
-}));
-
-$('btnSound').addEventListener('click', click(() => {
-  Save.d.muted = !Save.d.muted; Save.write(); Audio.setMuted(Save.d.muted); refreshWallet();
-}));
-
-// ---------------------------------------------------------------- home / routes / garage
-$('btnRide').addEventListener('click', click(() => { const n = nextDelivery(); startDelivery(n.r, n.d); }));
-$('btnRoutes').addEventListener('click', click(openRoutes));
-$('btnGarage').addEventListener('click', click(() => openGarage('bikes')));
-document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', click(goHome)));
-
-function openRoutes() {
-  SDK.gameplayStop();
-  mode = 'menu'; run = null; startDemo();
-  const total = Save.totalStars();
-  const list = $('routeList'); list.innerHTML = '';
-  const nx = nextDelivery();
-  ROUTES.forEach((R, r) => {
-    const open = R.available && total >= R.unlock;
-    const el = document.createElement('div');
-    el.className = 'route' + (open ? '' : ' locked');
-    el.style.setProperty('--flag', R.flag);
-    el.innerHTML = `<div class="route-top"><h3>${R.name}</h3><span class="route-stars"><span class="star"></span>${Save.routeStars(r)} / 18</span></div><p class="route-feel">${R.feel}</p>`;
-    const stops = document.createElement('div'); stops.className = 'stops';
-    for (let d = 0; d < 6; d++) {
-      const s = Save.starsFor(r, d);
-      const b = document.createElement('button');
-      const playable = open && Save.deliveryOpen(r, d);
-      b.className = 'stop' + (playable ? '' : ' locked') + (nx.r === r && nx.d === d && playable ? ' next' : '');
-      b.setAttribute('aria-label', `Delivery ${d + 1}, ${s} stars`);
-      b.innerHTML = `<span class="num">${d + 1}</span><span class="stop-stars">${[0, 1, 2].map(i => `<i class="${i < s ? 'got' : ''}"></i>`).join('')}</span>`;
-      if (playable) b.addEventListener('click', click(() => startDelivery(r, d)));
-      stops.appendChild(b);
-    }
-    el.appendChild(stops);
-    if (!open) {
-      const lock = document.createElement('div'); lock.className = 'route-lock';
-      lock.innerHTML = R.available ? `<span class="star"></span>Unlocks at ${R.unlock} stars` : `Coming in an update, opens at ${R.unlock} stars`;
-      el.appendChild(lock);
-    }
-    list.appendChild(el);
-  });
-  show('scrRoutes');
-}
-
-let garageTab = 'bikes';
-document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', click(() => openGarage(t.dataset.tab))));
-function openGarage(tab) {
-  garageTab = tab; mode = 'menu'; run = null; startDemo();
-  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.tab === tab));
-  const list = $('shopList'); list.innerHTML = '';
-  const S = Save.d;
-  const items = tab === 'bikes' ? BIKES : COSMETICS.filter(c => c.kind === tab);
-  if (tab !== 'bikes') items.unshift({ id: null, kind: tab, name: tab === 'helmets' ? 'Red helmet' : 'No trail', price: 0, quirk: tab === 'helmets' ? 'Safety first.' : 'Keep it simple.' });
-  for (const it of items) {
-    const el = document.createElement('div');
-    const owned = tab === 'bikes' ? S.bikes.includes(it.id) : it.id === null || S.owned.includes(it.id);
-    const equipped = tab === 'bikes' ? S.bike === it.id : tab === 'helmets' ? S.helmet === it.id : S.trail === it.id;
-    el.className = 'item' + (equipped ? ' equipped' : '');
-    const cv = document.createElement('canvas'); cv.width = 240; cv.height = 180;
-    const c2 = cv.getContext('2d');
-    if (tab === 'bikes') { if (!it.soon) c2.drawImage(Scene.preview('bike', it), 0, 0); else { c2.fillStyle = '#E8F4E0'; c2.fillRect(0, 0, 240, 180); c2.fillStyle = '#B8A88E'; c2.font = '900 64px Trebuchet MS'; c2.textAlign = 'center'; c2.fillText('?', 120, 115); } }
-    else if (tab === 'helmets') c2.drawImage(Scene.preview('helmet', it.id), 0, 0);
-    else if (it.id) drawTrailPreview(c2, 240, 180, it.id); else { c2.fillStyle = '#837A82'; c2.fillRect(0, 0, 240, 180); }
-    el.appendChild(cv);
-    el.insertAdjacentHTML('beforeend', `<h4>${it.name}</h4><p>${it.quirk}</p>`);
-    if (it.soon) el.insertAdjacentHTML('beforeend', '<span class="soon">Coming soon</span>');
-    else if (equipped) el.insertAdjacentHTML('beforeend', '<span class="tag">Riding with it</span>');
-    else if (owned) {
-      const b = mkBtn('Use', 'btn btn-plain', () => {
-        if (tab === 'bikes') S.bike = it.id; else if (tab === 'helmets') S.helmet = it.id; else S.trail = it.id;
-        Save.write(); openGarage(tab);
-      });
-      el.appendChild(b);
-    } else {
-      const b = mkBtn(`<span class="coin"></span>${it.price}`, 'btn btn-buy', () => {
-        if (S.coins < it.price) { toast(`You need ${it.price - S.coins} more coins`); return; }
-        S.coins -= it.price;
-        if (tab === 'bikes') { S.bikes.push(it.id); S.bike = it.id; } else { S.owned.push(it.id); if (tab === 'helmets') S.helmet = it.id; else S.trail = it.id; }
-        Save.write(); Audio.buy(); toast(`${it.name} is yours!`); openGarage(tab); refreshWallet();
-      });
-      if (S.coins < it.price) b.classList.add('btn-plain'), b.classList.remove('btn-buy');
-      el.appendChild(b);
-      if (tab === 'bikes' && SDK.adsReady) {
-        el.appendChild(mkBtn('<span class="tv"></span>Try once', 'btn btn-ad', async () => {
-          adBusy = true;
-          const ok = await SDK.rewardedBreak();
-          adBusy = false;
-          if (ok) { pendingTrial = it.id; const n = nextDelivery(); startDelivery(n.r, n.d); }
-        }));
-      }
-    }
-    list.appendChild(el);
-  }
-  show('scrGarage');
-}
-function mkBtn(html, cls, fn) { const b = document.createElement('button'); b.className = cls; b.innerHTML = html; b.addEventListener('click', click(fn)); return b; }
-
-// ---------------------------------------------------------------- HUD
-const fmt = s => { s = Math.max(0, s); const m = Math.floor(s / 60); const r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; };
-function updateHud() {
-  if (!run) return;
-  const b = run.bike, del = run.del;
-  const prog = Math.max(0, Math.min(1, (b.s - del.s0) / (del.s1 - del.s0)));
-  $('tripFill').style.width = `${prog * 100}%`;
-  $('tripBike').style.left = `${prog * 100}%`;
-  const tt = run.phase === 'ride' ? run.t : run.arriveT || run.t;
-  $('timeNow').textContent = fmt(tt);
-  $('timeNow').parentElement.classList.toggle('late', tt > del.target);
-  const w = run.wobble;
-  $('wobbleFill').style.width = `${w}%`;
-  const wb = $('wobble'); wb.classList.toggle('warn', w > 45 && w <= 75); wb.classList.toggle('danger', w > 75);
-  $('speedNum').textContent = Math.round(b.v * KMH);
-  // the next corner that needs braking
-  const cs = $('cornerSign');
-  const c = run.phase === 'ride' && run.road.corners.find(c => c.s1 > b.s && c.s0 - b.s < Math.max(240, b.v * 2.2) && c.vsafe < run.route.top * 0.97);
-  if (c) { cs.classList.remove('hidden'); $('cornerSpeed').textContent = Math.round(c.vsafe * KMH / 5) * 5; cs.classList.toggle('fast', b.v > c.vsafe * 1.03); }
-  else cs.classList.add('hidden');
-  const st = $('statusChip');
-  let msg = '';
-  if (run.brakeFail > 0) msg = `Brakes out ${run.brakeFail.toFixed(1)}`;
-  else if (run.monkey) msg = 'Brake to shake off the monkey!';
-  else if (run.tailwind > 0) msg = 'Tailwind!';
-  else if (run.chicken && run.chicken.state !== 'flap' && run.phase === 'ride') msg = 'Catch the chicken!';
-  else if (run.trial && run.t < 3) msg = 'Trial ride';
-  st.textContent = msg; st.classList.toggle('hidden', !msg || run.phase !== 'ride');
-
-  if (tutorialT >= 0) {
-    tutorialT += 1 / 60;
-    if (tutorialT > 5) $('tutorial').classList.add('brake');
-    if (tutorialT > 10 || run.phase !== 'ride') { $('tutorial').classList.add('hidden'); tutorialT = -1; }
-  }
-}
-
-// ---------------------------------------------------------------- loop
-function resize() {
-  W = window.innerWidth; H = window.innerHeight;
-  Scene.resize(W, H);
-}
-addEventListener('resize', resize);
-
-let last = performance.now();
-let botInput = null; // debug: scripted input for automated playtests
-function frame(now) {
-  const realDt = Math.min(0.05, (now - last) / 1000);
-  last = now;
-  step(realDt);
-  requestAnimationFrame(frame);
-}
-function step(realDt) {
-  time += realDt;
-  if (!adBusy) {
-    if (run && (mode === 'play' || mode === 'crash' || mode === 'result')) {
-      const dt = realDt * run.timeScale;
-      update(run, dt, mode === 'play' ? (botInput ? botInput(run) : readInput()) : { steer: 0, brake: false }, realDt);
-      Scene.draw(run, time, realDt);
-      if (mode === 'play' || mode === 'crash') updateHud();
-    } else if (run && mode === 'paused') {
-      Scene.draw(run, time, 0);
-    } else if (demo) {
-      update(demo, realDt, { steer: 0, brake: false }, realDt);
-      Scene.draw(demo, time, realDt);
-    }
-  }
-}
-
-// ---------------------------------------------------------------- boot
-async function boot() {
-  Scene.initRenderer(canvas);
-  resize();
-  Save.load();
-  Audio.setMuted(Save.d.muted);
-  refreshWallet();
-  await SDK.init();
-  Scene.prepareWorld(getRoad(0));
-  SDK.loadingFinished();
-  // build the next route's world while the player is busy with the first
-  setTimeout(() => { try { Scene.prepareWorld(getRoad(1)); } catch (e) { console.warn(e); } }, 4000);
-  requestAnimationFrame(frame);
-  // New players go straight into the first delivery: no menu wall.
-  if (!Save.d.tutorialDone) startDelivery(0, 0);
-  else goHome();
-  // debug handle for automated playtests: __bo.sim(seconds, bot) steps the game at 60 fps without needing the tab visible
-  if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__bo = {
-    get run() { return run; }, get mode() { return mode; }, Save, startDelivery, getRoad,
-    sim(seconds, bot) { botInput = bot || null; const n = Math.round(seconds * 60); for (let i = 0; i < n; i++) step(1 / 60); botInput = null; },
-    resume() { mode = 'play'; show(null); },
-    Scene,
-  };
-}
-boot();
+// the test harness is for local testing only: keep it off the live CrazyGames site
+if (platform.env === 'crazygames') delete window.__bo;

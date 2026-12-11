@@ -1,59 +1,57 @@
-// All sound is synthesised with WebAudio: nothing to download.
-let ctx = null, master = null, noiseBuf = null;
-let userMuted = false, adMuted = false;
-let rollGain = null, rollFilter = null, skidGain = null, windGain = null, windFilter = null, squealGain = null, squealOsc = null;
-let tickPhase = 0, rattleT = 0;
+// Every sound and the music are synthesised with WebAudio: nothing to download.
+// Two switches: sound (effects) and music. The CrazyGames mute setting and ad breaks silence both.
+
+let ctx = null, master = null, sfx = null, mus = null, noiseBuf = null;
+let wantSfx = true, wantMusic = true, platformMuted = false, adMuted = false;
+let rollGain, rollFilter, windGain, windFilter, squealGain, squealOsc;
+let tickPhase = 0, scrapeT = 0, railT = 0;
 
 function ensure() {
   if (ctx) return ctx;
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return null;
   ctx = new AC();
-  master = ctx.createGain();
-  master.gain.value = 0.7;
+  master = ctx.createGain(); master.gain.value = 0;
   master.connect(ctx.destination);
+  sfx = ctx.createGain(); sfx.connect(master);
+  mus = ctx.createGain(); mus.connect(master);
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 1.5, ctx.sampleRate);
   const d = noiseBuf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
 
-  // continuous tyre roll
-  const rn = loopNoise();
-  rollFilter = ctx.createBiquadFilter(); rollFilter.type = 'lowpass'; rollFilter.frequency.value = 300;
+  // tyres on dirt: low rumble that opens up with speed
+  rollFilter = ctx.createBiquadFilter(); rollFilter.type = 'lowpass'; rollFilter.frequency.value = 200;
   rollGain = ctx.createGain(); rollGain.gain.value = 0;
-  rn.connect(rollFilter).connect(rollGain).connect(master);
-  // continuous skid
-  const sn = loopNoise();
-  const sf = ctx.createBiquadFilter(); sf.type = 'bandpass'; sf.frequency.value = 2400; sf.Q.value = 3;
-  skidGain = ctx.createGain(); skidGain.gain.value = 0;
-  sn.connect(sf).connect(skidGain).connect(master);
-  // wind rushing past at speed
-  const wn = loopNoise();
+  loopNoise().connect(rollFilter).connect(rollGain).connect(sfx);
+  // wind past the helmet
   windFilter = ctx.createBiquadFilter(); windFilter.type = 'bandpass'; windFilter.frequency.value = 500; windFilter.Q.value = 0.7;
   windGain = ctx.createGain(); windGain.gain.value = 0;
-  wn.connect(windFilter).connect(windGain).connect(master);
+  loopNoise().connect(windFilter).connect(windGain).connect(sfx);
   // brake squeal: a rough tone with a wobble
-  squealOsc = ctx.createOscillator(); squealOsc.type = 'sawtooth'; squealOsc.frequency.value = 2650;
+  squealOsc = ctx.createOscillator(); squealOsc.type = 'sawtooth'; squealOsc.frequency.value = 2600;
   const lfo = ctx.createOscillator(); lfo.frequency.value = 7; const lfoG = ctx.createGain(); lfoG.gain.value = 60;
   lfo.connect(lfoG).connect(squealOsc.frequency);
   const sqf = ctx.createBiquadFilter(); sqf.type = 'bandpass'; sqf.frequency.value = 2700; sqf.Q.value = 9;
   squealGain = ctx.createGain(); squealGain.gain.value = 0;
-  squealOsc.connect(sqf).connect(squealGain).connect(master);
+  squealOsc.connect(sqf).connect(squealGain).connect(sfx);
   squealOsc.start(); lfo.start();
-  applyGain();
+  applyGains();
+  startMusic();
   return ctx;
 }
 
-function loopNoise() {
-  const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true; s.start(); return s;
-}
-function applyGain() {
-  if (!master) return;
-  master.gain.setTargetAtTime(userMuted || adMuted ? 0 : 0.7, ctx.currentTime, 0.02);
-}
+function loopNoise() { const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true; s.start(); return s; }
 const now = () => ctx.currentTime;
+function applyGains() {
+  if (!ctx) return;
+  const off = platformMuted || adMuted;
+  master.gain.setTargetAtTime(off ? 0 : 0.8, now(), 0.03);
+  sfx.gain.setTargetAtTime(wantSfx ? 1 : 0, now(), 0.03);
+  mus.gain.setTargetAtTime(wantMusic ? 0.55 : 0, now(), 0.08);
+}
 
-function tone({ type = 'sine', f = 440, f2 = null, dur = 0.15, vol = 0.3, at = 0, attack = 0.005 }) {
-  if (!ensure()) return;
+function tone({ type = 'sine', f = 440, f2 = null, dur = 0.15, vol = 0.3, at = 0, attack = 0.005, out = sfx }) {
+  if (!ctx || !wantSfx && out === sfx) return;
   const t = now() + at;
   const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t);
   if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
@@ -61,108 +59,153 @@ function tone({ type = 'sine', f = 440, f2 = null, dur = 0.15, vol = 0.3, at = 0
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(vol, t + attack);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(master); o.start(t); o.stop(t + dur + 0.05);
+  o.connect(g).connect(out); o.start(t); o.stop(t + dur + 0.05);
 }
-function noise({ dur = 0.2, vol = 0.3, type = 'lowpass', f = 1000, f2 = null, q = 1, at = 0 }) {
-  if (!ensure()) return;
+function noise({ dur = 0.2, vol = 0.3, type = 'lowpass', f = 1000, f2 = null, q = 1, at = 0, out = sfx }) {
+  if (!ctx || !wantSfx && out === sfx) return;
   const t = now() + at;
   const s = ctx.createBufferSource(); s.buffer = noiseBuf;
   const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.setValueAtTime(f, t); fl.Q.value = q;
   if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t + dur);
   const g = ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  s.connect(fl).connect(g).connect(master); s.start(t, Math.random()); s.stop(t + dur + 0.05);
+  s.connect(fl).connect(g).connect(out); s.start(t, Math.random()); s.stop(t + dur + 0.05);
 }
-// gibberish voice: a sawtooth through two formant filters with a pitch glide
-function voice(syll, base, at = 0) {
-  if (!ensure()) return;
-  let t = now() + at;
-  for (const [p1, p2, d, vow] of syll) {
-    const o = ctx.createOscillator(); o.type = 'sawtooth';
-    o.frequency.setValueAtTime(base * p1, t); o.frequency.exponentialRampToValueAtTime(base * p2, t + d);
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.22, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-    const F = { a: [800, 1200], e: [500, 1900], i: [300, 2300], o: [500, 900], u: [350, 800] }[vow];
-    const sum = ctx.createGain();
-    for (const ff of F) { const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = ff; bp.Q.value = 6; o.connect(bp).connect(sum); }
-    sum.connect(g).connect(master);
-    o.start(t); o.stop(t + d + 0.05);
-    t += d * 0.9;
+
+// ---------- music: a sunny desert loop, softer on the menus, with drums while riding ----------
+const BPM = 112, STEP16 = 60 / BPM / 4;
+// A minor - F - C - G, two bars each; root notes in Hz
+const CHORDS = [
+  { root: 110.0, notes: [220.0, 261.63, 329.63, 440.0] },   // Am
+  { root: 87.31, notes: [174.61, 220.0, 261.63, 349.23] },  // F
+  { root: 130.81, notes: [196.0, 261.63, 329.63, 392.0] },  // C
+  { root: 98.0, notes: [196.0, 246.94, 293.66, 392.0] },    // G
+];
+const ARP = [0, 1, 2, 3, 2, 1, 2, 3, 0, 1, 2, 3, 2, 3, 1, 2];
+let musicStep = 0, nextT = 0, timer = null, drums = 0, drumsWant = 0;
+
+function pluck(f, t, vol, dur = 0.35) {
+  const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = f;
+  const o2 = ctx.createOscillator(); o2.type = 'sawtooth'; o2.frequency.value = f * 1.003;
+  const fl = ctx.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.setValueAtTime(f * 6, t); fl.frequency.exponentialRampToValueAtTime(f * 1.5, t + dur);
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  const g2 = ctx.createGain(); g2.gain.value = 0.25;
+  o.connect(fl); o2.connect(g2).connect(fl); fl.connect(g).connect(mus);
+  o.start(t); o2.start(t); o.stop(t + dur + 0.05); o2.stop(t + dur + 0.05);
+}
+function bass(f, t, dur) {
+  const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = f;
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.32, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(mus); o.start(t); o.stop(t + dur + 0.05);
+}
+function kick(t, v) {
+  const o = ctx.createOscillator(); o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.14);
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.5 * v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+  o.connect(g).connect(mus); o.start(t); o.stop(t + 0.2);
+}
+function hat(t, v, open = false) {
+  const s = ctx.createBufferSource(); s.buffer = noiseBuf;
+  const fl = ctx.createBiquadFilter(); fl.type = 'highpass'; fl.frequency.value = 7000;
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.07 * v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + (open ? 0.12 : 0.04));
+  s.connect(fl).connect(g).connect(mus); s.start(t, Math.random()); s.stop(t + 0.15);
+}
+function snare(t, v) {
+  const s = ctx.createBufferSource(); s.buffer = noiseBuf;
+  const fl = ctx.createBiquadFilter(); fl.type = 'bandpass'; fl.frequency.value = 1800; fl.Q.value = 0.8;
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.22 * v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+  s.connect(fl).connect(g).connect(mus); s.start(t, Math.random()); s.stop(t + 0.16);
+  const o = ctx.createOscillator(); o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(140, t + 0.08);
+  const og = ctx.createGain(); og.gain.setValueAtTime(0.12 * v, t); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+  o.connect(og).connect(mus); o.start(t); o.stop(t + 0.1);
+}
+function scheduleStep(i, t) {
+  const bar = Math.floor(i / 16), s = i % 16;
+  const ch = CHORDS[Math.floor(bar / 2) % CHORDS.length];
+  // arpeggio on every other sixteenth, with a little lift on the second bar of each chord
+  if (s % 2 === 0) pluck(ch.notes[ARP[s]] * (bar % 2 && s >= 12 ? 2 : 1), t, 0.07);
+  if (s === 0) bass(ch.root, t, STEP16 * 6);
+  if (s === 6) bass(ch.root, t, STEP16 * 2);
+  if (s === 10) bass(ch.root * 1.5, t, STEP16 * 4);
+  drums += (drumsWant - drums) * 0.25;
+  if (drums > 0.05) {
+    const v = drums;
+    if (s === 0 || s === 8 || s === 11) kick(t, v);
+    if (s === 4 || s === 12) snare(t, v);
+    if (s % 2 === 0) hat(t, v, s === 14);
   }
 }
-const pick = a => a[Math.floor(Math.random() * a.length)];
+function startMusic() {
+  nextT = now() + 0.1;
+  timer = setInterval(() => {
+    if (!ctx || ctx.state !== 'running') return;
+    if (nextT < now() - 0.5) nextT = now() + 0.05; // after a suspend, pick up from now
+    while (nextT < now() + 0.15) { scheduleStep(musicStep++, nextT); nextT += STEP16; }
+  }, 30);
+}
 
-export const Audio = {
+export const audio = {
+  // browsers only allow sound after the first tap or key press
   unlock() { if (ensure() && ctx.state === 'suspended') ctx.resume(); },
   suspend() { if (ctx && ctx.state === 'running') ctx.suspend(); },
   resume() { if (ctx && ctx.state === 'suspended') ctx.resume(); },
-  setMuted(m) { userMuted = m; applyGain(); },
-  adMute(m) { adMuted = m; applyGain(); },
+  setSound(on) { wantSfx = on; applyGains(); if (!on) this.quiet(); },
+  setMusic(on) { wantMusic = on; applyGains(); },
+  setPlatformMuted(m) { platformMuted = m; applyGains(); },
+  adMute(m) { adMuted = m; applyGains(); },
+  // drums come in while riding and drop out on the menus
+  setRiding(on) { drumsWant = on ? 1 : 0; },
 
-  roll(speed01, onRoad = true) {
-    if (!rollGain) return;
-    rollGain.gain.setTargetAtTime(speed01 * (onRoad ? 0.09 : 0.18), now(), 0.05);
-    rollFilter.frequency.setTargetAtTime(200 + speed01 * (onRoad ? 700 : 1500), now(), 0.05);
-  },
-  skid(amount) { if (skidGain) skidGain.gain.setTargetAtTime(Math.min(0.16, amount * 0.2), now(), 0.04); },
-  // every riding frame: tyres, wind, brakes, freewheel ticking and the old bike's rattles
-  ride(dt, speed01, onRoad, brake01, coasting) {
+  // every riding frame: tyres, wind, brakes, freewheel
+  ride(dt, speed, airborne, pedaling, braking, rough) {
     if (!ctx || ctx.state !== 'running') return;
-    this.roll(speed01, onRoad);
-    const s2 = speed01 * speed01;
-    windGain.gain.setTargetAtTime(s2 * 0.11, now(), 0.15);
-    windFilter.frequency.setTargetAtTime(380 + speed01 * 900, now(), 0.15);
-    squealGain.gain.setTargetAtTime(brake01 * 0.035, now(), brake01 ? 0.03 : 0.06);
-    squealOsc.frequency.setTargetAtTime(2500 + brake01 * 400, now(), 0.1);
-    if (coasting && speed01 > 0.05) {
-      tickPhase += dt * (8 + speed01 * 26);
-      if (tickPhase >= 1) { tickPhase %= 1; noise({ dur: 0.012, vol: 0.05, type: 'highpass', f: 4200 }); }
+    const s01 = Math.min(1, speed / 30), s2 = s01 * s01;
+    const ground = airborne ? 0 : 1;
+    rollGain.gain.setTargetAtTime(ground * Math.min(1, speed / 6) * (0.08 + s01 * 0.1 + rough * 0.18), now(), 0.05);
+    rollFilter.frequency.setTargetAtTime(180 + s01 * 900 + rough * 1400, now(), 0.05);
+    windGain.gain.setTargetAtTime(s2 * 0.14, now(), 0.15);
+    windFilter.frequency.setTargetAtTime(380 + s01 * 1000, now(), 0.15);
+    const b = braking && !airborne && speed > 2 ? Math.min(1, speed / 10) : 0;
+    squealGain.gain.setTargetAtTime(b * 0.03, now(), b ? 0.03 : 0.06);
+    if (!pedaling && !airborne && speed > 1.5) {
+      tickPhase += dt * (6 + s01 * 24);
+      if (tickPhase >= 1) { tickPhase %= 1; noise({ dur: 0.012, vol: 0.04, type: 'highpass', f: 4200 }); }
     }
-    rattleT -= dt;
-    if (speed01 > 0.45 && rattleT <= 0) {
-      rattleT = 0.08 + Math.random() * (0.5 - speed01 * 0.3);
-      tone({ type: 'square', f: 1800 + Math.random() * 1600, dur: 0.025, vol: 0.012 + Math.random() * 0.012 * (onRoad ? 1 : 2) });
-    }
+    scrapeT -= dt; railT -= dt;
   },
-  rattle(h = 1) {
-    for (let i = 0; i < 3 + Math.round(h * 3); i++) tone({ type: 'square', f: 1200 + Math.random() * 2400, dur: 0.03, vol: 0.03 * h, at: i * 0.025 + Math.random() * 0.02 });
-    noise({ dur: 0.1, vol: 0.12 * h, type: 'bandpass', f: 3000, q: 2 });
-  },
-  stopLoops() {
-    this.roll(0); this.skid(0);
-    if (windGain) { windGain.gain.setTargetAtTime(0, now(), 0.2); squealGain.gain.setTargetAtTime(0, now(), 0.05); }
+  // silence the riding loops (menus, crash, pause)
+  quiet() {
+    if (!ctx) return;
+    rollGain.gain.setTargetAtTime(0, now(), 0.08); windGain.gain.setTargetAtTime(0, now(), 0.2); squealGain.gain.setTargetAtTime(0, now(), 0.05);
   },
 
-  bell() { tone({ type: 'triangle', f: 2100, dur: 0.6, vol: 0.18 }); tone({ type: 'sine', f: 3150, dur: 0.4, vol: 0.08 }); tone({ type: 'triangle', f: 2100, dur: 0.5, vol: 0.14, at: 0.14 }); },
-  click() { tone({ type: 'square', f: 700, f2: 500, dur: 0.06, vol: 0.08 }); },
-  coin(i = 0) { tone({ type: 'square', f: 988, dur: 0.07, vol: 0.07, at: i * 0.06 }); tone({ type: 'square', f: 1319, dur: 0.15, vol: 0.07, at: i * 0.06 + 0.07 }); },
-  stamp(i = 0) { noise({ dur: 0.12, vol: 0.5, f: 400, at: i }); tone({ type: 'sine', f: 140, f2: 60, dur: 0.15, vol: 0.4, at: i }); },
-  bump(h = 1) { tone({ type: 'sine', f: 160, f2: 55, dur: 0.14, vol: 0.25 * h }); noise({ dur: 0.08, vol: 0.12 * h, f: 600 }); },
-  clang() { tone({ type: 'square', f: 523, dur: 0.25, vol: 0.06 }); tone({ type: 'square', f: 789, dur: 0.2, vol: 0.05 }); },
-  crack() { noise({ dur: 0.07, vol: 0.4, type: 'highpass', f: 2500 }); noise({ dur: 0.18, vol: 0.2, type: 'bandpass', f: 900, q: 2, at: 0.03 }); },
-  splat() { noise({ dur: 0.2, vol: 0.3, f: 700, f2: 200 }); },
-  thud() { tone({ type: 'sine', f: 110, f2: 40, dur: 0.35, vol: 0.5 }); noise({ dur: 0.25, vol: 0.3, f: 500 }); },
-  whoosh() { noise({ dur: 0.5, vol: 0.25, type: 'bandpass', f: 400, f2: 2000, q: 1.5 }); },
-  cluck() { for (let i = 0; i < 3; i++) tone({ type: 'square', f: 900 + Math.random() * 300, f2: 600, dur: 0.07, vol: 0.06, at: i * 0.09 }); },
-  squawk() { tone({ type: 'sawtooth', f: 1400, f2: 700, dur: 0.25, vol: 0.1 }); tone({ type: 'sawtooth', f: 1600, f2: 900, dur: 0.2, vol: 0.08, at: 0.22 }); },
-  bark() { voice([[1.2, 0.8, 0.1, 'a'], [1.1, 0.7, 0.1, 'a']], 220); },
-  bleat() { voice([[1, 1, 0.45, 'e']], 330); },
-  horn() { tone({ type: 'sawtooth', f: 233, dur: 0.9, vol: 0.12 }); tone({ type: 'sawtooth', f: 294, dur: 0.9, vol: 0.1 }); },
-  monkey() { voice([[1.4, 2, 0.08, 'i'], [1.4, 2, 0.08, 'i'], [1.6, 2.2, 0.1, 'a']], 400); },
-  warn() { tone({ type: 'square', f: 880, dur: 0.1, vol: 0.07 }); tone({ type: 'square', f: 660, dur: 0.12, vol: 0.07, at: 0.13 }); },
-  yelp() {
-    const base = 210 + Math.random() * 60;
-    voice(pick([
-      [[1.6, 2.4, 0.18, 'a'], [2.3, 1.4, 0.32, 'i']],
-      [[1, 1.8, 0.12, 'o'], [1.8, 2.6, 0.22, 'a'], [2.4, 1.2, 0.3, 'u']],
-      [[2, 2.6, 0.5, 'i']],
-      [[1.2, 1.2, 0.1, 'u'], [1.3, 2.2, 0.4, 'a']],
-    ]), base);
+  click() { tone({ type: 'square', f: 720, f2: 520, dur: 0.05, vol: 0.06 }); },
+  toggle(on) { tone({ type: 'square', f: on ? 660 : 520, dur: 0.05, vol: 0.06 }); tone({ type: 'square', f: on ? 990 : 390, dur: 0.07, vol: 0.06, at: 0.05 }); },
+  coin(n = 1) { for (let i = 0; i < Math.min(n, 3); i++) { tone({ type: 'square', f: 988, dur: 0.06, vol: 0.05, at: i * 0.05 }); tone({ type: 'square', f: 1319, dur: 0.14, vol: 0.05, at: i * 0.05 + 0.06 }); } },
+  launch() { noise({ dur: 0.25, vol: 0.08, type: 'bandpass', f: 600, f2: 1600, q: 1.2 }); },
+  land(impact, big) {
+    const h = Math.min(1, impact / 7);
+    tone({ type: 'sine', f: 150, f2: 50, dur: 0.16 + h * 0.1, vol: 0.18 + h * 0.3 });
+    noise({ dur: 0.12 + h * 0.08, vol: 0.1 + h * 0.2, f: 700 });
+    if (big) for (let i = 0; i < 4; i++) tone({ type: 'square', f: 1300 + Math.random() * 1800, dur: 0.03, vol: 0.025, at: 0.03 + i * 0.03 });
   },
-  hmm() { voice([[1, 0.9, 0.35, 'u']], 180); },
-  cheer() {
-    voice([[1.3, 1.9, 0.2, 'e'], [1.9, 1.5, 0.35, 'a']], 240);
-    [523, 659, 784, 1047].forEach((f, i) => tone({ type: 'triangle', f, dur: 0.2, vol: 0.09, at: 0.1 + i * 0.08 }));
+  bump() { tone({ type: 'sine', f: 170, f2: 60, dur: 0.12, vol: 0.25 }); noise({ dur: 0.08, vol: 0.12, f: 900 }); },
+  scrape() { if (scrapeT > 0) return; scrapeT = 0.12; noise({ dur: 0.14, vol: 0.12, type: 'bandpass', f: 1500 + Math.random() * 800, q: 2 }); },
+  rail() { if (railT > 0) return; railT = 0.18; tone({ type: 'square', f: 300, f2: 240, dur: 0.12, vol: 0.05 }); noise({ dur: 0.08, vol: 0.08, type: 'bandpass', f: 900, q: 3 }); },
+  crash() {
+    this.quiet();
+    noise({ dur: 0.45, vol: 0.45, f: 1200, f2: 200 });
+    tone({ type: 'sine', f: 120, f2: 35, dur: 0.4, vol: 0.5 });
+    for (let i = 0; i < 6; i++) tone({ type: 'square', f: 900 + Math.random() * 2200, dur: 0.04, vol: 0.03, at: 0.05 + i * 0.05 + Math.random() * 0.03 });
+    noise({ dur: 0.25, vol: 0.2, f: 500, at: 0.35 });
   },
-  door() { tone({ type: 'sawtooth', f: 160, f2: 120, dur: 0.9, vol: 0.05 }); tone({ type: 'sine', f: 90, f2: 50, dur: 0.2, vol: 0.4, at: 1.4 }); },
-  buy() { [659, 784, 988, 1319].forEach((f, i) => tone({ type: 'square', f, dur: 0.12, vol: 0.06, at: i * 0.06 })); },
+  checkpoint(medal) {
+    const up = medal === 'gold' ? [784, 988, 1175, 1568] : medal === 'silver' ? [784, 988, 1175] : medal === 'bronze' ? [784, 988] : [659];
+    up.forEach((f, i) => tone({ type: 'triangle', f, dur: 0.22, vol: 0.12, at: i * 0.07 }));
+  },
+  finish() {
+    [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone({ type: 'triangle', f, dur: 0.3, vol: 0.13, at: i * 0.09 }));
+    noise({ dur: 0.8, vol: 0.08, type: 'highpass', f: 3000, at: 0.1 });
+  },
 };
+
+// stop everything while the tab is hidden; carry on when it comes back
+document.addEventListener('visibilitychange', () => (document.hidden ? audio.suspend() : audio.resume()));
