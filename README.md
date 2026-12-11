@@ -41,8 +41,9 @@ This writes `dist/crazygames/` (`index.html` at the root, Three.js bundled in) a
 
 - `index.html`, `style.css`: the page and the UI styles
 - `src/`: the game
-  - `route.js`: the test route: corners, splits with a platform line (always lined with coins), ridgelines and cliff edges, a bridge, rock arches, jumps, obstacles (logs, boulders, rock gardens, sand), medal times, coin multipliers
-  - `terrain.js`: route profile, height field, trail surfaces and the low-poly world
+  - `route.js`: the mountains, their routes in order, and the route being played
+  - `rocky1.js`, `rocky2.js`, `rocky3.js`: Rocky's three routes, each harder than the last (the route format is described in `rocky1.js`): corners, splits with a platform line (always lined with coins), ridgelines and cliff edges, bridges, rock arches, jumps, obstacles (logs, boulders, rock gardens, sand), medal times
+  - `terrain.js`: route profile, height field, trail surfaces and the low-poly world, rebuilt for each route
   - `coins.js`: coin lines, pickup and the spinning hexagon coins
   - `bike.js`: bike physics and the landing stagger
   - `rider.js`, `ragdoll.js`, `bikeModel.js`: models, pose and crash ragdolls
@@ -52,4 +53,5 @@ This writes `dist/crazygames/` (`index.html` at the root, Three.js bundled in) a
   - `main.js`: game loop, camera, checkpoints, medals, crash flow, plus the `window.__bo` test harness
 - `vendor/`: Three.js
 - `tools/`: the CrazyGames packaging script
+- `.claude/bottest.js`: bot test for a route (results, unplanned hops, medal targets), run from the page console on localhost
 - `design/`: the UI design boards and confirmed design decisions

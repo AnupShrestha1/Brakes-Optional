@@ -87,6 +87,7 @@ export class Hud {
 
   showRide(showHint) {
     this.el.classList.remove('hubmode');
+    $('.pname', this.el).textContent = `${ROUTE.mountain} · ${ROUTE.name}`;
     this.overlay.hidden = true; this.overlay.innerHTML = ''; this.overlay.className = '';
     this.el.hidden = false;
     this.hint.hidden = !showHint || this.touchDevice;
@@ -312,10 +313,10 @@ export class Hud {
           <div class="rside">
             <div class="panel rtotal"><div class="clabel">Coins this descent</div><div class="big">${COIN_SVG(44)}<span>+${total}</span></div>
               <div class="small muted">Wallet: ${wallet.toLocaleString()} coins</div></div>
-            <div class="rbtns"><button class="btn primary again">Ride again</button><button class="btn ghost menu">Main menu</button></div>
+            <div class="rbtns"><button class="btn primary again">Ride again</button><button class="btn ghost summit">To the summit</button><button class="btn ghost menu">Main menu</button></div>
           </div>
         </div>
       </div>`);
-    $('.again', o).onclick = cbs.again; $('.menu', o).onclick = cbs.menu;
+    $('.again', o).onclick = cbs.again; $('.summit', o).onclick = cbs.summit; $('.menu', o).onclick = cbs.menu;
   }
 }

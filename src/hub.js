@@ -3,7 +3,7 @@
 
 import * as THREE from '../vendor/three.module.min.js';
 import { HUB, rng } from './terrain.js';
-import { ROUTE } from './route.js';
+import { ROUTES } from './route.js';
 
 const GATE_W = 7;        // opening between the posts, m
 const GATE_H = 4.4;      // height of the crossbeam, m
@@ -16,8 +16,9 @@ export class Hub {
     Object.assign(this, { x: HUB.x, y: HUB.y, z: HUB.z, r: HUB.r });
     // the first route's gate faces straight down the mountain (angle 0 = toward -z),
     // the rest fan out to either side of it
-    this.gates = mountain.routes.map((route, i) => ({
-      route, open: !!route.ride, half: GATE_W / 2,
+    this.gates = mountain.routes.map((id, i) => ({
+      id, route: ROUTES[id], open: i === 0, best: [], half: GATE_W / 2,
+      need: i > 0 ? `Finish ${ROUTES[mountain.routes[i - 1]].name}` : '',
       a: i === 0 ? 0 : (i % 2 ? -1 : 1) * SPREAD * Math.ceil(i / 2),
     }));
     this.banners = [];
@@ -26,8 +27,23 @@ export class Hub {
     for (const g of this.gates) this.buildGate(scene, g);
   }
 
-  // where the bike starts: the back of the plain, looking at the open gate
-  spawnPoint() { return { x: this.x, z: this.z + this.r * 0.45, psi: 0 }; }
+  // where the bike starts: the back of the plain, looking at the newest open gate
+  spawnPoint() {
+    const g = [...this.gates].reverse().find((q) => q.open) || this.gates[0];
+    const k = this.r * 0.45;
+    return { x: this.x - Math.sin(g.a) * k, z: this.z + Math.cos(g.a) * k, psi: g.a };
+  }
+
+  // which gates are open, and the best medals to show on each: [{ open, best }] in route order
+  setProgress(list) {
+    list.forEach((p, i) => {
+      const g = this.gates[i];
+      g.open = p.open; g.best = p.best;
+      for (const o of g.openParts) o.visible = g.open;
+      for (const o of g.lockedParts) o.visible = !g.open;
+    });
+    for (const b of this.banners) this.draw(b);
+  }
 
   // rings from the middle out: a dead flat top, then the mountain falling away below it.
   // Each ring gets as many points as its size needs, and neighbouring rings are zipped together.
@@ -123,12 +139,13 @@ export class Hub {
     // the name board stands on the crossbeam, as wide as the gate, so it reads from across the plain
     const boardY = GATE_H + 0.2 + BOARD_H / 2;
     const postH = boardY + BOARD_H / 2 + 0.3;
+    // an open gate has flags and a start line; a locked one is boarded up (setProgress switches them)
+    g.openParts = []; g.lockedParts = [];
     for (const sx of [-1, 1]) {
       box(0.5, postH, 0.5, dark, sx * (g.half + 0.25), postH / 2, 0);
-      if (g.open) {
-        const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.9), new THREE.MeshLambertMaterial({ color: '#F08A3C', side: THREE.DoubleSide }));
-        flag.position.set(sx * (g.half + 0.25) + sx * 0.75, postH - 0.45, 0); grp.add(flag);
-      }
+      const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.9), new THREE.MeshLambertMaterial({ color: '#F08A3C', side: THREE.DoubleSide }));
+      flag.position.set(sx * (g.half + 0.25) + sx * 0.75, postH - 0.45, 0); grp.add(flag);
+      g.openParts.push(flag);
     }
     box(GATE_W + 1.6, 0.4, 0.5, wood, 0, GATE_H, 0);
     // facing the plain; its back is plain wood
@@ -138,22 +155,19 @@ export class Hub {
     board.position.set(0, boardY, 0.3); grp.add(board);
     const back = box(BOARD_W + 0.15, BOARD_H + 0.15, 0.1, wood, 0, boardY, 0.22); back.castShadow = false;
     this.banners.push({ g, c, tex });
-    if (g.open) {
-      // a painted start line between the posts
-      const line = new THREE.Mesh(new THREE.PlaneGeometry(GATE_W, 0.6), new THREE.MeshLambertMaterial({ color: '#F6EBDD' }));
-      line.rotation.x = -Math.PI / 2; line.position.set(0, 0.03, 0); line.receiveShadow = true; grp.add(line);
-    } else {
-      // boarded up: two planks across the opening
-      for (const [y, tilt] of [[0.75, 0.05], [1.5, -0.06]]) { const p = box(GATE_W + 0.6, 0.32, 0.12, wood, 0, y, 0.15); p.rotation.z = tilt; }
-    }
+    const line = new THREE.Mesh(new THREE.PlaneGeometry(GATE_W, 0.6), new THREE.MeshLambertMaterial({ color: '#F6EBDD' }));
+    line.rotation.x = -Math.PI / 2; line.position.set(0, 0.03, 0); line.receiveShadow = true; grp.add(line);
+    g.openParts.push(line);
+    for (const [y, tilt] of [[0.75, 0.05], [1.5, -0.06]]) { const p = box(GATE_W + 0.6, 0.32, 0.12, wood, 0, y, 0.15); p.rotation.z = tilt; g.lockedParts.push(p); }
+    for (const o of g.openParts) o.visible = g.open;
+    for (const o of g.lockedParts) o.visible = !g.open;
     scene.add(grp);
-    this.draw(this.banners[this.banners.length - 1], []);
+    this.draw(this.banners[this.banners.length - 1]);
   }
 
   // repaint the name boards: open gates show the best medal on each stretch
-  setBest(best) { for (const b of this.banners) this.draw(b, best); }
-
-  draw({ g, c, tex }, best) {
+  draw({ g, c, tex }) {
+    const best = g.best, R = g.route;
     // drawn on a 512-wide layout, at twice the resolution
     const x = c.getContext('2d'), k = c.width / 512, W = 512, H = c.height / k;
     x.setTransform(k, 0, 0, k, 0, 0);
@@ -165,11 +179,11 @@ export class Hub {
     x.fillText(g.route.name.toUpperCase(), 32, 94);
     x.font = '700 30px "Barlow Condensed", "Arial Narrow", sans-serif';
     x.fillStyle = g.open ? '#F8B37A' : '#A8927E';
-    const km = (ROUTE.length / 1000).toFixed(1);
-    x.fillText((g.open ? `Ride through to start · ${km} km` : `Locked · ${g.route.need}`).toUpperCase(), 34, g.open ? 132 : 150);
+    const km = (R.length / 1000).toFixed(1);
+    x.fillText((g.open ? `Ride through to start · ${km} km` : `Locked · ${g.need}`).toUpperCase(), 34, g.open ? 132 : 150);
     if (g.open) {
       // a row of hexagons under the text, one per stretch, coloured by its best medal
-      const n = ROUTE.medals.length, hw = 28, gap = 8, x0 = 34;
+      const n = R.medals.length, hw = 28, gap = 8, x0 = 34;
       for (let i = 0; i < n; i++) {
         const b = best[i], cx = x0 + i * (hw + gap) + hw / 2, cy = 162;
         x.fillStyle = b && b.medal ? MEDAL[b.medal] : '#5A4638';

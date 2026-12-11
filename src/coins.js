@@ -36,6 +36,16 @@ function coinLine(s, stretch) {
 
 export class Coins {
   constructor(scene) {
+    this.scene = scene;
+    this.m4 = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.p = new THREE.Vector3();
+    this.one = new THREE.Vector3(1, 1, 1); this.zero = new THREE.Vector3(0, 0, 0); this.up = new THREE.Vector3(0, 1, 0);
+    this.spin = 0;
+    this.build();
+  }
+
+  // lay out the coins of the current route (again, after switching routes)
+  build() {
+    if (this.mesh) { this.scene.remove(this.mesh); this.mesh.geometry.dispose(); }
     this.list = [];
     const cps = ROUTE.checkpoints;
     for (let i = 0; i < cps.length - 1; i++) {
@@ -69,10 +79,7 @@ export class Coins {
     this.mesh = new THREE.InstancedMesh(geo, mat, this.list.length);
     this.mesh.castShadow = true;
     this.mesh.frustumCulled = false;
-    scene.add(this.mesh);
-    this.m4 = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.p = new THREE.Vector3();
-    this.one = new THREE.Vector3(1, 1, 1); this.zero = new THREE.Vector3(0, 0, 0); this.up = new THREE.Vector3(0, 1, 0);
-    this.spin = 0;
+    this.scene.add(this.mesh);
     this.reset();
   }
 

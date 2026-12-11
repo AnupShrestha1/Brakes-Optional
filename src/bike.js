@@ -3,7 +3,6 @@
 
 import * as THREE from '../vendor/three.module.min.js';
 import { groundH, groundN, pathX, pathHeading, lateral, obstaclesNear, surfaceAt, logs, LOG_R, BERM_IN, hwAt, cliffAt, gapAt, trailBase, structures } from './terrain.js';
-const bridges = structures.filter((st) => st.kind === 'bridge');
 
 export const P = {
   g: 9.8,
@@ -150,7 +149,8 @@ export class Bike {
       }
     }
     // bridge rails keep you on the deck: scraping one bleeds speed and turns you back in
-    for (const b of bridges) {
+    for (const b of structures) {
+      if (b.kind !== 'bridge') continue;
       const s = -this.pos.z;
       if (s < b.s0 || s > b.s1 || this.pos.y < trailBase(s) - 0.6) continue;
       const d = lateral(this.pos.x, this.pos.z), lim = b.d1 - 0.35;

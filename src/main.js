@@ -1,7 +1,7 @@
 // Brakes Optional — slice build: one route, checkpoints, per-stretch medals, crashes.
 
 import * as THREE from '../vendor/three.module.min.js';
-import { ROUTE, MOUNTAINS } from './route.js';
+import { ROUTE, ROUTES, MOUNTAINS, setRoute } from './route.js';
 import * as T from './terrain.js';
 import { Bike, P } from './bike.js';
 import { BikeModel } from './bikeModel.js';
@@ -18,8 +18,8 @@ await platform.init();
 platform.loadingStart();
 
 const STEP = 1 / 120;
-const CPS = ROUTE.checkpoints;
-const LAST = CPS.length - 1;
+let CPS = ROUTE.checkpoints;   // the current route's start, checkpoints and finish
+let LAST = CPS.length - 1;
 
 // ---------- renderer & scene ----------
 const canvas = document.getElementById('c');
@@ -42,7 +42,8 @@ sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04;
 scene.add(sun, sun.target);
 const SUN_DIR = new THREE.Vector3(-0.55, 0.75, 0.35).normalize();
 
-const world = T.buildWorld(scene);
+const sky = T.buildSky(scene);
+T.buildWorld(scene);
 const hub = new Hub(scene, MOUNTAINS[0]);
 const bike = new Bike();
 const model = new BikeModel(scene);
@@ -68,10 +69,40 @@ const SAVE_KEY = 'bo-slice-v1';
 const save = Object.assign({ best: [], unlocked: 0, rides: 0, coins: 0 }, JSON.parse(platform.load(SAVE_KEY) || '{}'));
 const persist = () => platform.store(SAVE_KEY, JSON.stringify(save));
 // best times are kept per stretch: when the checkpoints move, the old ones no longer fit (coins stay)
-if (save.layout !== ROUTE.checkpoints.join(',')) { save.best = []; save.unlocked = 0; save.layout = ROUTE.checkpoints.join(','); }
+// progress is kept per route: best time per stretch, furthest checkpoint reached, and whether it was finished
+if (!save.routes) {
+  // older saves only had Route 1: carry it over (a best time on the last stretch means it was finished)
+  save.routes = {};
+  if (save.best) save.routes['rocky-1'] = { best: save.best, unlocked: save.unlocked || 0, layout: save.layout, done: !!save.best[5] };
+  delete save.best; delete save.unlocked; delete save.layout;
+}
+function routeSave(id) {
+  const r = ROUTES[id], layout = r.checkpoints.join(',');
+  let rs = save.routes[id];
+  if (!rs) rs = save.routes[id] = { best: [], unlocked: 0, layout, done: false };
+  // best times are kept per stretch: when the checkpoints move, the old ones no longer fit (coins stay)
+  if (rs.layout !== layout) { rs.best = []; rs.unlocked = 0; rs.layout = layout; }
+  return rs;
+}
+let RS = routeSave(ROUTE.id);   // the current route's progress
+// a route's gate opens once the route before it on the mountain is finished
+const routeOpen = (m, i) => i === 0 || routeSave(m.routes[i - 1]).done;
+const hubProgress = () => hub.setProgress(MOUNTAINS[0].routes.map((id, i) => ({ open: routeOpen(MOUNTAINS[0], i), best: routeSave(id).best })));
+
+// switch the world to another route (rebuilds the trail, its props and coins)
+function selectRoute(id) {
+  if (ROUTE.id === id) return;
+  setRoute(id);
+  T.loadRoute(ROUTE);
+  T.buildWorld(scene);
+  coins.build();
+  CPS = ROUTE.checkpoints; LAST = CPS.length - 1;
+  RS = routeSave(id);
+  G.run = []; G.runCoins = [];
+}
 addEventListener('pagehide', persist);
-hub.setBest(save.best);
-whenFontsReady(() => hub.setBest(save.best));
+hubProgress();
+whenFontsReady(hubProgress);
 
 // ---------- sound ----------
 if (save.sound === undefined) save.sound = true;
@@ -135,11 +166,11 @@ function reachCheckpoint() {
   save.coins += earned - got;
   hud.setCoins(save.coins);
   G.run[i] = { time, medal, coins: got, mult, earned };
-  const b = save.best[i];
-  if (!b || time < b.time) save.best[i] = { time, medal };
+  const b = RS.best[i];
+  if (!b || time < b.time) RS.best[i] = { time, medal };
   G.stretch++;
   G.stretchStart = G.t;  // rolling through keeps your speed: the head start is yours
-  if (G.stretch < LAST) save.unlocked = Math.max(save.unlocked, G.stretch);
+  if (G.stretch < LAST) RS.unlocked = Math.max(RS.unlocked, G.stretch);
   persist();
   hud.toast(G.stretch, medal, time, mult);
   if (G.stretch === LAST) finish();
@@ -149,6 +180,7 @@ function reachCheckpoint() {
 function finish() {
   G.state = 'finished';
   G.finishT = 0;
+  RS.done = true;
   // finishing the route multiplies what the ridden stretches earned
   const sum = G.run.reduce((a, r) => a + (r ? r.earned : 0), 0);
   G.finishBonus = Math.round(sum * (ROUTE.finishMult - 1));
@@ -179,8 +211,8 @@ function crashReport() {
 
 function showCrashScreen() {
   G.state = 'crashed';
-  const unlocked = []; for (let i = 0; i <= save.unlocked; i++) unlocked.push(i);
-  const def = Math.min(G.stretch, save.unlocked);
+  const unlocked = []; for (let i = 0; i <= RS.unlocked; i++) unlocked.push(i);
+  const def = Math.min(G.stretch, RS.unlocked);
   hud.showCrash(crashReport(), unlocked, def, { go: (cp) => afterBreak(() => spawnAt(cp)), menu: showMenu });
 }
 
@@ -200,8 +232,8 @@ const setFog = ([n, f]) => { scene.fog.near = n; scene.fog.far = f; };
 function enterHub() {
   G.state = 'hub';
   setFog(FOG_SUMMIT);
+  hubProgress();           // open gates first: you start facing the newest one
   bike.spawnHub(hub);
-  hub.setBest(save.best);
   rider.rag = null; model.rag = null;
   model.updateRiding(bike, 0);
   rider.poseFromBike(bike, model, 1);
@@ -218,7 +250,7 @@ function stepHub(h) {
     if (e.type === 'gate' && G.state === 'hub') {
       G.state = 'leaving';
       audio.launch();
-      hud.fadeThrough(() => spawnAt(0));
+      hud.fadeThrough(() => { selectRoute(e.gate.id); spawnAt(0); });
     }
   }
   bike.events.length = 0;
@@ -258,7 +290,7 @@ input.onPause = () => {
     audio.quiet();
     hud.showPause({
       resume: () => { G.state = G.prevState; hud.showRide(false); if (G.state === 'ride') platform.gameplayStart(); },
-      restart: () => spawnAt(Math.min(G.stretch, save.unlocked)),
+      restart: () => spawnAt(Math.min(G.stretch, RS.unlocked)),
       menu: showMenu,
     });
   } else if (G.state === 'paused') {
@@ -351,7 +383,7 @@ function updateCamera(dt) {
   }
   sun.position.copy(camState.target).addScaledVector(SUN_DIR, 80);
   sun.target.position.copy(camState.target);
-  world.sky.position.copy(camera.position);
+  sky.position.copy(camera.position);
 }
 
 // ---------- loop ----------
@@ -393,7 +425,7 @@ function frame(now) {
     while (acc >= STEP) { bike.step(STEP, { steer: 0, pedal: false, brake: true, pitch: 0 }); bike.events.length = 0; acc -= STEP; }
     if (G.finishT < 1.6) audio.ride(dt, bike.speed, bike.airborne, false, true, 0); else audio.quiet();
     if (!bike.crashed) { model.updateRiding(bike, dt); rider.poseFromBike(bike, model, dt); }
-    if (G.finishT > 1.6) { G.state = 'results'; hud.showResults(G.run, save.best, G.finishBonus, save.coins, { again: () => afterBreak(() => spawnAt(0)), menu: showMenu }); }
+    if (G.finishT > 1.6) { G.state = 'results'; hud.showResults(G.run, RS.best, G.finishBonus, save.coins, { again: () => afterBreak(() => spawnAt(0)), summit: () => hud.fadeThrough(enterHub), menu: showMenu }); }
   }
   coins.update(dt);
   updateCamera(dt);
@@ -455,12 +487,13 @@ function botInput() {
   return { steer: bike.airborne ? Math.max(-1, Math.min(1, err * 2)) : steer, pedal, brake: sp > vmax + 0.5, pitch: 0 };
 }
 window.__bo = {
-  G, bike, rider, save, T, ROUTE, renderer, scene, camera, coins, platform,
+  G, bike, rider, save, T, get ROUTE() { return ROUTE; }, renderer, scene, camera, coins, platform,
   botTop: 14, botMax: 24,
   bot(on = true) { input.override = on ? botInput : null; },
   drive(fn) { input.override = fn; }, // custom test driver: fn() returns { steer, pedal, brake }
   start(cp = 0) { spawnAt(cp); },
   hub, summit() { enterHub(); }, mountains() { showMountains(); },
+  route(id) { selectRoute(id); }, ROUTES,
   // run the summit headless for `secs` (with the current input override), then draw one frame
   hubSim(secs) {
     for (let i = 0; i < Math.round(secs / STEP) && G.state === 'hub'; i++) stepHub(STEP);
