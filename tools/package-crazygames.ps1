@@ -8,15 +8,10 @@ $zip = Join-Path $root 'dist/brakes-optional-crazygames.zip'
 if (Test-Path $out) { Remove-Item -Recurse -Force $out }
 New-Item -ItemType Directory -Force (Join-Path $out 'src'), (Join-Path $out 'vendor') | Out-Null
 
-Copy-Item (Join-Path $root 'game/index.html'), (Join-Path $root 'game/style.css') $out
+Copy-Item (Join-Path $root 'index.html'), (Join-Path $root 'style.css') $out
 Copy-Item (Join-Path $root 'vendor/three.module.min.js'), (Join-Path $root 'vendor/three.LICENSE') (Join-Path $out 'vendor')
 
-# the game imports Three.js from the repo's shared vendor folder; in the upload it sits next to src/
-$utf8 = New-Object Text.UTF8Encoding $false
-Get-ChildItem (Join-Path $root 'game/src') -Filter *.js | ForEach-Object {
-  $js = [IO.File]::ReadAllText($_.FullName).Replace("'../../vendor/", "'../vendor/")
-  [IO.File]::WriteAllText((Join-Path $out "src/$($_.Name)"), $js, $utf8)
-}
+Copy-Item (Join-Path $root 'src/*.js') (Join-Path $out 'src')
 
 # zip by hand: Compress-Archive in Windows PowerShell writes backslashes into entry names,
 # which unpack wrongly on Linux servers

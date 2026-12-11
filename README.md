@@ -8,10 +8,7 @@ Brakes Optional is a low-poly downhill mountain-bike game for the web, made for 
 python .claude/devserver.py 8080
 ```
 
-Then open:
-
-- http://localhost:8080/game/: the current slice build, a single test route (Rocky · Route 1)
-- http://localhost:8080/: the old courier-bike prototype, kept for reference
+Then open http://localhost:8080/.
 
 ## Controls
 
@@ -20,7 +17,7 @@ Then open:
 
 ## CrazyGames
 
-The game uses the CrazyGames HTML5 SDK v3 through `game/src/platform.js`. Every call is safe without the SDK, so the game also runs as a plain web page.
+The game uses the CrazyGames HTML5 SDK v3 through `src/platform.js`. Every call is safe without the SDK, so the game also runs as a plain web page.
 
 - **Loading:** loading start and stop wrap the world build.
 - **Gameplay start / stop:** start when a ride begins or resumes; stop on pause, crash, finish and the menu.
@@ -42,14 +39,17 @@ This writes `dist/crazygames/` (`index.html` at the root, Three.js bundled in) a
 
 ## Layout
 
-- `game/`: the slice build
-  - `src/route.js`: the test route: corners, splits with a platform line (always lined with coins), ridgelines and cliff edges, a bridge, rock arches, jumps, obstacles (logs, boulders, rock gardens, sand), medal times, coin multipliers
-  - `src/terrain.js`: route profile, height field, trail surfaces and the low-poly world
-  - `src/coins.js`: coin lines, pickup and the spinning hexagon coins
-  - `src/bike.js`: bike physics and the landing stagger
-  - `src/rider.js`, `src/ragdoll.js`, `src/bikeModel.js`: models, pose and crash ragdolls
-  - `src/platform.js`: CrazyGames SDK wrapper (loading, gameplay events, midgame ads, saves)
-  - `src/hub.js`: the summit, a flat plain on top of the mountain with one gate per route
-  - `src/audio.js`: sound effects and music, synthesised with WebAudio (sound and music switches on the title screen)
-  - `src/main.js`: game loop, camera, checkpoints, medals, crash flow, plus the `window.__bo` test harness
+- `index.html`, `style.css`: the page and the UI styles
+- `src/`: the game
+  - `route.js`: the test route: corners, splits with a platform line (always lined with coins), ridgelines and cliff edges, a bridge, rock arches, jumps, obstacles (logs, boulders, rock gardens, sand), medal times, coin multipliers
+  - `terrain.js`: route profile, height field, trail surfaces and the low-poly world
+  - `coins.js`: coin lines, pickup and the spinning hexagon coins
+  - `bike.js`: bike physics and the landing stagger
+  - `rider.js`, `ragdoll.js`, `bikeModel.js`: models, pose and crash ragdolls
+  - `platform.js`: CrazyGames SDK wrapper (loading, gameplay events, midgame ads, saves)
+  - `hub.js`: the summit, a flat plain on top of the mountain with one gate per route
+  - `audio.js`: sound effects and music, synthesised with WebAudio (sound and music switches on the title screen)
+  - `main.js`: game loop, camera, checkpoints, medals, crash flow, plus the `window.__bo` test harness
+- `vendor/`: Three.js
+- `tools/`: the CrazyGames packaging script
 - `design/`: the UI design boards and confirmed design decisions

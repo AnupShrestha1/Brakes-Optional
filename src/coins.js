@@ -2,7 +2,7 @@
 // They only spawn from 25% of the way into each stretch (ROUTE.coinStart), come back whenever a ride
 // starts from a checkpoint, and are banked the moment you grab one, so a crash never costs coins.
 
-import * as THREE from '../../vendor/three.module.min.js';
+import * as THREE from '../vendor/three.module.min.js';
 import { ROUTE } from './route.js';
 import { pathX, pathSlope, groundH, gardenLine, hwAt, splitAt, structures, trailBase } from './terrain.js';
 

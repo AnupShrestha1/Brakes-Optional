@@ -1,7 +1,7 @@
 // Arcade bike physics: hold pedal / hold brake, free steering, terrain launches,
 // limited air control, landing judgement (clean / front-wheel twist / crash).
 
-import * as THREE from '../../vendor/three.module.min.js';
+import * as THREE from '../vendor/three.module.min.js';
 import { groundH, groundN, pathX, pathHeading, lateral, obstaclesNear, surfaceAt, logs, LOG_R, BERM_IN, hwAt, cliffAt, gapAt, trailBase, structures } from './terrain.js';
 const bridges = structures.filter((st) => st.kind === 'bridge');
 

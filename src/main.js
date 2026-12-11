@@ -1,6 +1,6 @@
 // Brakes Optional — slice build: one route, checkpoints, per-stretch medals, crashes.
 
-import * as THREE from '../../vendor/three.module.min.js';
+import * as THREE from '../vendor/three.module.min.js';
 import { ROUTE, MOUNTAINS } from './route.js';
 import * as T from './terrain.js';
 import { Bike, P } from './bike.js';

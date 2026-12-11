@@ -1,7 +1,7 @@
 // The summit: a flat plain on top of the mountain, ringed by one gate per route.
 // Ride through an open gate to drop in at the start of that route; locked gates are boarded up.
 
-import * as THREE from '../../vendor/three.module.min.js';
+import * as THREE from '../vendor/three.module.min.js';
 import { HUB, rng } from './terrain.js';
 import { ROUTE } from './route.js';
 

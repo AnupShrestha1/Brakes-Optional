@@ -1,7 +1,7 @@
 // Chunky low-poly bike. Model space: +z forward, +y up, +x is the bike's LEFT side.
 // While riding it follows the physics; after a crash it tumbles as one solid piece.
 
-import * as THREE from '../../vendor/three.module.min.js';
+import * as THREE from '../vendor/three.module.min.js';
 import { Ragdoll } from './ragdoll.js';
 
 const mat = (c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true });

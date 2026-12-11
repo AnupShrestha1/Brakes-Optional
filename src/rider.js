@@ -1,7 +1,7 @@
 // The rider: 15 particles posed on the bike while riding, a floppy ragdoll after a crash.
 // Body parts are low-poly boxes stretched between particles.
 
-import * as THREE from '../../vendor/three.module.min.js';
+import * as THREE from '../vendor/three.module.min.js';
 import { Ragdoll } from './ragdoll.js';
 import { PIVOT, BAR_END, BB } from './bikeModel.js';
 

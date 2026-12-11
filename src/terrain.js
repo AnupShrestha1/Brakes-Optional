@@ -1,7 +1,7 @@
 // Terrain: one analytic height function shared by physics and the low-poly mesh.
 // The trail runs downhill along -z; its centre line is x = pathX(s) with s = -z.
 
-import * as THREE from '../../vendor/three.module.min.js';
+import * as THREE from '../vendor/three.module.min.js';
 import { ROUTE } from './route.js';
 
 export const W = ROUTE.trailHalf;
