@@ -298,6 +298,7 @@ function applyTheme(th) {
   sun.color.set(th.sun[0]); sun.intensity = th.sun[1];
   T.paintSky(sky, th);
   snowfall.on = !!th.snowfall;
+  audio.setSong(th.song);
   FOG_RIDE = th.fog; FOG_SUMMIT = th.summitFog || [260, 1100];
   setFog(G.state === 'hub' ? FOG_SUMMIT : FOG_RIDE);
 }

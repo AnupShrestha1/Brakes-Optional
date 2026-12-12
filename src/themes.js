@@ -4,6 +4,7 @@
 export const THEMES = {
   // red-rock canyon: warm sand trail, orange rock, a few small trees
   rocky: {
+    song: 'rocky',
     haze: '#EBC29C', fog: [110, 380], summitFog: [260, 1100], skyTop: '#F2D7B6', skyHor: '#EBC29C',
     hemi: ['#FFE9CF', '#A3552E', 1.55], sun: ['#FFD9AE', 2.35],
     hospital: 'Switchback General', wallWord: 'canyon wall',
@@ -35,6 +36,7 @@ export const THEMES = {
 
   // jungle: dark earth trail under a tall canopy, mossy rock, mud, roots and streams, short sight lines
   jungle: {
+    song: 'jungle',
     haze: '#A7BFA0', fog: [60, 250], summitFog: [170, 800], skyTop: '#D3E6D0', skyHor: '#A7BFA0',
     hemi: ['#EAF7DA', '#2F4A22', 1.7], sun: ['#FFF0C4', 2.0],
     hospital: 'Canopy Creek Clinic', wallWord: 'jungle bank',
@@ -66,6 +68,7 @@ export const THEMES = {
 
   // cliffs: pale granite high above the sea mist, wind-bent pines, exposed ridges with gusts, loose scree
   cliffs: {
+    song: 'cliffs',
     haze: '#CAD7DF', fog: [100, 420], summitFog: [260, 1100], skyTop: '#B9D3E6', skyHor: '#DCE5EB',
     hemi: ['#F4F8FF', '#5C6670', 1.6], sun: ['#FFF4E0', 2.3],
     hospital: 'Seaspray Infirmary', wallWord: 'granite',
@@ -97,6 +100,7 @@ export const THEMES = {
 
   // snow: a white mountain under a cold sky, dark rock showing through, snow-tipped pines, ice and powder, snowfall
   snow: {
+    song: 'snow',
     haze: '#DCE6EF', fog: [90, 360], summitFog: [240, 1000], skyTop: '#AFC8E0', skyHor: '#E3EBF2',
     hemi: ['#F2F7FF', '#7C8FA6', 1.75], sun: ['#FFF6EA', 2.2],
     hospital: 'Frostbite Mountain Hospital', wallWord: 'snowbank',

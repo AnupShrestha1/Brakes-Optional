@@ -71,23 +71,39 @@ function noise({ dur = 0.2, vol = 0.3, type = 'lowpass', f = 1000, f2 = null, q 
   s.connect(fl).connect(g).connect(out); s.start(t, Math.random()); s.stop(t + dur + 0.05);
 }
 
-// ---------- music: a sunny desert loop, softer on the menus, with drums while riding ----------
-const BPM = 112, STEP16 = 60 / BPM / 4;
-// A minor - F - C - G, two bars each; root notes in Hz
-const CHORDS = [
-  { root: 110.0, notes: [220.0, 261.63, 329.63, 440.0] },   // Am
-  { root: 87.31, notes: [174.61, 220.0, 261.63, 349.23] },  // F
-  { root: 130.81, notes: [196.0, 261.63, 329.63, 392.0] },  // C
-  { root: 98.0, notes: [196.0, 246.94, 293.66, 392.0] },    // G
-];
-const ARP = [0, 1, 2, 3, 2, 1, 2, 3, 0, 1, 2, 3, 2, 3, 1, 2];
+// ---------- music: one loop per mountain, softer on the menus, with drums while riding ----------
+// chords are MIDI notes: [bass root, four arpeggio notes]; each chord lasts two bars
+const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+const SONGS = {
+  // sunny desert: A minor - F - C - G, plucked
+  rocky: { bpm: 112, chords: [[45, 57, 60, 64, 69], [41, 53, 57, 60, 65], [48, 55, 60, 64, 67], [43, 55, 59, 62, 67]], voice: 'pluck', oct: 1, arp: [0, 1, 2, 3, 2, 1, 2, 3, 0, 1, 2, 3, 2, 3, 1, 2], kicks: [0, 8, 11], shaker: false },
+  // jungle: D minor - C - B flat - A, marimba with shakers and a rolling kick
+  jungle: { bpm: 100, chords: [[38, 50, 53, 57, 62], [36, 48, 52, 55, 60], [34, 46, 50, 53, 58], [33, 45, 49, 52, 57]], voice: 'marimba', oct: 2, arp: [0, 2, 1, 3, 2, 0, 3, 1, 0, 2, 1, 3, 3, 2, 1, 0], kicks: [0, 6, 10], shaker: true },
+  // cliffs: E minor - C - G - D, a driving bright saw riff
+  cliffs: { bpm: 122, chords: [[40, 52, 55, 59, 64], [36, 48, 52, 55, 60], [43, 55, 59, 62, 67], [38, 50, 54, 57, 62]], voice: 'saw', oct: 1, arp: [0, 1, 2, 1, 3, 1, 2, 1, 0, 1, 2, 1, 3, 2, 3, 1], kicks: [0, 4, 8, 12], shaker: false },
+  // snow: F - G - A minor - C, slow bells
+  snow: { bpm: 92, chords: [[41, 53, 57, 60, 65], [43, 55, 59, 62, 67], [45, 57, 60, 64, 69], [36, 55, 60, 64, 67]], voice: 'bell', oct: 2, arp: [0, 2, 3, 1, 2, 3, 0, 2, 1, 3, 2, 0, 3, 1, 2, 3], kicks: [0, 10], shaker: false },
+};
+let SONG = SONGS.rocky, pendingSong = null, STEP16 = 60 / SONG.bpm / 4;
 let musicStep = 0, nextT = 0, timer = null, drums = 0, drumsWant = 0;
 
-function pluck(f, t, vol, dur = 0.35) {
-  const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = f;
-  const o2 = ctx.createOscillator(); o2.type = 'sawtooth'; o2.frequency.value = f * 1.003;
-  const fl = ctx.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.setValueAtTime(f * 6, t); fl.frequency.exponentialRampToValueAtTime(f * 1.5, t + dur);
-  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+function pluck(f, t, vol, dur = 0.35, voice = 'pluck') {
+  if (voice === 'marimba' || voice === 'bell') {
+    // a sine with a quick bright partial: wooden for the marimba, glassy and long for the bells
+    const bell = voice === 'bell', d = bell ? 1.1 : 0.22;
+    const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f;
+    const o2 = ctx.createOscillator(); o2.type = 'sine'; o2.frequency.value = f * (bell ? 2.76 : 4);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol * 1.6, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    const g2 = ctx.createGain(); g2.gain.setValueAtTime(vol * (bell ? 0.5 : 0.8), t); g2.gain.exponentialRampToValueAtTime(0.0001, t + (bell ? 0.4 : 0.05));
+    o.connect(g).connect(mus); o2.connect(g2).connect(mus);
+    o.start(t); o2.start(t); o.stop(t + d + 0.05); o2.stop(t + d + 0.05);
+    return;
+  }
+  const saw = voice === 'saw';
+  const o = ctx.createOscillator(); o.type = saw ? 'sawtooth' : 'triangle'; o.frequency.value = f;
+  const o2 = ctx.createOscillator(); o2.type = saw ? 'square' : 'sawtooth'; o2.frequency.value = f * 1.003;
+  const fl = ctx.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.setValueAtTime(f * (saw ? 9 : 6), t); fl.frequency.exponentialRampToValueAtTime(f * 1.5, t + dur);
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol * (saw ? 0.7 : 1), t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   const g2 = ctx.createGain(); g2.gain.value = 0.25;
   o.connect(fl); o2.connect(g2).connect(fl); fl.connect(g).connect(mus);
   o.start(t); o2.start(t); o.stop(t + dur + 0.05); o2.stop(t + dur + 0.05);
@@ -108,6 +124,12 @@ function hat(t, v, open = false) {
   const g = ctx.createGain(); g.gain.setValueAtTime(0.07 * v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + (open ? 0.12 : 0.04));
   s.connect(fl).connect(g).connect(mus); s.start(t, Math.random()); s.stop(t + 0.15);
 }
+function shaker(t, v) {
+  const s = ctx.createBufferSource(); s.buffer = noiseBuf;
+  const fl = ctx.createBiquadFilter(); fl.type = 'bandpass'; fl.frequency.value = 5200; fl.Q.value = 1.5;
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.05 * v, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
+  s.connect(fl).connect(g).connect(mus); s.start(t, Math.random()); s.stop(t + 0.09);
+}
 function snare(t, v) {
   const s = ctx.createBufferSource(); s.buffer = noiseBuf;
   const fl = ctx.createBiquadFilter(); fl.type = 'bandpass'; fl.frequency.value = 1800; fl.Q.value = 0.8;
@@ -118,19 +140,23 @@ function snare(t, v) {
   o.connect(og).connect(mus); o.start(t); o.stop(t + 0.1);
 }
 function scheduleStep(i, t) {
-  const bar = Math.floor(i / 16), s = i % 16;
-  const ch = CHORDS[Math.floor(bar / 2) % CHORDS.length];
+  // a new mountain's song starts on the next bar
+  if (pendingSong && i % 16 === 0) { SONG = pendingSong; pendingSong = null; STEP16 = 60 / SONG.bpm / 4; i = 0; musicStep = 1; }
+  const bar = Math.floor(i / 16), s = i % 16, S = SONG;
+  const ch = S.chords[Math.floor(bar / 2) % S.chords.length];
+  const note = (k) => hz(ch[1 + k]) * S.oct;
   // arpeggio on every other sixteenth, with a little lift on the second bar of each chord
-  if (s % 2 === 0) pluck(ch.notes[ARP[s]] * (bar % 2 && s >= 12 ? 2 : 1), t, 0.07);
-  if (s === 0) bass(ch.root, t, STEP16 * 6);
-  if (s === 6) bass(ch.root, t, STEP16 * 2);
-  if (s === 10) bass(ch.root * 1.5, t, STEP16 * 4);
+  if (s % 2 === 0) pluck(note(S.arp[s]) * (bar % 2 && s >= 12 ? 2 : 1), t, S.voice === 'bell' ? 0.05 : 0.07, 0.35, S.voice);
+  if (s === 0) bass(hz(ch[0]), t, STEP16 * 6);
+  if (s === 6) bass(hz(ch[0]), t, STEP16 * 2);
+  if (s === 10) bass(hz(ch[0]) * 1.5, t, STEP16 * 4);
   drums += (drumsWant - drums) * 0.25;
   if (drums > 0.05) {
     const v = drums;
-    if (s === 0 || s === 8 || s === 11) kick(t, v);
-    if (s === 4 || s === 12) snare(t, v);
-    if (s % 2 === 0) hat(t, v, s === 14);
+    if (S.kicks.includes(s)) kick(t, v);
+    if (s === 4 || s === 12) snare(t, v * (S.voice === 'bell' ? 0.6 : 1));
+    if (S.shaker) shaker(t, v);
+    else if (s % 2 === 0) hat(t, v, s === 14);
   }
 }
 function startMusic() {
@@ -152,6 +178,8 @@ export const audio = {
   setPlatformMuted(m) { platformMuted = m; applyGains(); },
   adMute(m) { adMuted = m; applyGains(); },
   // drums come in while riding and drop out on the menus
+  // switch to a mountain's song (from the next bar)
+  setSong(name) { const n = SONGS[name] || SONGS.rocky; if (n !== SONG) pendingSong = n; },
   setRiding(on) { drumsWant = on ? 1 : 0; },
 
   // every riding frame: tyres, wind, brakes, freewheel
