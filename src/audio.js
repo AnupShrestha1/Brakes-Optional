@@ -183,12 +183,17 @@ export const audio = {
   setRiding(on) { drumsWant = on ? 1 : 0; },
 
   // every riding frame: tyres, wind, brakes, freewheel
-  ride(dt, speed, airborne, pedaling, braking, rough) {
+  // surf (optional): { ice, powder, mud } — ice hisses thin and bright, powder whooshes soft and low, mud squelches
+  ride(dt, speed, airborne, pedaling, braking, rough, surf) {
     if (!ctx || ctx.state !== 'running') return;
     const s01 = Math.min(1, speed / 30), s2 = s01 * s01;
     const ground = airborne ? 0 : 1;
-    rollGain.gain.setTargetAtTime(ground * Math.min(1, speed / 6) * (0.08 + s01 * 0.1 + rough * 0.18), now(), 0.05);
-    rollFilter.frequency.setTargetAtTime(180 + s01 * 900 + rough * 1400, now(), 0.05);
+    const ice = surf && surf.ice ? 1 : 0, pow = surf && surf.powder ? 1 : 0, mud = surf && surf.mud && !pow ? 1 : 0;
+    const vol = (0.08 + s01 * 0.1 + rough * 0.18) * (ice ? 0.55 : 1) * (pow ? 1.5 : 1) * (mud ? 1.25 : 1);
+    const freq = ice ? 2600 + s01 * 2400 : pow ? 260 + s01 * 300 : mud ? 220 + s01 * 260 : 180 + s01 * 900 + rough * 1400;
+    rollGain.gain.setTargetAtTime(ground * Math.min(1, speed / 6) * vol, now(), 0.05);
+    rollFilter.frequency.setTargetAtTime(freq, now(), 0.05);
+    if (mud && ground && speed > 3 && Math.random() < dt * 5) noise({ dur: 0.09, vol: 0.06, type: 'bandpass', f: 380, f2: 180, q: 3 });
     windGain.gain.setTargetAtTime(s2 * 0.14, now(), 0.15);
     windFilter.frequency.setTargetAtTime(380 + s01 * 1000, now(), 0.15);
     const b = braking && !airborne && speed > 2 ? Math.min(1, speed / 10) : 0;

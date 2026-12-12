@@ -619,7 +619,7 @@ function frame(now) {
       hud.setProgress(G.stretch, Math.min(1, Math.max(0, (bike.s - a) / (b - a))), medalsOfRun());
       hud.setTimer(G.stretch, G.stretchStart === null ? 0 : G.t - G.stretchStart, ROUTE.medals[G.stretch]);
       hud.setTilt(bike.pitch, bike.groundPitch(), bike.airborne);
-      audio.ride(dt, bike.speed, bike.airborne, bike.pedaling, bike.braking, bike.rough || 0);
+      audio.ride(dt, bike.speed, bike.airborne, bike.pedaling, bike.braking, bike.rough || 0, bike);
       surfaceFx(dt);
       ghosts.update(G.stretchStart === null ? null : G.t - G.stretchStart);
       // how far ahead of or behind your best you are, once the ghost has been riding a second
