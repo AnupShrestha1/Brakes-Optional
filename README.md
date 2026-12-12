@@ -42,6 +42,8 @@ This writes `dist/crazygames/` (`index.html` at the root, Three.js bundled in) a
 - `index.html`, `style.css`: the page and the UI styles
 - `src/`: the game
   - `route.js`: the mountains, their routes in order, and the route being played
+  - `themes.js`: how each mountain looks (ground colours, trees, sky, light, fog)
+  - `jungle1.js`: Jungle's first route, with the jungle surfaces (roots, mud, streams) described at the top
   - `rocky1.js`, `rocky2.js`, `rocky3.js`: Rocky's three routes, each harder than the last (the route format is described in `rocky1.js`): corners, splits with a platform line (always lined with coins), ridgelines and cliff edges, bridges, rock arches, jumps, obstacles (logs, boulders, rock gardens, sand), medal times
   - `terrain.js`: route profile, height field, trail surfaces and the low-poly world, rebuilt for each route
   - `coins.js`: coin lines, pickup and the spinning hexagon coins

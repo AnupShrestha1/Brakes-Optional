@@ -12,6 +12,7 @@ import { Coins } from './coins.js';
 import { platform } from './platform.js';
 import { audio } from './audio.js';
 import { Hub, whenFontsReady } from './hub.js';
+import { themeOf } from './themes.js';
 
 // CrazyGames: wait for the SDK (it preloads cloud saves), then report loading while the world builds
 await platform.init();
@@ -33,7 +34,8 @@ scene.background = HAZE;
 scene.fog = new THREE.Fog(HAZE, 110, 380);
 const camera = new THREE.PerspectiveCamera(46, 1, 0.5, 1600);
 
-scene.add(new THREE.HemisphereLight('#FFE9CF', '#A3552E', 1.55));
+const hemi = new THREE.HemisphereLight('#FFE9CF', '#A3552E', 1.55);
+scene.add(hemi);
 const sun = new THREE.DirectionalLight('#FFD9AE', 2.35);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
@@ -44,7 +46,10 @@ const SUN_DIR = new THREE.Vector3(-0.55, 0.75, 0.35).normalize();
 
 const sky = T.buildSky(scene);
 T.buildWorld(scene);
-const hub = new Hub(scene, MOUNTAINS[0]);
+// the mountain being played: the one the current route is on
+const mountainOf = (route) => MOUNTAINS.find((m) => m.routes && m.routes.includes(route.id));
+let MTN = mountainOf(ROUTE);
+const hub = new Hub(scene, MTN, themeOf(ROUTE));
 const bike = new Bike();
 const model = new BikeModel(scene);
 const rider = new Rider(scene);
@@ -93,14 +98,20 @@ if (platform.env !== 'crazygames' && new URLSearchParams(location.search).has('u
 }
 // a route's gate opens once the route before it on the mountain is finished
 const routeOpen = (m, i) => i === 0 || routeSave(m.routes[i - 1]).done;
-const hubProgress = () => hub.setProgress(MOUNTAINS[0].routes.map((id, i) => ({ open: routeOpen(MOUNTAINS[0], i), best: routeSave(id).best })));
+const hubProgress = () => hub.setProgress(MTN.routes.map((id, i) => ({ open: routeOpen(MTN, i), best: routeSave(id).best })));
+// a mountain opens once every route on the one before it is finished
+const mountainOpen = (i) => !!MOUNTAINS[i].routes && (i === 0 || MOUNTAINS[i - 1].routes.every((id) => routeSave(id).done));
 
 // switch the world to another route (rebuilds the trail, its props and coins)
 function selectRoute(id) {
   if (ROUTE.id === id) return;
+  const was = themeOf(ROUTE);
   setRoute(id);
   T.loadRoute(ROUTE);
   T.buildWorld(scene);
+  if (themeOf(ROUTE) !== was) applyTheme(themeOf(ROUTE));
+  const m = mountainOf(ROUTE);
+  if (m !== MTN) { MTN = m; hub.setMountain(scene, MTN, themeOf(ROUTE)); hubProgress(); }
   coins.build();
   CPS = ROUTE.checkpoints; LAST = CPS.length - 1;
   RS = routeSave(id);
@@ -233,8 +244,24 @@ function afterBreak(go) {
 
 // the summit of a mountain: ride around the plain and through a route's gate to start it
 // from the summit you see far down the mountain: the haze sits further out up there
-const FOG_RIDE = [scene.fog.near, scene.fog.far], FOG_SUMMIT = [260, 1100];
-const setFog = ([n, f]) => { scene.fog.near = n; scene.fog.far = f; };
+let FOG_RIDE = [scene.fog.near, scene.fog.far], FOG_SUMMIT = [260, 1100];
+
+// nothing past the fog can be seen, so the camera stops drawing there too (the sky dome shrinks to fit)
+const setFog = ([n, f]) => {
+  scene.fog.near = n; scene.fog.far = f;
+  camera.far = Math.min(1600, f * 1.2 + 40); camera.updateProjectionMatrix();
+  sky.scale.setScalar(Math.min(1, (camera.far * 0.92) / 800));
+};
+// light, haze, fog and sky for a mountain's theme
+function applyTheme(th) {
+  HAZE.set(th.haze); scene.fog.color.copy(HAZE);
+  hemi.color.set(th.hemi[0]); hemi.groundColor.set(th.hemi[1]); hemi.intensity = th.hemi[2];
+  sun.color.set(th.sun[0]); sun.intensity = th.sun[1];
+  T.paintSky(sky, th);
+  FOG_RIDE = th.fog; FOG_SUMMIT = th.summitFog || [260, 1100];
+  setFog(G.state === 'hub' ? FOG_SUMMIT : FOG_RIDE);
+}
+setFog(FOG_RIDE);
 function enterHub() {
   G.state = 'hub';
   setFog(FOG_SUMMIT);
@@ -263,7 +290,15 @@ function stepHub(h) {
 }
 function showMountains() {
   G.state = 'menu';
-  hud.showMountains(MOUNTAINS, save.coins, { pick: () => hud.fadeThrough(enterHub), back: showMenu });
+  hud.showMountains(MOUNTAINS, save.coins, {
+    pick: (i) => hud.fadeThrough(() => {
+      const m = MOUNTAINS[i];
+      // drop onto that mountain's summit: load its newest open route underneath it
+      if (m !== MTN) selectRoute([...m.routes].reverse().find((id, j, a) => routeOpen(m, a.length - 1 - j)) || m.routes[0]);
+      enterHub();
+    }),
+    back: showMenu,
+  }, MOUNTAINS.map((m, i) => mountainOpen(i)));
 }
 
 function showMenu() {
@@ -328,6 +363,8 @@ function stepRide(h) {
     else if (e.type === 'bump') audio.bump();
     else if (e.type === 'rail') audio.rail();
     else if (e.type === 'scrape') audio.scrape();
+    else if (e.type === 'root') audio.root();
+    else if (e.type === 'splash') { audio.splash(e.speed); G.splash = 0.6; }
   }
   bike.events.length = 0;
   if (bike.crashed) { startCrash(); return; }
@@ -462,7 +499,11 @@ function botLine(s, la) {
     if (p) return p.d;
   }
   for (const f of ROUTE.features) {
-    if (f.type === 'garden' && s + la >= f.s - 3 && s <= f.s + f.len) return T.gardenLine(f, Math.min(f.s + f.len, Math.max(f.s, s + la * 0.4)));
+    if ((f.type === 'garden' || f.type === 'roots') && s + la >= f.s - 3 && s <= f.s + f.len) return T.gardenLine(f, Math.min(f.s + f.len, Math.max(f.s, s + la * 0.4)));
+    if (f.type === 'mud' && f.d0 !== undefined && s + la >= f.s - 6 && s <= f.s + f.len) {
+      const hw = T.hwAt(f.s);
+      return f.d0 > -hw + 0.5 ? (-hw + f.d0) / 2 : (f.d1 + hw) / 2; // the dry strip beside the mud
+    }
     if (f.type === 'boulder' && s > f.s - f.r - la - 20 && s < f.s + f.r + 1) return f.d + (f.d > 0 ? -1 : 1) * (f.r + 2.2);
     if (f.type === 'log' && !f.full && s > f.s - la - 12 && s < f.s + 1) return f.side > 0 ? -T.hwAt(f.s) + 1.3 : T.hwAt(f.s) - 1.3;
   }

@@ -16,6 +16,10 @@ export const P = {
   sideHold: 4,       // tyres resist this much sideways pull from camber before sliding, m/s²
   sandDrag: 2.2,     // extra slow-down in loose sand, m/s²
   roughDrag: 4.5,    // extra slow-down rattling through a rock garden, m/s²
+  mudDrag: 2.6,      // extra slow-down ploughing through mud, m/s²
+  waterDrag: 6.5,    // extra slow-down splashing through a stream, m/s²
+  rootKnock: 0.09,   // each root you ride over off the clean line knocks the front wheel up to this much, rad
+  rootEvery: 1.1,    // a knock about every this many metres on a root bed
   logCrash: 9,       // hitting a log faster than this is a crash, m/s
   lipBreak: 12,      // hitting a cliff-edge rock lip faster than this (sideways, m/s) sends you over
   lipScrape: 3,      // speed lost per second while scraping along the lip, 1/s
@@ -71,7 +75,7 @@ export class Bike {
     this.pitchVel = 0;
     this.lean = 0; this.steerSm = 0; this.yawRate = 0;
     this.bars = 0;
-    this.surfGrip = 1; this.rough = 0; this.maxGap = 0;
+    this.surfGrip = 1; this.rough = 0; this.mud = 0; this.water = 0; this.roots = 0; this.rootRun = 0; this.maxGap = 0;
     this.stability = this.stability ?? 0; // Stability upgrade level (no garage yet)
     this.airborne = false; this.airTime = 0; this.gap = 0;
     this.crashed = null; this.overLip = false;
@@ -214,7 +218,8 @@ export class Bike {
 
   stepGround(dt, inp) {
     surfaceAt(this.pos.x, this.pos.z, _surf);
-    this.surfGrip = _surf.grip; this.rough = _surf.rough;
+    if (_surf.water && !this.water && this.speed > 3) this.events.push({ type: 'splash', speed: this.speed });
+    this.surfGrip = _surf.grip; this.rough = _surf.rough; this.mud = _surf.mud; this.water = _surf.water; this.roots = _surf.roots;
     // sample the ground just behind the contact so a lip or ledge ahead never tilts the frame
     groundN(this.pos.x - this.fwdX() * 0.1, this.pos.z - this.fwdZ() * 0.1, _n);
     _f.set(this.fwdX(), 0, this.fwdZ());
@@ -247,10 +252,22 @@ export class Bike {
     }
     if (inp.pedal) vf += P.accel * clamp(1 - vf / P.pedalTop, 0, 1) * dt;
     if (inp.brake) { const d = P.brake * dt; vf = Math.abs(vf) <= d ? 0 : vf - Math.sign(vf) * d; }
-    const res = (P.roll + P.drag * vf * vf + P.sandDrag * (1 - this.surfGrip) + P.roughDrag * this.rough) * dt;
+    const res = (P.roll + P.drag * vf * vf + P.sandDrag * (1 - this.surfGrip) + P.roughDrag * this.rough + P.mudDrag * this.mud + P.waterDrag * this.water) * dt;
     vf -= Math.sign(vf) * Math.min(Math.abs(vf), res);
     vr *= Math.exp(-P.grip * this.surfGrip * dt);
 
+    // roots knock the front wheel this way and that (the same twist a landing gives, much smaller):
+    // the faster you hit them the harder they kick. Which way is fixed by where you are, so runs repeat.
+    if (this.roots && Math.abs(vf) > 4) {
+      this.rootRun += Math.abs(vf) * dt;
+      if (this.rootRun > P.rootEvery) {
+        this.rootRun = 0;
+        const h = Math.sin(this.pos.x * 12.9898 + this.pos.z * 78.233) * 43758.5453, r = h - Math.floor(h);
+        const kick = P.rootKnock * (0.5 + 0.5 * Math.min(1, Math.abs(vf) / 16)) * (0.6 + 0.4 * r);
+        this.bars = clamp(this.bars + (r < 0.5 ? -1 : 1) * kick, -P.barsMax, P.barsMax);
+        this.events.push({ type: 'root' });
+      }
+    } else this.rootRun = 0;
     // front wheel knocked sideways by a bad landing
     if (this.bars !== 0) {
       const counter = this.steerSm * this.bars < 0 ? Math.abs(this.steerSm) : 0;
@@ -344,7 +361,7 @@ export class Bike {
   }
 
   stepAir(dt, inp) {
-    this.rough = 0;
+    this.rough = 0; this.mud = 0; this.roots = 0; this.water = 0;
     const sp = this.speed;
     this.vel.y -= P.gAir * dt;
     this.vel.multiplyScalar(1 - P.drag * sp * dt);

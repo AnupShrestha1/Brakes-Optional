@@ -201,11 +201,11 @@ export class Hud {
   }
 
   // pick a mountain: open ones take you to their summit, locked ones say what opens them
-  showMountains(mountains, coins, cbs) {
+  showMountains(mountains, coins, cbs, openList) {
     const peaks = ([c1, c2, c3]) => `<svg width="64" height="44" viewBox="0 0 64 44" aria-hidden="true"><polygon points="0,44 22,8 40,44" fill="${c1}"/><polygon points="22,8 40,44 30,44" fill="${c2}"/><polygon points="26,44 46,16 64,44" fill="${c3}"/><polygon points="46,16 64,44 54,44" fill="${c2}"/></svg>`;
     const lock = '<svg class="lock" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
     const cards = mountains.map((m, i) => {
-      const open = !m.need;
+      const open = openList ? openList[i] : !m.need;
       const tag = open ? `Open · ${m.routes.length} routes` : `Locked · ${m.need}`;
       return `<button class="mcard${open ? '' : ' locked'}" data-i="${i}"${open ? '' : ' disabled'}><span class="mcin">${peaks(m.colors)}<span class="mtxt"><span class="mtag">${open ? '' : lock}${tag}</span><span class="mname">${m.name}</span></span></span></button>`;
     }).join('');

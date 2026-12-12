@@ -188,6 +188,8 @@ export const audio = {
     if (big) for (let i = 0; i < 4; i++) tone({ type: 'square', f: 1300 + Math.random() * 1800, dur: 0.03, vol: 0.025, at: 0.03 + i * 0.03 });
   },
   bump() { tone({ type: 'sine', f: 170, f2: 60, dur: 0.12, vol: 0.25 }); noise({ dur: 0.08, vol: 0.12, f: 900 }); },
+  root() { tone({ type: 'sine', f: 120, f2: 70, dur: 0.07, vol: 0.12 }); noise({ dur: 0.04, vol: 0.05, f: 700 }); },
+  splash(speed) { const v = Math.min(1, speed / 20); noise({ dur: 0.5, vol: 0.1 + 0.12 * v, type: 'bandpass', f: 2400, f2: 900, q: 0.8 }); noise({ dur: 0.25, vol: 0.08 * v, f: 500 }); },
   scrape() { if (scrapeT > 0) return; scrapeT = 0.12; noise({ dur: 0.14, vol: 0.12, type: 'bandpass', f: 1500 + Math.random() * 800, q: 2 }); },
   rail() { if (railT > 0) return; railT = 0.18; tone({ type: 'square', f: 300, f2: 240, dur: 0.12, vol: 0.05 }); noise({ dur: 0.08, vol: 0.08, type: 'bandpass', f: 900, q: 3 }); },
   crash() {

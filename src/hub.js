@@ -12,8 +12,21 @@ const SPREAD = 1.45;     // angle between neighbouring gates, rad (the open one 
 const MEDAL = { gold: '#FFC83D', silver: '#C7CDD3', bronze: '#D0814A' };
 
 export class Hub {
-  constructor(scene, mountain) {
+  constructor(scene, mountain, theme) {
     Object.assign(this, { x: HUB.x, y: HUB.y, z: HUB.z, r: HUB.r });
+    this.setMountain(scene, mountain, theme);
+  }
+
+  // (re)build the summit for a mountain: its gates, and ground and rocks in its theme's colours
+  setMountain(scene, mountain, theme) {
+    if (this.group) {
+      scene.remove(this.group);
+      this.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.map) o.material.map.dispose(); });
+    }
+    this.group = new THREE.Group();
+    scene.add(this.group);
+    scene = this.group;
+    this.theme = theme.hub;
     // the first route's gate faces straight down the mountain (angle 0 = toward -z),
     // the rest fan out to either side of it
     this.gates = mountain.routes.map((id, i) => ({
@@ -24,6 +37,7 @@ export class Hub {
     this.banners = [];
     this.buildGround(scene);
     this.buildRim(scene);
+    if (theme.hub.trees) this.buildTrees(scene, theme);
     for (const g of this.gates) this.buildGate(scene, g);
   }
 
@@ -66,7 +80,7 @@ export class Hub {
       });
     });
     const pos = [], col = [], c = new THREE.Color(), n = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
-    const top = [new THREE.Color('#DCA06A'), new THREE.Color('#D3935D'), new THREE.Color('#E2AB76')];
+    const top = this.theme.top.map((h) => new THREE.Color(h)), face = this.theme.face.map((h) => new THREE.Color(h));
     const tri = (a, b, d) => {
       e1.subVectors(b, a); e2.subVectors(d, a); n.crossVectors(e1, e2).normalize();
       if (n.y < 0) { const t = b; b = d; d = t; n.negate(); }
@@ -75,7 +89,7 @@ export class Hub {
       else {
         // rock faces: darker and redder the steeper and lower they are
         const steep = 1 - n.y, low = Math.min(1, -yAvg / 70);
-        c.set('#C4743F').lerp(new THREE.Color('#8E4524'), Math.min(1, steep * 0.9 + low * 0.3));
+        c.copy(face[0]).lerp(face[1], Math.min(1, steep * 0.9 + low * 0.3));
         c.offsetHSL(0, 0, (rand() - 0.5) * 0.05);
       }
       for (const v of [a, b, d]) { pos.push(v.x, v.y, v.z); col.push(c.r, c.g, c.b); }
@@ -118,7 +132,7 @@ export class Hub {
     }
     const mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ flatShading: true }), list.length);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3();
-    const cols = ['#A85A33', '#B8693D', '#94502E', '#C27A49'].map((h) => new THREE.Color(h));
+    const cols = this.theme.rim.map((h) => new THREE.Color(h));
     list.forEach((b, i) => {
       p.set(this.x + Math.sin(b.a) * b.r, this.y + b.s * 0.25, this.z - Math.cos(b.a) * b.r);
       q.setFromEuler(e.set(rand() * 3, rand() * 6, rand() * 3));
@@ -127,6 +141,34 @@ export class Hub {
     });
     mesh.castShadow = true; mesh.receiveShadow = true;
     scene.add(mesh);
+  }
+
+  // a ring of tall jungle trees just below the rim, so the summit sits in a clearing
+  buildTrees(scene, theme) {
+    const rand = rng(57), T = HUB.top, list = [];
+    // the slope just below the plain (matches the first rings in buildGround)
+    const yAt = (r) => (r < T + 3 ? -4 * (r - T) / 3 : r < T + 9 ? -4 - 8 * (r - T - 3) / 6 : -12 - 14 * Math.min(1, (r - T - 9) / 9));
+    for (let i = 0; i < 70; i++) {
+      const a = rand() * Math.PI * 2;
+      // keep the view through each gate open
+      if (this.gates.some((g) => Math.abs(Math.atan2(Math.sin(a - g.a), Math.cos(a - g.a))) < 0.3)) continue;
+      const r = T + 1.5 + rand() * 14;
+      list.push({ a, r, y: yAt(r), h: 9 + rand() * 8 });
+    }
+    const tr = theme.trees, green = tr.crowns.map((h) => new THREE.Color(h));
+    const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18, 0.34, 1, 5), new THREE.MeshLambertMaterial({ color: tr.trunk, flatShading: true }), list.length);
+    const crown = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ flatShading: true }), list.length);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3();
+    list.forEach((t, i) => {
+      const x = this.x + Math.sin(t.a) * t.r, z = this.z - Math.cos(t.a) * t.r, y = this.y + t.y;
+      q.setFromEuler(e.set(0, rand() * 6, 0));
+      m4.compose(p.set(x, y + t.h * 0.45, z), q, sc.set(1, t.h * 0.9, 1)); trunk.setMatrixAt(i, m4);
+      const w = t.h * (0.33 + rand() * 0.1);
+      m4.compose(p.set(x, y + t.h * 0.92, z), q, sc.set(w, t.h * 0.16, w)); crown.setMatrixAt(i, m4);
+      crown.setColorAt(i, green[i % green.length]);
+    });
+    trunk.castShadow = true; crown.castShadow = true;
+    scene.add(trunk, crown);
   }
 
   buildGate(scene, g) {
