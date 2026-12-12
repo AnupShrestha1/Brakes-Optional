@@ -265,9 +265,10 @@ export class Hud {
       <div class="mtn">
         <div class="mtop"><h2>Mountains</h2><div class="panel wallet">${COIN_SVG(26)}<span>${coins.toLocaleString()}</span></div></div>
         <div class="mgrid">${cards}</div>
-        <div><button class="btn ghost back">Back</button></div>
+        <div class="mbtns"><button class="btn ghost back">Back</button>${cbs.garage ? '<button class="btn ghost tog">Garage</button>' : ''}</div>
       </div>`);
     o.querySelectorAll('.mcard:not(.locked)').forEach((b) => (b.onclick = () => cbs.pick(+b.dataset.i)));
+    const tg = $('.tog', o); if (tg) tg.onclick = cbs.garage;
     $('.back', o).onclick = cbs.back;
     $('.mcard', o).focus({ preventScroll: true });
   }
@@ -308,9 +309,11 @@ export class Hud {
     const o = this.open(`<div class="pausebox panel"><h2>Paused</h2>
       <button class="btn primary resume">Resume</button>
       <button class="btn ghost restart">${cbs.restartLabel || 'Restart from checkpoint'}</button>
+      ${cbs.garage ? '<button class="btn ghost garage">Garage</button>' : ''}
       <button class="btn ghost menu">Main menu</button>
       ${cbs.ghost ? `<div class="pswitch">${switchBtn('ghost', 'Ghost of your best', cbs.ghostOn)}</div>` : ''}</div>`);
     $('.resume', o).onclick = cbs.resume; $('.restart', o).onclick = cbs.restart; $('.menu', o).onclick = cbs.menu;
+    const gb = $('.garage', o); if (gb) gb.onclick = cbs.garage;
     const g = $('.sw-ghost', o);
     if (g) g.onclick = () => { const on = g.getAttribute('aria-pressed') !== 'true'; g.setAttribute('aria-pressed', on); cbs.ghost(on); };
   }

@@ -337,8 +337,9 @@ function stepHub(h) {
   }
   bike.events.length = 0;
 }
-function showGarage() {
+function showGarage(back = showMenu) {
   G.state = 'menu';
+  garageBack = back;
   const ridden = bikeById(GAR.bike);
   hud.showGarage({
     coins: save.coins,
@@ -356,7 +357,7 @@ function showGarage() {
         if (save.coins < f.price) return;
         save.coins -= f.price; GAR.outfits.push(id); audio.coin(3);
       }
-      GAR.outfit = id; applyGarage(); persist(); showGarage();
+      GAR.outfit = id; applyGarage(); persist(); showGarage(garageBack);
     },
     bike: (id) => {
       const b = bikeById(id);
@@ -364,17 +365,18 @@ function showGarage() {
         if (save.coins < b.price) return;
         save.coins -= b.price; GAR.bikes.push(id); audio.finish();
       }
-      GAR.bike = id; applyGarage(); persist(); showGarage();
+      GAR.bike = id; applyGarage(); persist(); showGarage(garageBack);
     },
     upgrade: (k) => {
       const lv = GAR.levels[k], price = PRICES[lv];
       if (lv >= MAX_LEVEL || save.coins < price) return;
       save.coins -= price; GAR.levels[k] = lv + 1; audio.coin(3);
-      applyGarage(); persist(); showGarage();
+      applyGarage(); persist(); showGarage(garageBack);
     },
-    back: showMenu,
+    back: () => garageBack(),
   });
 }
+let garageBack = showMenu;
 function showMountains() {
   G.state = 'menu';
   hud.showMountains(MOUNTAINS, save.coins, {
@@ -385,6 +387,7 @@ function showMountains() {
       enterHub();
     }),
     back: showMenu,
+    garage: () => showGarage(showMountains),
   }, MOUNTAINS.map((m, i) => mountainOpen(i)), MOUNTAINS.map((m) => m.routes && {
     done: m.routes.filter((id) => routeSave(id).done).length,
     golds: m.routes.reduce((a, id) => a + routeSave(id).best.filter((b) => b && b.medal === 'gold').length, 0),
@@ -401,7 +404,7 @@ function showMenu() {
   if (bike.hub || bike.crashed || bike.s > 3) { setFog(FOG_RIDE); bike.spawn(1.5); model.rag = null; rider.rag = null; model.updateRiding(bike, 0); rider.poseFromBike(bike, model, 1); camState.init = false; camState.glide = false; }
   hud.showMain({
     play: showMountains,
-    garage: showGarage,
+    garage: () => showGarage(showMenu),
     controls: () => hud.showControls(showMenu),
     sound: (on) => { save.sound = on; audio.setSound(on); audio.toggle(on); persist(); },
     music: (on) => { save.music = on; audio.setMusic(on); audio.toggle(on); persist(); },
@@ -416,6 +419,7 @@ input.onPause = () => {
     hud.showPause({
       resume: () => { G.state = 'hub'; hud.showHub(ROUTE.mountain, false); platform.gameplayStart(); },
       restartLabel: 'Mountains', restart: showMountains,
+      garage: () => showGarage(() => hud.fadeThrough(enterHub)),
       menu: showMenu,
     });
   } else if (G.state === 'ride' || G.state === 'crashing') {

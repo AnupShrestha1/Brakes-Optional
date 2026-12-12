@@ -263,3 +263,4 @@ body.touch .hubtag { top: 110px; font-size: 13px; padding: 7px 12px 9px; }
 .goutfit[disabled] { opacity: .5; cursor: default; }
 .goutfit:not([disabled]):hover { background: var(--lift); }
 .goutfit.worn[disabled] { opacity: 1; }
+.mbtns { display: flex; gap: 12px; flex-wrap: wrap; }
