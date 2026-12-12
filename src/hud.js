@@ -184,6 +184,7 @@ export class Hud {
         <h1 class="logo"><span>Brakes</span><span>Optional</span></h1>
         <nav class="steps">
           <button class="btn primary big play">Play</button>
+          <button class="btn ghost big garage">Garage</button>
           <button class="btn ghost big controls">Controls</button>
         </nav>
         <div class="switches">
@@ -193,11 +194,44 @@ export class Hud {
       </div>`, 'title-bg');
     $('.play', o).onclick = cbs.play;
     $('.controls', o).onclick = cbs.controls;
+    $('.garage', o).onclick = cbs.garage;
     for (const k of ['sound', 'music']) {
       const b = $(`.sw-${k}`, o);
       b.onclick = () => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); cbs[k](on); };
     }
     $('.play', o).focus({ preventScroll: true });
+  }
+
+  // the garage: bikes along the top (ride one you own, buy one that's on sale), upgrades below.
+  // d = { coins, bikes: [{ id, name, paint, blurb, state: 'riding'|'owned'|'sale'|'locked', price, need }],
+  //       stats: [{ key, name, desc, level, base, max, price }] }; cbs = { bike(id), upgrade(key), back }
+  showGarage(d, cbs) {
+    const icon = ([a, b]) => `<svg width="72" height="44" viewBox="0 0 72 44" aria-hidden="true"><circle cx="15" cy="30" r="11" fill="none" stroke="#1A100B" stroke-width="4"/><circle cx="57" cy="30" r="11" fill="none" stroke="#1A100B" stroke-width="4"/><polyline points="15,30 29,30 42,12 24,12 29,30" fill="none" stroke="${a}" stroke-width="5" stroke-linejoin="round"/><polyline points="42,12 57,30" fill="none" stroke="${b}" stroke-width="4.5"/><line x1="40" y1="7" x2="47" y2="7" stroke="#2B1A12" stroke-width="4"/><line x1="21" y1="9" x2="29" y2="9" stroke="#2B1A12" stroke-width="4"/></svg>`;
+    const lock = '<svg class="lock" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+    const tag = (b) => b.state === 'riding' ? 'Riding' : b.state === 'owned' ? 'Owned · tap to ride'
+      : b.state === 'sale' ? `${COIN_SVG(14)} ${b.price.toLocaleString()} · ${d.coins >= b.price ? 'tap to buy' : 'not enough coins'}` : `${lock} ${b.need}`;
+    const bikes = d.bikes.map((b) => {
+      const can = b.state === 'owned' || (b.state === 'sale' && d.coins >= b.price);
+      return `<button class="mcard gbike ${b.state}${b.state === 'locked' || (b.state === 'sale' && !can) ? ' locked' : ''}" data-id="${b.id}"${can ? '' : ' disabled'}><span class="mcin">${icon(b.paint)}<span class="mtxt"><span class="mtag">${tag(b)}</span><span class="mname">${b.name}</span><span class="gblurb">${b.blurb}</span></span></span></button>`;
+    }).join('');
+    const stats = d.stats.map((t) => {
+      const pips = Array.from({ length: t.max }, (_, i) => `<i class="pip${i < t.level ? ' on' : ''}"></i>`).join('');
+      const maxed = t.level >= t.max, can = !maxed && d.coins >= t.price;
+      return `<div class="gstat panel"><div class="gsname"><b>${t.name}${t.base ? ` <span class="gbase">+${t.base} bike</span>` : ''}</b><span class="small muted">${t.desc}</span></div>
+        <div class="pips" aria-label="level ${t.level} of ${t.max}">${pips}</div>
+        <button class="btn ${can ? 'primary' : 'ghost'} gup" data-k="${t.key}"${can ? '' : ' disabled'}>${maxed ? 'Maxed' : `${COIN_SVG(18)} ${t.price.toLocaleString()}`}</button></div>`;
+    }).join('');
+    const o = this.open(`
+      <div class="mtn garage">
+        <div class="mtop"><h2>Garage</h2><div class="panel wallet">${COIN_SVG(26)}<span>${d.coins.toLocaleString()}</span></div></div>
+        <div class="mgrid">${bikes}</div>
+        <div class="gstats">${stats}</div>
+        <div><button class="btn ghost back">Back</button></div>
+      </div>`);
+    o.querySelectorAll('.gbike:not([disabled])').forEach((b) => (b.onclick = () => cbs.bike(b.dataset.id)));
+    o.querySelectorAll('.gup:not([disabled])').forEach((b) => (b.onclick = () => cbs.upgrade(b.dataset.k)));
+    $('.back', o).onclick = cbs.back;
+    $('.back', o).focus({ preventScroll: true });
   }
 
   // pick a mountain: open ones take you to their summit, locked ones say what opens them

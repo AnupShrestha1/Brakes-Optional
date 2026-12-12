@@ -4,7 +4,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { ROUTE, ROUTES, MOUNTAINS, setRoute } from './route.js';
 import * as T from './terrain.js';
 import { Bike, P } from './bike.js';
-import { BikeModel } from './bikeModel.js';
+import { BikeModel, setPaint } from './bikeModel.js';
 import { Rider, J } from './rider.js';
 import { Input } from './input.js';
 import { Hud } from './hud.js';
@@ -14,6 +14,7 @@ import { audio } from './audio.js';
 import { Hub, whenFontsReady } from './hub.js';
 import { themeOf } from './themes.js';
 import { Spray } from './fx.js';
+import { STATS, MAX_LEVEL, PRICES, BIKES, bikeById, garageOf, effectiveLevels, applyStats } from './garage.js';
 
 // CrazyGames: wait for the SDK (it preloads cloud saves), then report loading while the world builds
 await platform.init();
@@ -91,6 +92,13 @@ function watchFrameRate(dt) {
 const SAVE_KEY = 'bo-slice-v1';
 const save = Object.assign({ best: [], unlocked: 0, rides: 0, coins: 0 }, JSON.parse(platform.load(SAVE_KEY) || '{}'));
 const persist = () => platform.store(SAVE_KEY, JSON.stringify(save));
+// the garage: upgrades and the bike you ride set the physics and the paint
+const GAR = garageOf(save);
+function applyGarage() {
+  applyStats(P, bike, effectiveLevels(GAR));
+  setPaint(...bikeById(GAR.bike).paint);
+}
+applyGarage();
 // best times are kept per stretch: when the checkpoints move, the old ones no longer fit (coins stay)
 // progress is kept per route: best time per stretch, furthest checkpoint reached, and whether it was finished
 if (!save.routes) {
@@ -307,6 +315,35 @@ function stepHub(h) {
   }
   bike.events.length = 0;
 }
+function showGarage() {
+  G.state = 'menu';
+  const ridden = bikeById(GAR.bike);
+  hud.showGarage({
+    coins: save.coins,
+    bikes: BIKES.map((b) => {
+      const mi = MOUNTAINS.findIndex((m) => m.name === b.mountain);
+      const state = GAR.bike === b.id ? 'riding' : GAR.bikes.includes(b.id) ? 'owned' : (!b.mountain || mountainOpen(mi)) ? 'sale' : 'locked';
+      return { ...b, state, need: `Open ${b.mountain}` };
+    }),
+    stats: STATS.map((t) => ({ ...t, level: GAR.levels[t.key], base: ridden.base, max: MAX_LEVEL, price: PRICES[GAR.levels[t.key]] })),
+  }, {
+    bike: (id) => {
+      const b = bikeById(id);
+      if (!GAR.bikes.includes(id)) {
+        if (save.coins < b.price) return;
+        save.coins -= b.price; GAR.bikes.push(id); audio.finish();
+      }
+      GAR.bike = id; applyGarage(); persist(); showGarage();
+    },
+    upgrade: (k) => {
+      const lv = GAR.levels[k], price = PRICES[lv];
+      if (lv >= MAX_LEVEL || save.coins < price) return;
+      save.coins -= price; GAR.levels[k] = lv + 1; audio.coin(3);
+      applyGarage(); persist(); showGarage();
+    },
+    back: showMenu,
+  });
+}
 function showMountains() {
   G.state = 'menu';
   hud.showMountains(MOUNTAINS, save.coins, {
@@ -328,6 +365,7 @@ function showMenu() {
   if (bike.hub || bike.crashed || bike.s > 3) { setFog(FOG_RIDE); bike.spawn(1.5); model.rag = null; rider.rag = null; model.updateRiding(bike, 0); rider.poseFromBike(bike, model, 1); camState.init = false; camState.glide = false; }
   hud.showMain({
     play: showMountains,
+    garage: showGarage,
     controls: () => hud.showControls(showMenu),
     sound: (on) => { save.sound = on; audio.setSound(on); audio.toggle(on); persist(); },
     music: (on) => { save.music = on; audio.setMusic(on); audio.toggle(on); persist(); },
@@ -582,7 +620,8 @@ function botInput() {
 window.__bo = {
   G, bike, rider, save, T, get ROUTE() { return ROUTE; }, renderer, scene, camera, coins, platform, spray, splashBurst, perf,
   botTop: 14, botMax: 24,
-  bot(on = true) { input.override = on ? botInput : null; },
+  // the bots always ride the stock bike, so medal times are set for it
+  bot(on = true) { input.override = on ? botInput : null; if (on) applyStats(P, bike, { speed: 0, control: 0, stability: 0 }); else applyGarage(); },
   drive(fn) { input.override = fn; }, // custom test driver: fn() returns { steer, pedal, brake }
   start(cp = 0) { spawnAt(cp); },
   hub, summit() { enterHub(); }, mountains() { showMountains(); },

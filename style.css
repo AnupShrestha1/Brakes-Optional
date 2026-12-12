@@ -222,3 +222,26 @@ body.touch .hubtag { top: 110px; font-size: 13px; padding: 7px 12px 9px; }
 .mcard.locked .mcin { background: #3A2A20; color: #C9B29A; }
 .mcard.locked .mtag { color: #A8927E; }
 .mcard.locked svg:not(.lock) { opacity: .55; }
+
+/* garage */
+.garage .mgrid { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.gbike .mtxt { gap: 4px; }
+.gblurb { font: 500 13px/1.3 Barlow, sans-serif; color: var(--muted); }
+.gbike.riding { background: var(--gold); }
+.gbike.locked .mtag svg { vertical-align: -2px; }
+.mtag svg { flex: none; }
+.gstats { display: flex; flex-direction: column; gap: 10px; }
+.gstat { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 18px; padding: 12px 14px 12px 18px; }
+.gsname { display: flex; flex-direction: column; gap: 4px; }
+.gsname b { font: italic 800 26px/1 'Barlow Condensed', sans-serif; text-transform: uppercase; }
+.gbase { font: 700 12px/1 Barlow, sans-serif; letter-spacing: .1em; color: var(--gold); vertical-align: 4px; }
+.pips { display: flex; gap: 6px; }
+.pip { width: 22px; height: 22px; clip-path: var(--hex); background: #5A4638; }
+.pip.on { background: var(--orange); }
+.gup { min-width: 120px; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 22px; }
+.gup[disabled] { opacity: .55; cursor: default; }
+.gup[disabled]:active { transform: none; }
+@media (max-width: 640px) {
+  .gstat { grid-template-columns: 1fr auto; }
+  .gstat .gup { grid-column: 1 / -1; }
+}

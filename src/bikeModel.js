@@ -9,6 +9,8 @@ const M = { frame: mat('#B5532F'), dark: mat('#7D3A22'), tire: mat('#1A100B'), r
 const BOX = new THREE.BoxGeometry(1, 1, 1);
 const Y = new THREE.Vector3(0, 1, 0);
 
+// repaint the bike (frame colour, and the darker stays and cranks)
+export function setPaint(frame, dark) { M.frame.color.set(frame); M.dark.color.set(dark); }
 export const PIVOT = new THREE.Vector3(0, 0.74, 0.34);   // steering pivot (head tube)
 export const BAR_END = new THREE.Vector3(0.33, 0.27, 0.02); // left bar end, relative to pivot
 export const BB = new THREE.Vector3(0, 0.3, -0.08);
