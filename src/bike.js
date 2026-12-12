@@ -2,7 +2,7 @@
 // limited air control, landing judgement (clean / front-wheel twist / crash).
 
 import * as THREE from '../vendor/three.module.min.js';
-import { groundH, groundN, pathX, pathHeading, lateral, obstaclesNear, surfaceAt, logs, LOG_R, BERM_IN, hwAt, cliffAt, gapAt, trailBase, structures } from './terrain.js';
+import { groundH, groundN, pathX, pathHeading, lateral, obstaclesNear, surfaceAt, logs, LOG_R, BERM_IN, hwAt, cliffAt, gapAt, trailBase, structures, windAt } from './terrain.js';
 
 export const P = {
   g: 9.8,
@@ -76,6 +76,7 @@ export class Bike {
     this.lean = 0; this.steerSm = 0; this.yawRate = 0;
     this.bars = 0;
     this.surfGrip = 1; this.rough = 0; this.mud = 0; this.water = 0; this.roots = 0; this.rootRun = 0; this.maxGap = 0;
+    this.windT = 0; this.gust = 0;
     this.stability = this.stability ?? 0; // Stability upgrade level (no garage yet)
     this.airborne = false; this.airTime = 0; this.gap = 0;
     this.crashed = null; this.overLip = false;
@@ -256,6 +257,12 @@ export class Bike {
     vf -= Math.sign(vf) * Math.min(Math.abs(vf), res);
     vr *= Math.exp(-P.grip * this.surfGrip * dt);
 
+    // wind gusts on exposed edges swing the bike's heading one way or the other (steer against them).
+    // The gusts follow the ride clock, so a run repeats exactly.
+    this.windT += dt;
+    const wt = this.windT;
+    this.gust = windAt(this.s) * Math.sin(0.8 * wt + 2.2 * Math.sin(0.31 * wt)) * (0.55 + 0.45 * Math.sin(0.13 * wt + 1));
+    if (this.gust !== 0 && Math.abs(vf) > 2) this.psi += (this.gust / Math.max(Math.abs(vf), 6)) * dt;
     // roots knock the front wheel this way and that (the same twist a landing gives, much smaller):
     // the faster you hit them the harder they kick. Which way is fixed by where you are, so runs repeat.
     if (this.roots && Math.abs(vf) > 4) {

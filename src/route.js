@@ -8,6 +8,7 @@ import ROCKY_3 from './rocky3.js';
 import JUNGLE_1 from './jungle1.js';
 import JUNGLE_2 from './jungle2.js';
 import JUNGLE_3 from './jungle3.js';
+import CLIFFS_1 from './cliffs1.js';
 
 // the same for every route
 const SHARED = {
@@ -20,18 +21,18 @@ const SHARED = {
 };
 
 export const ROUTES = {};
-for (const r of [ROCKY_1, ROCKY_2, ROCKY_3, JUNGLE_1, JUNGLE_2, JUNGLE_3]) ROUTES[r.id] = { ...SHARED, ...r };
+for (const r of [ROCKY_1, ROCKY_2, ROCKY_3, JUNGLE_1, JUNGLE_2, JUNGLE_3, CLIFFS_1]) ROUTES[r.id] = { ...SHARED, ...r };
 
 export let ROUTE = ROUTES['rocky-1'];
 export function setRoute(id) { ROUTE = ROUTES[id]; }
 
 // Mountains (chapters) and their routes (levels), each route harder than the one before.
 // Finishing a route opens the next one's gate; finish every route on a mountain to open the next mountain.
-// Cliffs and Snow have no routes yet.
+// Snow has no routes yet.
 export const MOUNTAINS = [
   { name: 'Rocky', colors: ['#C56F3E', '#8E4524', '#E09A64'], routes: ['rocky-1', 'rocky-2', 'rocky-3'] },
   { name: 'Jungle', need: 'Finish Rocky', colors: ['#4E6B3A', '#33472A', '#5E7A48'], routes: ['jungle-1', 'jungle-2', 'jungle-3'] },
-  { name: 'Cliffs', need: 'Finish Jungle', colors: ['#7A6E66', '#554B45', '#8E827A'] },
+  { name: 'Cliffs', need: 'Finish Jungle', colors: ['#8A8F94', '#5A5F64', '#A8ACAF'], routes: ['cliffs-1'] },
   { name: 'Snow', need: 'Finish Cliffs', colors: ['#8C949C', '#646B72', '#A3ABB3'] },
 ];
 

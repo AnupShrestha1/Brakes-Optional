@@ -510,9 +510,14 @@ function surfaceFx(dt) {
   const rx = bike.pos.x - fx * 0.55, rz = bike.pos.z - fz * 0.55; // the back wheel
   if (bike.water) spray.burst(rx, bike.pos.y + 0.15, rz, fx * sp * 0.2, 1.5 + sp * 0.12, fz * sp * 0.2, 6, '#D4ECF0', 1.6, 0.5);
   else if (bike.mud && sp > 6) spray.burst(rx, bike.pos.y + 0.3, rz, -fx * sp * 0.15, 2 + sp * 0.1, -fz * sp * 0.15, 3, '#3E2A1C', 1.2, 0.55);
+  // wind: pale streaks blowing across the trail ahead
+  if (Math.abs(bike.gust) > 1) {
+    const g = bike.gust, ax = bike.pos.x + fx * 6 - fz * -Math.sign(g) * 5, az = bike.pos.z + fz * 6 + fx * -Math.sign(g) * 5;
+    spray.burst(ax, bike.pos.y + 1 + Math.random() * 2, az, fx * sp * 0.9 - fz * g * 3, 0.5, fz * sp * 0.9 + fx * g * 3, 2, '#F4F7FA', 0.6, 0.6);
+  }
   // the first time you meet each jungle surface, a quick word about it
   const hints = save.hints || (save.hints = {});
-  for (const [k, on, text] of [['roots', bike.roots, 'Roots! Stay on the clean line'], ['mud', bike.mud, 'Mud slows you down'], ['water', bike.water, 'Splash! Streams cost speed']]) {
+  for (const [k, on, text] of [['roots', bike.roots, 'Roots! Stay on the clean line'], ['mud', bike.mud, 'Mud slows you down'], ['water', bike.water, 'Splash! Streams cost speed'], ['wind', Math.abs(bike.gust) > 1.2, 'Wind! Steer against the gusts']]) {
     if (on && !hints[k]) { hints[k] = 1; hud.flash(text, 2600); persist(); }
   }
 }

@@ -63,6 +63,37 @@ export const THEMES = {
     bushes: { count: 900, colors: ['#4C8A34', '#3D7A2B', '#5C9A3E', '#2F6A24'] },
     hub: { trees: true, top: ['#6A9E45', '#629640', '#72A64C'], face: ['#4A6A34', '#2F4424'], rim: ['#5E6A4C', '#6B7356', '#525C43', '#4D5740'] },
   },
+
+  // cliffs: pale granite high above the sea mist, wind-bent pines, exposed ridges with gusts, loose scree
+  cliffs: {
+    haze: '#CAD7DF', fog: [100, 420], summitFog: [260, 1100], skyTop: '#B9D3E6', skyHor: '#DCE5EB',
+    hemi: ['#F4F8FF', '#5C6670', 1.6], sun: ['#FFF4E0', 2.3],
+    hospital: 'Seaspray Infirmary', wallWord: 'granite',
+    pal: {
+      sand: ['#C9C2B6', '#C2BBAF', '#D0C9BD'],
+      loose: ['#E6E1D7', '#DDD7CB', '#ECE8DF'],
+      mud: ['#E6E1D7', '#DDD7CB', '#ECE8DF'],
+      gravel: ['#9E978C', '#948D82', '#A69F94'],
+      bed: ['#8A8F94', '#80858A'],
+      sandEdge: ['#A7A396', '#9F9B8E'],
+      ramp: ['#D6CFC3', '#D0C9BC'],
+      lip: '#8D877D',
+      rock: ['#8E9389', '#868B81', '#969B90', '#7F847A', '#8A8F85', '#92978C'],
+      cliff: ['#6E7378', '#62676C', '#787D82', '#5A5F64', '#696E73'],
+      green: ['#8DAA5A', '#7E9C4E', '#97B463'],
+    },
+    greenAmount: 0.5,
+    rocks: ['#8A8F94', '#7C8186', '#9A9FA3', '#6E7378', '#A3A7AA', '#80858A'],
+    boulders: ['#9A9FA3', '#8A8F94', '#A8ACAF'],
+    pebbles: ['#7C8186', '#9A9FA3', '#6E7378'],
+    arches: ['#8A8F94', '#7C8186', '#9A9FA3', '#6E7378'],
+    roots: ['#5B4A3E', '#4D3E33'],
+    water: '#5C8FB0',
+    rockCount: 620,
+    trees: { count: 420, near: 6, spread: 40, minUp: 0.55, h: [3, 7.5], style: 'pine', trunk: '#5B4A3E', crowns: ['#3E5E3A', '#4A6B44', '#355233', '#52744A'] },
+    bushes: { count: 500, colors: ['#8DAA5A', '#7E9C4E', '#A3B86E', '#97A866'] },
+    hub: { top: ['#9DB07A', '#94A872', '#A5B882'], face: ['#8A8F94', '#5A5F64'], rim: ['#9A9FA3', '#8A8F94', '#A8ACAF', '#7C8186'] },
+  },
 };
 
 export const themeOf = (route) => THEMES[route.theme || 'rocky'];

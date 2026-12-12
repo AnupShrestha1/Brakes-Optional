@@ -43,7 +43,7 @@ export const LOG_R = 0.3;
 // ---------- one route's world ----------
 // Everything below depends on the route. loadRoute() builds it and swaps the exported functions and
 // tables, so modules that import them always see the current route.
-export let W, pathX, pathSlope, pathKappa, pathHeading, footS, trailY, trailBase, hwAt, splitAt, cliffAt, gapAt, lateral, baseH, structures, structTop, groundH, groundN, gardenLine, surfaceAt, logs, obstacles, obstaclesNear, theme;
+export let W, pathX, pathSlope, pathKappa, pathHeading, footS, trailY, trailBase, hwAt, splitAt, cliffAt, gapAt, lateral, baseH, structures, structTop, groundH, groundN, gardenLine, surfaceAt, logs, obstacles, obstaclesNear, theme, windAt;
 
 function build(ROUTE) {
   const W = ROUTE.trailHalf;
@@ -238,6 +238,8 @@ function build(ROUTE) {
   const hwAt = (s) => sample(HW, s);
   const splitAt = (s) => sample(SPL, s);
   const cliffAt = (s, side) => sample(side > 0 ? CLR : CLL, s);
+  // how hard the wind can gust here: only on exposed ridges and cliff edges, on routes that have wind
+  const windAt = (s) => (ROUTE.wind ? ROUTE.wind * Math.max(sample(CLL, s), sample(CLR, s)) : 0);
   const gapAt = (s) => sample(GAP, s);
   const SPINE_H = 0.9; // the low mound between the two lines of a split
 
@@ -373,7 +375,7 @@ function build(ROUTE) {
   }
 
   // ---------- trail surfaces ----------
-  const SURF_TYPES = ['sand', 'garden', 'mud', 'roots', 'river'];
+  const SURF_TYPES = ['sand', 'garden', 'mud', 'roots', 'river', 'scree'];
   const SURF = ROUTE.features.filter((f) => SURF_TYPES.includes(f.type));
   const lined = (f) => f.type === 'garden' || f.type === 'roots'; // these have a clean line through them
   // the clean line through a rock garden, as a lateral offset from the trail centre
@@ -392,6 +394,7 @@ function build(ROUTE) {
       const d = lateral(x, z);
       if (!inPatch(f, s, d)) continue;
       if (f.type === 'sand') out.grip = 0.3; // still slides wide even with grippy tyres
+      else if (f.type === 'scree') { out.grip = Math.min(out.grip, 0.4); out.rough = Math.max(out.rough, 0.3); }
       else if (f.type === 'mud') { out.grip = Math.min(out.grip, 0.55); out.mud = 1; }
       else if (f.type === 'river') out.water = 1;
       else if (Math.abs(d - gardenLine(f, s)) > GARDEN_CLEAR) {
@@ -403,7 +406,8 @@ function build(ROUTE) {
   function surfaceKind(s, d) {
     for (const f of SURF) {
       if (!inPatch(f, s, d)) continue;
-      if (f.type === 'sand' || f.type === 'mud' || f.type === 'river') return f.type;
+      if (f.type === 'sand' || f.type === 'scree') return 'sand';
+      if (f.type === 'mud' || f.type === 'river') return f.type;
       return Math.abs(d - gardenLine(f, s)) > GARDEN_CLEAR ? f.type : null;
     }
     return null;
@@ -584,7 +588,7 @@ function build(ROUTE) {
 
     // faceted trees. 'round': a trunk and two stacked crowns. 'canopy': a tall bare trunk with a wide,
     // flat crown up top, planted close to the trail so the crowns close in overhead
-    const TR = TH.trees, canopy = TR.style === 'canopy';
+    const TR = TH.trees, canopy = TR.style === 'canopy', pine = TR.style === 'pine';
     const trees = [], n3 = new THREE.Vector3();
     for (let i = 0; i < TR.count; i++) {
       const s = -40 + rand() * (L + 160);
@@ -599,7 +603,7 @@ function build(ROUTE) {
       trees.push({ x, z, s, y, h: TR.h[0] + rand() * (TR.h[1] - TR.h[0]), rot: rand() * 6.28, lean: (rand() - 0.5) * 0.12 });
     }
     const trunkGeo = new THREE.CylinderGeometry(canopy ? 0.16 : 0.12, canopy ? 0.32 : 0.18, 1, 5);
-    const crownGeo = new THREE.IcosahedronGeometry(1, 0);
+    const crownGeo = pine ? new THREE.ConeGeometry(1, 1, 6) : new THREE.IcosahedronGeometry(1, 0);
     const greens = TR.crowns.map(C);
     instanced(scene, trunkGeo, new THREE.MeshLambertMaterial({ color: TR.trunk, flatShading: true }), trees, (t, i, m4) => {
       q.setFromEuler(e.set(t.lean, t.rot, -t.lean));
@@ -616,6 +620,10 @@ function build(ROUTE) {
         const w = t.h * (0.32 + (i % 3) * 0.05);
         if (k === 0) m4.compose(p.set(t.x, t.y + t.h * 0.9, t.z), q, sc.set(w, t.h * 0.16, w * 0.9));
         else m4.compose(p.set(t.x + 0.6, t.y + t.h * 1.0, t.z - 0.4), q, sc.set(w * 0.6, t.h * 0.13, w * 0.6));
+      } else if (pine) {
+        // two stacked cones, leaning with the wind
+        if (k === 0) m4.compose(p.set(t.x, t.y + t.h * 0.5, t.z), q, sc.set(t.h * 0.3, t.h * 0.6, t.h * 0.3));
+        else m4.compose(p.set(t.x, t.y + t.h * 0.86, t.z), q, sc.set(t.h * 0.2, t.h * 0.42, t.h * 0.2));
       } else if (k === 0) m4.compose(p.set(t.x, t.y + t.h * 0.62, t.z), q, sc.set(t.h * 0.38, t.h * 0.34, t.h * 0.38));
       else m4.compose(p.set(t.x + 0.15, t.y + t.h * 0.92, t.z), q, sc.set(t.h * 0.26, t.h * 0.26, t.h * 0.26));
       return greens[(i + k) % greens.length];
@@ -1005,12 +1013,12 @@ function build(ROUTE) {
     buildCornerSigns(scene);
   }
 
-  return { W, pathX, pathSlope, pathKappa, pathHeading, footS, trailY, trailBase, hwAt, splitAt, cliffAt, gapAt, lateral, baseH, structures, structTop, groundH, groundN, gardenLine, surfaceAt, logs, obstacles, obstaclesNear, theme: TH, buildWorld: buildWorld };
+  return { W, pathX, pathSlope, pathKappa, pathHeading, footS, trailY, trailBase, hwAt, splitAt, cliffAt, gapAt, lateral, baseH, structures, structTop, groundH, groundN, gardenLine, surfaceAt, logs, obstacles, obstaclesNear, theme: TH, windAt, buildWorld: buildWorld };
 }
 
 let worldGroup = null;
 export function loadRoute(route) {
-  ({ W, pathX, pathSlope, pathKappa, pathHeading, footS, trailY, trailBase, hwAt, splitAt, cliffAt, gapAt, lateral, baseH, structures, structTop, groundH, groundN, gardenLine, surfaceAt, logs, obstacles, obstaclesNear, theme, buildWorld: buildRouteWorld } = build(route));
+  ({ W, pathX, pathSlope, pathKappa, pathHeading, footS, trailY, trailBase, hwAt, splitAt, cliffAt, gapAt, lateral, baseH, structures, structTop, groundH, groundN, gardenLine, surfaceAt, logs, obstacles, obstaclesNear, theme, windAt, buildWorld: buildRouteWorld } = build(route));
 }
 // the meshes of the loaded route, replacing the previous route's
 export function buildWorld(scene) {
