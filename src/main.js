@@ -545,6 +545,7 @@ function surfaceFx(dt) {
 }
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  { const ov = document.getElementById('overlay'); input.poll(ov && !ov.hidden && ov.children.length ? ov : null); }
   if (G.state === 'ride') {
     acc += dt;
     let n = 0;

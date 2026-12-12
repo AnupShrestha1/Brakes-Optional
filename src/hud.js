@@ -273,7 +273,7 @@ export class Hud {
         <div><dt>${key('A')}${key('D')}</dt><dd>Steer left and right</dd></div>
         <div><dt>${key('Esc', true)}</dt><dd>Pause</dd></div>
       </dl>
-      <p class="ctl-note">Arrow keys work too.</p>`;
+      <p class="ctl-note">Arrow keys work too. On a gamepad: stick steers, right trigger pedals, left trigger brakes, Start pauses.</p>`;
     const touch = `
       <div class="ctl-phone" aria-hidden="true">
         <i class="z brake">Brake</i><i class="z pedal">Pedal</i><i class="z l">◀</i><i class="z r">▶</i>
