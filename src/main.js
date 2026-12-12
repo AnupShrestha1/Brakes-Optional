@@ -250,7 +250,10 @@ const CAUSES = { log: 'log vs. front wheel', rock: 'rock vs. front wheel', wall:
 function crashReport() {
   const items = rider.injuries();
   if (!items.length) items.push({ bone: 'Pride', damage: 'Bruised', cost: 90 });
-  return { items, total: items.reduce((a, b) => a + b.cost, 0), cause: CAUSES[bike.crashed.kind] || 'physics', bill: String(1000 + Math.floor(Math.random() * 9000)).padStart(5, '0') };
+  const th = themeOf(ROUTE);
+  let cause = CAUSES[bike.crashed.kind] || 'physics';
+  if (bike.crashed.kind === 'wall' && th.wallWord) cause = `${th.wallWord} vs. face`;
+  return { items, total: items.reduce((a, b) => a + b.cost, 0), cause, hospital: th.hospital, bill: String(1000 + Math.floor(Math.random() * 9000)).padStart(5, '0') };
 }
 
 function showCrashScreen() {

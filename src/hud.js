@@ -302,7 +302,7 @@ export class Hud {
       <div class="crash">
         <div class="ctop"><div class="kicker">${ROUTE.mountain} · ${ROUTE.name}</div><h1>Wiped out</h1></div>
         <div class="report">
-          <div class="rhead"><div><div class="hosp">Switchback General</div><div class="small">Patient report · Bill #${report.bill}</div></div>
+          <div class="rhead"><div><div class="hosp">${report.hospital || 'Switchback General'}</div><div class="small">Patient report · Bill #${report.bill}</div></div>
             <div class="small right">Patient: the rider<br>Cause: ${report.cause}</div></div>
           <div class="ihead"><span></span><span>Bone</span><span>Damage</span><span>Cost</span></div>
           ${rows}

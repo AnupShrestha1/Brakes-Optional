@@ -6,6 +6,7 @@ export const THEMES = {
   rocky: {
     haze: '#EBC29C', fog: [110, 380], summitFog: [260, 1100], skyTop: '#F2D7B6', skyHor: '#EBC29C',
     hemi: ['#FFE9CF', '#A3552E', 1.55], sun: ['#FFD9AE', 2.35],
+    hospital: 'Switchback General', wallWord: 'canyon wall',
     pal: {
       sand: ['#EBAA70', '#E8A56B', '#EEB079'],          // the trail
       loose: ['#F6D79E', '#F3CF90', '#F8DDA8'],         // loose sand
@@ -36,6 +37,7 @@ export const THEMES = {
   jungle: {
     haze: '#A7BFA0', fog: [60, 250], summitFog: [170, 800], skyTop: '#D3E6D0', skyHor: '#A7BFA0',
     hemi: ['#EAF7DA', '#2F4A22', 1.7], sun: ['#FFF0C4', 2.0],
+    hospital: 'Canopy Creek Clinic', wallWord: 'jungle bank',
     pal: {
       sand: ['#8E5E3C', '#875839', '#956441'],
       loose: ['#4A3322', '#43301F', '#523927'],
