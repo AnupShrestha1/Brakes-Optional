@@ -43,7 +43,7 @@ This writes `dist/crazygames/` (`index.html` at the root, Three.js bundled in) a
 - `src/`: the game
   - `route.js`: the mountains, their routes in order, and the route being played
   - `cliffs1.js`, `cliffs2.js`, `cliffs3.js`: Cliffs' three routes, the hardest so far, with wind gusts on exposed edges and loose scree (described at the top of `cliffs1.js`)
-  - `snow1.js`, `snow2.js`, `snow3.js`: Snow's three routes, the hardest in the game, with ice and powder (described at the top of `snow1.js`); Routes 2 and 3 are the Cliffs 2 and 3 layouts mirrored and made harder
+  - `snow1.js`, `snow2.js`, `snow3.js`: Snow's three routes, the hardest in the game, with ice and powder (described at the top of `snow1.js`)
   - `garage.js`: upgrades (Speed, Control, Stability) and bikes, their prices and what they change
   - `fx.js`: water, mud and snow spray, wind streaks, snowfall
   - `ghost.js`: the ghost of your best run on each stretch (kept in this browser only)
