@@ -38,7 +38,12 @@ export function test(id, configs) {
   }
   B.bot(false);
   // medal targets: gold = best of all bots + 0.5, silver = the cf 2 bot + 0.5, bronze = the careful cf 1 bot + 1.5
-  const medals = best.map((b, i) => [+(b + 0.5).toFixed(1), +((cf2[i] ?? b) + 0.5).toFixed(1), +((cf1[i] ?? b) + 1.5).toFixed(1)]);
+  const medals = best.map((b, i) => {
+    const g = +(b + 0.5).toFixed(1), br = +((cf1[i] ?? b) + 1.5).toFixed(1);
+    // silver sits between them even when the cf 2 bot happened to be slower than the careful one
+    const sv = +Math.min(Math.max((cf2[i] ?? b) + 0.5, g), br - 1).toFixed(1);
+    return [g, sv, br];
+  });
   return { out, medals };
 }
 
