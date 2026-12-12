@@ -375,7 +375,7 @@ function build(ROUTE) {
   }
 
   // ---------- trail surfaces ----------
-  const SURF_TYPES = ['sand', 'garden', 'mud', 'roots', 'river', 'scree'];
+  const SURF_TYPES = ['sand', 'garden', 'mud', 'roots', 'river', 'scree', 'ice', 'powder'];
   const SURF = ROUTE.features.filter((f) => SURF_TYPES.includes(f.type));
   const lined = (f) => f.type === 'garden' || f.type === 'roots'; // these have a clean line through them
   // the clean line through a rock garden, as a lateral offset from the trail centre
@@ -387,7 +387,7 @@ function build(ROUTE) {
   // mud: 1 = sticky mud (slows you, slides a bit). roots: 1 = on a root bed (knocks the front wheel).
   // water: 1 = splashing through a stream.
   function surfaceAt(x, z, out) {
-    out.grip = 1; out.rough = 0; out.mud = 0; out.roots = 0; out.water = 0;
+    out.grip = 1; out.rough = 0; out.mud = 0; out.roots = 0; out.water = 0; out.powder = 0;
     const s = -z;
     for (const f of SURF) {
       if (s < f.s || s > f.s + f.len) continue;
@@ -395,6 +395,8 @@ function build(ROUTE) {
       if (!inPatch(f, s, d)) continue;
       if (f.type === 'sand') out.grip = 0.3; // still slides wide even with grippy tyres
       else if (f.type === 'scree') { out.grip = Math.min(out.grip, 0.4); out.rough = Math.max(out.rough, 0.3); }
+      else if (f.type === 'ice') out.grip = Math.min(out.grip, 0.12); // barely any grip: you slide wide
+      else if (f.type === 'powder') { out.grip = Math.min(out.grip, 0.7); out.mud = 1.35; out.powder = 1; }
       else if (f.type === 'mud') { out.grip = Math.min(out.grip, 0.55); out.mud = 1; }
       else if (f.type === 'river') out.water = 1;
       else if (Math.abs(d - gardenLine(f, s)) > GARDEN_CLEAR) {
@@ -407,6 +409,8 @@ function build(ROUTE) {
     for (const f of SURF) {
       if (!inPatch(f, s, d)) continue;
       if (f.type === 'sand' || f.type === 'scree') return 'sand';
+      if (f.type === 'ice') return 'river';
+      if (f.type === 'powder') return 'mud';
       if (f.type === 'mud' || f.type === 'river') return f.type;
       return Math.abs(d - gardenLine(f, s)) > GARDEN_CLEAR ? f.type : null;
     }

@@ -59,3 +59,47 @@ export class Spray {
 
   clear() { this.life.fill(0); this.points.visible = false; }
 }
+
+// gentle snowfall in a box that follows the camera (flakes wrap round as you ride through them)
+const FLAKES = 1400, BOX = 60, HIGH = 30;
+export class Snowfall {
+  constructor(scene) {
+    this.pos = new Float32Array(FLAKES * 3);
+    for (let i = 0; i < FLAKES; i++) {
+      this.pos[i * 3] = (Math.random() - 0.5) * BOX;
+      this.pos[i * 3 + 1] = Math.random() * HIGH - 8;
+      this.pos[i * 3 + 2] = (Math.random() - 0.5) * BOX;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
+    this.geo = g;
+    this.points = new THREE.Points(g, new THREE.PointsMaterial({ color: '#FFFFFF', size: 0.16, sizeAttenuation: true, transparent: true, opacity: 0.9, depthWrite: false }));
+    this.points.frustumCulled = false;
+    this.points.visible = false;
+    this.t = 0;
+    scene.add(this.points);
+  }
+  set on(v) { this.points.visible = v; }
+  get on() { return this.points.visible; }
+  // flakes live in camera-relative space; the cloud moves with the camera
+  update(dt, cam) {
+    if (!this.points.visible) return;
+    this.t += dt;
+    const drift = Math.sin(this.t * 0.4) * 0.8;
+    for (let i = 0; i < FLAKES; i++) {
+      const o = i * 3;
+      this.pos[o] += (drift + Math.sin(i * 1.7 + this.t) * 0.3) * dt;
+      this.pos[o + 1] -= (1.4 + (i % 7) * 0.12) * dt;
+      if (this.pos[o + 1] < -8) this.pos[o + 1] += HIGH;
+    }
+    this.points.position.set(cam.x - (cam.x % BOX), cam.y, cam.z - (cam.z % BOX));
+    // keep the flakes centred on the camera by wrapping each one into the box around it
+    const cx = cam.x - this.points.position.x, cz = cam.z - this.points.position.z;
+    for (let i = 0; i < FLAKES; i++) {
+      const o = i * 3;
+      if (this.pos[o] < cx - BOX / 2) this.pos[o] += BOX; else if (this.pos[o] > cx + BOX / 2) this.pos[o] -= BOX;
+      if (this.pos[o + 2] < cz - BOX / 2) this.pos[o + 2] += BOX; else if (this.pos[o + 2] > cz + BOX / 2) this.pos[o + 2] -= BOX;
+    }
+    this.geo.attributes.position.needsUpdate = true;
+  }
+}

@@ -75,7 +75,7 @@ export class Bike {
     this.pitchVel = 0;
     this.lean = 0; this.steerSm = 0; this.yawRate = 0;
     this.bars = 0;
-    this.surfGrip = 1; this.rough = 0; this.mud = 0; this.water = 0; this.roots = 0; this.rootRun = 0; this.maxGap = 0;
+    this.surfGrip = 1; this.rough = 0; this.mud = 0; this.water = 0; this.roots = 0; this.rootRun = 0; this.maxGap = 0; this.powder = 0; this.ice = 0;
     this.windT = 0; this.gust = 0;
     this.stability = this.stability ?? 0; // Stability upgrade level (no garage yet)
     this.airborne = false; this.airTime = 0; this.gap = 0;
@@ -220,7 +220,7 @@ export class Bike {
   stepGround(dt, inp) {
     surfaceAt(this.pos.x, this.pos.z, _surf);
     if (_surf.water && !this.water && this.speed > 3) this.events.push({ type: 'splash', speed: this.speed });
-    this.surfGrip = _surf.grip; this.rough = _surf.rough; this.mud = _surf.mud; this.water = _surf.water; this.roots = _surf.roots;
+    this.surfGrip = _surf.grip; this.rough = _surf.rough; this.mud = _surf.mud; this.water = _surf.water; this.roots = _surf.roots; this.powder = _surf.powder; this.ice = _surf.grip < 0.2 ? 1 : 0;
     // sample the ground just behind the contact so a lip or ledge ahead never tilts the frame
     groundN(this.pos.x - this.fwdX() * 0.1, this.pos.z - this.fwdZ() * 0.1, _n);
     _f.set(this.fwdX(), 0, this.fwdZ());
@@ -368,7 +368,7 @@ export class Bike {
   }
 
   stepAir(dt, inp) {
-    this.rough = 0; this.mud = 0; this.roots = 0; this.water = 0;
+    this.rough = 0; this.mud = 0; this.roots = 0; this.water = 0; this.powder = 0; this.ice = 0;
     const sp = this.speed;
     this.vel.y -= P.gAir * dt;
     this.vel.multiplyScalar(1 - P.drag * sp * dt);

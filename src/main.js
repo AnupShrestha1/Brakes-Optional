@@ -13,7 +13,7 @@ import { platform } from './platform.js';
 import { audio } from './audio.js';
 import { Hub, whenFontsReady } from './hub.js';
 import { themeOf } from './themes.js';
-import { Spray } from './fx.js';
+import { Spray, Snowfall } from './fx.js';
 import { STATS, MAX_LEVEL, PRICES, BIKES, bikeById, garageOf, effectiveLevels, applyStats } from './garage.js';
 
 // CrazyGames: wait for the SDK (it preloads cloud saves), then report loading while the world builds
@@ -57,6 +57,7 @@ const model = new BikeModel(scene);
 const rider = new Rider(scene);
 const coins = new Coins(scene);
 const spray = new Spray(scene);
+const snowfall = new Snowfall(scene);
 // on-screen controls follow the device type the platform reports (touch detection only as a fallback)
 const touchDevice = platform.device ? platform.device !== 'desktop' : matchMedia('(pointer: coarse)').matches;
 const input = new Input();
@@ -288,6 +289,7 @@ function applyTheme(th) {
   hemi.color.set(th.hemi[0]); hemi.groundColor.set(th.hemi[1]); hemi.intensity = th.hemi[2];
   sun.color.set(th.sun[0]); sun.intensity = th.sun[1];
   T.paintSky(sky, th);
+  snowfall.on = !!th.snowfall;
   FOG_RIDE = th.fog; FOG_SUMMIT = th.summitFog || [260, 1100];
   setFog(G.state === 'hub' ? FOG_SUMMIT : FOG_RIDE);
 }
@@ -509,6 +511,7 @@ function surfaceFx(dt) {
   const fx = bike.fwdX(), fz = bike.fwdZ(), sp = bike.speed;
   const rx = bike.pos.x - fx * 0.55, rz = bike.pos.z - fz * 0.55; // the back wheel
   if (bike.water) spray.burst(rx, bike.pos.y + 0.15, rz, fx * sp * 0.2, 1.5 + sp * 0.12, fz * sp * 0.2, 6, '#D4ECF0', 1.6, 0.5);
+  else if (bike.powder && sp > 4) spray.burst(rx, bike.pos.y + 0.3, rz, -fx * sp * 0.1, 2.5 + sp * 0.12, -fz * sp * 0.1, 6, '#FFFFFF', 2.2, 0.6);
   else if (bike.mud && sp > 6) spray.burst(rx, bike.pos.y + 0.3, rz, -fx * sp * 0.15, 2 + sp * 0.1, -fz * sp * 0.15, 3, '#3E2A1C', 1.2, 0.55);
   // wind: pale streaks blowing across the trail ahead
   if (Math.abs(bike.gust) > 1) {
@@ -517,7 +520,7 @@ function surfaceFx(dt) {
   }
   // the first time you meet each jungle surface, a quick word about it
   const hints = save.hints || (save.hints = {});
-  for (const [k, on, text] of [['roots', bike.roots, 'Roots! Stay on the clean line'], ['mud', bike.mud, 'Mud slows you down'], ['water', bike.water, 'Splash! Streams cost speed'], ['wind', Math.abs(bike.gust) > 1.2, 'Wind! Steer against the gusts']]) {
+  for (const [k, on, text] of [['roots', bike.roots, 'Roots! Stay on the clean line'], ['mud', bike.mud && !bike.powder, 'Mud slows you down'], ['powder', bike.powder, 'Deep powder slows you down'], ['ice', bike.ice, 'Ice! You slide wide in the bends'], ['water', bike.water, 'Splash! Streams cost speed'], ['wind', Math.abs(bike.gust) > 1.2, 'Wind! Steer against the gusts']]) {
     if (on && !hints[k]) { hints[k] = 1; hud.flash(text, 2600); persist(); }
   }
 }
@@ -563,6 +566,7 @@ function frame(now) {
   coins.update(dt);
   spray.update(dt);
   updateCamera(dt);
+  snowfall.update(dt, camera.position);
   if (G.pops.length) {
     _pop.copy(bike.pos); _pop.y += 1.4; _pop.project(camera);
     hud.coinPop((_pop.x * 0.5 + 0.5) * innerWidth, (-_pop.y * 0.5 + 0.5) * innerHeight, G.pops.length);

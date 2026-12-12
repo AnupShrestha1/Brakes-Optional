@@ -94,6 +94,38 @@ export const THEMES = {
     bushes: { count: 500, colors: ['#8DAA5A', '#7E9C4E', '#A3B86E', '#97A866'] },
     hub: { top: ['#9DB07A', '#94A872', '#A5B882'], face: ['#8A8F94', '#5A5F64'], rim: ['#9A9FA3', '#8A8F94', '#A8ACAF', '#7C8186'] },
   },
+
+  // snow: a white mountain under a cold sky, dark rock showing through, snow-tipped pines, ice and powder, snowfall
+  snow: {
+    haze: '#DCE6EF', fog: [90, 360], summitFog: [240, 1000], skyTop: '#AFC8E0', skyHor: '#E3EBF2',
+    hemi: ['#F2F7FF', '#7C8FA6', 1.75], sun: ['#FFF6EA', 2.2],
+    hospital: 'Frostbite Mountain Hospital', wallWord: 'snowbank',
+    snowfall: true,
+    pal: {
+      sand: ['#E8EEF4', '#E1E8EF', '#EEF3F8'],          // packed snow trail
+      loose: ['#FFFFFF', '#F7FAFD', '#FBFDFF'],         // powder
+      mud: ['#FFFFFF', '#F7FAFD', '#FBFDFF'],
+      gravel: ['#8C96A0', '#7F8993', '#98A2AB'],
+      bed: ['#9CC4DE', '#90BAD6'],                      // ice
+      sandEdge: ['#D2DCE6', '#CAD5E0'],
+      ramp: ['#F0F4F8', '#EAF0F5'],
+      lip: '#B9C6D3',
+      rock: ['#F4F7FA', '#EDF2F6', '#F8FAFC', '#E6ECF2', '#F1F5F9', '#E9EFF4'],
+      cliff: ['#5E6670', '#545B64', '#69717A', '#4C535B', '#626A73'],
+      green: ['#C9D7E4', '#BFCFDD', '#D3DFEA'],         // blue-shadowed drifts
+    },
+    greenAmount: 0.55,
+    rocks: ['#5E6670', '#545B64', '#69717A', '#4C535B', '#717981', '#626A73'],
+    boulders: ['#69717A', '#5E6670', '#747C84'],
+    pebbles: ['#5E6670', '#69717A', '#4C535B'],
+    arches: ['#5E6670', '#545B64', '#69717A', '#4C535B'],
+    roots: ['#4C535B', '#3F454C'],
+    water: '#8FBCD8',
+    rockCount: 480,
+    trees: { count: 700, near: 5, spread: 44, minUp: 0.55, h: [4, 9], style: 'pine', trunk: '#4E3F35', crowns: ['#2F4A3A', '#36533F', '#E9EFF4', '#2A4334'] },
+    bushes: { count: 400, colors: ['#FFFFFF', '#F2F6FA', '#E6EDF3'] },
+    hub: { top: ['#F3F6F9', '#EBF0F5', '#F8FAFC'], face: ['#C9D4DE', '#5E6670'], rim: ['#69717A', '#5E6670', '#747C84', '#545B64'] },
+  },
 };
 
 export const themeOf = (route) => THEMES[route.theme || 'rocky'];
