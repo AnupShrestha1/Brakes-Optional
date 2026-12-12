@@ -222,6 +222,7 @@ function reachCheckpoint() {
   save.coins += earned - got;
   hud.setCoins(save.coins);
   G.run[i] = { time, medal, coins: got, mult, earned };
+  checkDaily(i, time);
   const b = RS.best[i];
   const isBest = !b || time < b.time;
   if (isBest) RS.best[i] = { time, medal };
@@ -385,6 +386,33 @@ function showGarage(back = showMenu) {
   });
 }
 let garageBack = showMenu;
+// ---------- daily challenge ----------
+// one stretch a day from the routes you have opened (only stretches you can start from): beat its silver time
+// for a one-off coin bonus. The pick depends only on the date and your progress, so it holds all day.
+const DAILY_BONUS = 300;
+function dailyToday() {
+  const d = new Date(), date = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+  if (!save.daily || save.daily.date !== date) save.daily = { date, done: false };
+  const opts = [];
+  MOUNTAINS.forEach((m, mi) => {
+    if (!mountainOpen(mi)) return;
+    m.routes.forEach((id, i) => {
+      if (!routeOpen(m, i)) return;
+      for (let k = 0; k <= Math.min(routeSave(id).unlocked, ROUTES[id].medals.length - 1); k++) opts.push({ id, k });
+    });
+  });
+  if (!opts.length) return null;
+  let h = 0; for (const c of date) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const pick = opts[h % opts.length], R = ROUTES[pick.id];
+  return { ...pick, route: R, target: R.medals[pick.k][1], done: save.daily.done };
+}
+function checkDaily(i, time) {
+  const d = dailyToday();
+  if (!d || d.done || d.id !== ROUTE.id || d.k !== i || time > d.target || input.override) return;
+  save.daily.done = true; save.coins += DAILY_BONUS; hud.setCoins(save.coins);
+  hud.flash(`Daily challenge done! +${DAILY_BONUS}`, 2600);
+}
+
 function showMountains() {
   G.state = 'menu';
   hud.showMountains(MOUNTAINS, save.coins, {
@@ -396,6 +424,8 @@ function showMountains() {
     }),
     back: showMenu,
     garage: () => showGarage(showMountains),
+    daily: dailyToday(),
+    rideDaily: (d) => hud.fadeThrough(() => { selectRoute(d.id); spawnAt(d.k); }),
   }, MOUNTAINS.map((m, i) => mountainOpen(i)), MOUNTAINS.map((m) => m.routes && {
     done: m.routes.filter((id) => routeSave(id).done).length,
     golds: m.routes.reduce((a, id) => a + routeSave(id).best.filter((b) => b && b.medal === 'gold').length, 0),
@@ -690,7 +720,7 @@ function botInput() {
   return { steer: bike.airborne ? Math.max(-1, Math.min(1, err * 2)) : steer, pedal, brake: sp > vmax + 0.5, pitch: 0 };
 }
 window.__bo = {
-  G, bike, rider, save, T, get ROUTE() { return ROUTE; }, renderer, scene, camera, coins, platform, spray, splashBurst, perf, ghosts,
+  G, bike, rider, save, T, get ROUTE() { return ROUTE; }, renderer, scene, camera, coins, platform, spray, splashBurst, perf, ghosts, daily: { today: () => dailyToday(), check: (i, t) => checkDaily(i, t) },
   botTop: 14, botMax: 24,
   // the bots always ride the stock bike, so medal times are set for it
   bot(on = true) { input.override = on ? botInput : null; if (on) applyStats(P, bike, { speed: 0, control: 0, stability: 0 }); else applyGarage(); },

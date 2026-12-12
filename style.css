@@ -265,3 +265,11 @@ body.touch .hubtag { top: 110px; font-size: 13px; padding: 7px 12px 9px; }
 .goutfit.worn[disabled] { opacity: 1; }
 .mbtns { display: flex; gap: 12px; flex-wrap: wrap; }
 .unlock { display: inline-block; align-self: flex-start; width: fit-content; margin-top: 10px; padding: 8px 16px 6px; background: var(--gold); color: var(--umber); clip-path: var(--cut-s); font: italic 800 24px/1 'Barlow Condensed', sans-serif; text-transform: uppercase; animation: pop .3s ease-out; }
+
+/* daily challenge */
+.daily { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px 14px 18px; }
+.dtxt { display: flex; flex-direction: column; gap: 5px; }
+.dtxt b { font: italic 800 24px/1 'Barlow Condensed', sans-serif; text-transform: uppercase; }
+.dtxt .small { display: flex; align-items: center; gap: 4px; }
+.daily.done { opacity: .75; }
+.dcheck { font: 800 32px/1 Barlow, sans-serif; color: var(--green); padding-right: 6px; }

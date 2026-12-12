@@ -264,11 +264,18 @@ export class Hud {
     const o = this.open(`
       <div class="mtn">
         <div class="mtop"><h2>Mountains</h2><div class="panel wallet">${COIN_SVG(26)}<span>${coins.toLocaleString()}</span></div></div>
+        ${cbs.daily ? (() => {
+          const d = cbs.daily, n = d.route.medals.length, lab = `${d.k === 0 ? 'Start' : 'CP ' + d.k} → ${d.k === n - 1 ? 'Finish' : d.k + 1}`;
+          return `<div class="daily panel${d.done ? ' done' : ''}"><div class="dtxt"><span class="kicker">Daily challenge${d.done ? ' · done' : ''}</span>
+            <b>${d.route.mountain} · ${d.route.name} · ${lab}</b><span class="small muted">Beat ${fmt(d.target)} for ${COIN_SVG(14)} +300</span></div>
+            ${d.done ? '<span class="dcheck">✓</span>' : '<button class="btn primary ride">Ride</button>'}</div>`;
+        })() : ''}
         <div class="mgrid">${cards}</div>
         <div class="mbtns"><button class="btn ghost back">Back</button>${cbs.garage ? '<button class="btn ghost tog">Garage</button>' : ''}</div>
       </div>`);
     o.querySelectorAll('.mcard:not(.locked)').forEach((b) => (b.onclick = () => cbs.pick(+b.dataset.i)));
     const tg = $('.tog', o); if (tg) tg.onclick = cbs.garage;
+    const rd = $('.daily .ride', o); if (rd) rd.onclick = () => cbs.rideDaily(cbs.daily);
     $('.back', o).onclick = cbs.back;
     $('.mcard', o).focus({ preventScroll: true });
   }
