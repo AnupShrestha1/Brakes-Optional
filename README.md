@@ -45,7 +45,8 @@ This writes `dist/crazygames/` (`index.html` at the root, Three.js bundled in) a
   - `cliffs1.js`, `cliffs2.js`, `cliffs3.js`: Cliffs' three routes, the hardest so far, with wind gusts on exposed edges and loose scree (described at the top of `cliffs1.js`)
   - `snow1.js`, `snow2.js`, `snow3.js`: Snow's three routes, the hardest in the game, with ice and powder (described at the top of `snow1.js`); Routes 2 and 3 are the Cliffs 2 and 3 layouts mirrored and made harder
   - `garage.js`: upgrades (Speed, Control, Stability) and bikes, their prices and what they change
-  - `fx.js`: water and mud spray
+  - `fx.js`: water, mud and snow spray, wind streaks, snowfall
+  - `ghost.js`: the ghost of your best run on each stretch (kept in this browser only)
   - `themes.js`: how each mountain looks (ground colours, trees, sky, light, fog)
   - `jungle1.js`, `jungle2.js`, `jungle3.js`: Jungle's three routes, each harder than the last and all harder than Rocky (the jungle surfaces, roots, mud and streams, are described at the top of `jungle1.js`)
   - `rocky1.js`, `rocky2.js`, `rocky3.js`: Rocky's three routes, each harder than the last (the route format is described in `rocky1.js`): corners, splits with a platform line (always lined with coins), ridgelines and cliff edges, bridges, rock arches, jumps, obstacles (logs, boulders, rock gardens, sand), medal times

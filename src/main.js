@@ -14,6 +14,7 @@ import { audio } from './audio.js';
 import { Hub, whenFontsReady } from './hub.js';
 import { themeOf } from './themes.js';
 import { Spray, Snowfall } from './fx.js';
+import { Ghosts } from './ghost.js';
 import { STATS, MAX_LEVEL, PRICES, BIKES, bikeById, garageOf, effectiveLevels, applyStats } from './garage.js';
 
 // CrazyGames: wait for the SDK (it preloads cloud saves), then report loading while the world builds
@@ -58,6 +59,8 @@ const rider = new Rider(scene);
 const coins = new Coins(scene);
 const spray = new Spray(scene);
 const snowfall = new Snowfall(scene);
+const ghosts = new Ghosts(scene);
+const ghostKey = (i) => Ghosts.key(ROUTE.id, CPS.join(','), i);
 // on-screen controls follow the device type the platform reports (touch detection only as a fallback)
 const touchDevice = platform.device ? platform.device !== 'desktop' : matchMedia('(pointer: coarse)').matches;
 const input = new Input();
@@ -184,6 +187,7 @@ function spawnAt(cp) {
   setFog(FOG_RIDE);
   bike.spawn(CPS[cp] + 1.5);
   G.stretch = cp; G.stretchStart = null; G.state = 'ride';
+  ghosts.stop();
   if (cp === 0) G.run = [];
   for (let i = cp; i < LAST; i++) G.runCoins[i] = 0;
   coins.reset();
@@ -212,9 +216,12 @@ function reachCheckpoint() {
   hud.setCoins(save.coins);
   G.run[i] = { time, medal, coins: got, mult, earned };
   const b = RS.best[i];
-  if (!b || time < b.time) RS.best[i] = { time, medal };
+  const isBest = !b || time < b.time;
+  if (isBest) RS.best[i] = { time, medal };
+  ghosts.finish(time, isBest && !input.override); // the test bots never overwrite your ghosts
   G.stretch++;
   G.stretchStart = G.t;  // rolling through keeps your speed: the head start is yours
+  if (G.stretch < LAST) ghosts.begin(ghostKey(G.stretch)); else ghosts.stop();
   if (G.stretch < LAST) RS.unlocked = Math.max(RS.unlocked, G.stretch);
   persist();
   hud.toast(G.stretch, medal, time, mult);
@@ -239,6 +246,7 @@ function finish() {
 
 function startCrash() {
   G.state = 'crashing'; G.crashT = 0; G.stats.crashes++;
+  ghosts.stop();
   platform.gameplayStop();
   audio.crash(); audio.setRiding(false);
   persist();
@@ -296,6 +304,7 @@ function applyTheme(th) {
 setFog(FOG_RIDE);
 function enterHub() {
   G.state = 'hub';
+  ghosts.stop();
   setFog(FOG_SUMMIT);
   hubProgress();           // open gates first: you start facing the newest one
   bike.spawnHub(hub);
@@ -364,6 +373,7 @@ function showMountains() {
 
 function showMenu() {
   G.state = 'menu';
+  ghosts.stop();
   platform.gameplayStop();
   audio.quiet(); audio.setRiding(false);
   // the title screen sits at the top of the trail
@@ -407,9 +417,10 @@ hud.pauseBtn.onclick = () => input.onPause();
 // ---------- simulation ----------
 function stepRide(h) {
   const inp = input.read();
-  if (G.stretchStart === null && (inp.pedal || inp.steer || bike.speed > 0.5)) { G.stretchStart = G.t; if (save.rides > 2) hud.hideHint(); }
+  if (G.stretchStart === null && (inp.pedal || inp.steer || bike.speed > 0.5)) { G.stretchStart = G.t; ghosts.begin(ghostKey(G.stretch)); if (save.rides > 2) hud.hideHint(); }
   bike.step(h, inp);
   G.t += h;
+  if (G.stretchStart !== null) ghosts.record(G.t - G.stretchStart, bike);
   const got = coins.collect(bike);
   if (got.length) {
     save.coins += got.length;
@@ -540,6 +551,7 @@ function frame(now) {
       hud.setTilt(bike.pitch, bike.groundPitch(), bike.airborne);
       audio.ride(dt, bike.speed, bike.airborne, bike.pedaling, bike.braking, bike.rough || 0);
       surfaceFx(dt);
+      ghosts.update(G.stretchStart === null ? null : G.t - G.stretchStart);
     }
   } else if (G.state === 'hub' || G.state === 'leaving') {
     acc += dt;
@@ -630,7 +642,7 @@ function botInput() {
   return { steer: bike.airborne ? Math.max(-1, Math.min(1, err * 2)) : steer, pedal, brake: sp > vmax + 0.5, pitch: 0 };
 }
 window.__bo = {
-  G, bike, rider, save, T, get ROUTE() { return ROUTE; }, renderer, scene, camera, coins, platform, spray, splashBurst, perf,
+  G, bike, rider, save, T, get ROUTE() { return ROUTE; }, renderer, scene, camera, coins, platform, spray, splashBurst, perf, ghosts,
   botTop: 14, botMax: 24,
   // the bots always ride the stock bike, so medal times are set for it
   bot(on = true) { input.override = on ? botInput : null; if (on) applyStats(P, bike, { speed: 0, control: 0, stability: 0 }); else applyGarage(); },
