@@ -162,11 +162,11 @@ export class Hud {
     setTimeout(() => t.remove(), 2700);
   }
 
-  flash(text) {
+  flash(text, ms = 1300) {
     const t = document.createElement('div');
     t.className = 'flash'; t.textContent = text;
     this.toastWrap.appendChild(t);
-    setTimeout(() => t.remove(), 1300);
+    setTimeout(() => t.remove(), ms);
   }
 
   open(html, bg = '') {

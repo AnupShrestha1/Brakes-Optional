@@ -13,6 +13,7 @@ import { platform } from './platform.js';
 import { audio } from './audio.js';
 import { Hub, whenFontsReady } from './hub.js';
 import { themeOf } from './themes.js';
+import { Spray } from './fx.js';
 
 // CrazyGames: wait for the SDK (it preloads cloud saves), then report loading while the world builds
 await platform.init();
@@ -54,6 +55,7 @@ const bike = new Bike();
 const model = new BikeModel(scene);
 const rider = new Rider(scene);
 const coins = new Coins(scene);
+const spray = new Spray(scene);
 // on-screen controls follow the device type the platform reports (touch detection only as a fallback)
 const touchDevice = platform.device ? platform.device !== 'desktop' : matchMedia('(pointer: coarse)').matches;
 const input = new Input();
@@ -68,6 +70,22 @@ function resize() {
   camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize); resize();
+
+// adaptive resolution: if the game can't hold about 45 fps, render at a lower pixel ratio (and climb back
+// up when there is headroom). Checked every 2 s of riding; slow machines settle within a few seconds.
+const PR_MAX = Math.min(devicePixelRatio, 1.75), PR_MIN = Math.min(PR_MAX, 0.7);
+const perf = { pr: PR_MAX, t: 0, n: 0, sum: 0, good: 0 };
+function watchFrameRate(dt) {
+  if (document.hidden) return;
+  perf.t += dt; perf.sum += dt; perf.n++;
+  if (perf.t < 2) return;
+  const avg = perf.sum / perf.n;
+  perf.t = 0; perf.sum = 0; perf.n = 0;
+  let pr = perf.pr;
+  if (avg > 1 / 45) { pr = Math.max(PR_MIN, pr - 0.2); perf.good = 0; }
+  else if (avg < 1 / 57 && ++perf.good >= 3) { pr = Math.min(PR_MAX, pr + 0.15); perf.good = 0; }
+  if (pr !== perf.pr) { perf.pr = pr; renderer.setPixelRatio(pr); resize(); }
+}
 
 // ---------- save ----------
 const SAVE_KEY = 'bo-slice-v1';
@@ -160,6 +178,7 @@ function spawnAt(cp) {
   if (cp === 0) G.run = [];
   for (let i = cp; i < LAST; i++) G.runCoins[i] = 0;
   coins.reset();
+  spray.clear();
   hud.setCoins(save.coins);
   rider.rag = null; model.rag = null;
   model.updateRiding(bike, 0);
@@ -364,7 +383,7 @@ function stepRide(h) {
     else if (e.type === 'rail') audio.rail();
     else if (e.type === 'scrape') audio.scrape();
     else if (e.type === 'root') audio.root();
-    else if (e.type === 'splash') { audio.splash(e.speed); G.splash = 0.6; }
+    else if (e.type === 'splash') { audio.splash(e.speed); splashBurst(e.speed); }
   }
   bike.events.length = 0;
   if (bike.crashed) { startCrash(); return; }
@@ -432,6 +451,30 @@ function updateCamera(dt) {
 // ---------- loop ----------
 let last = performance.now(), acc = 0;
 const _pop = new THREE.Vector3();
+// spray off the wheels: a sheet of water when you hit a stream, a trail of drops through it, mud flicked off the tyres
+function splashBurst(speed) {
+  const fx = bike.fwdX(), fz = bike.fwdZ(), v = Math.min(1, speed / 20);
+  for (const side of [-1, 1]) {
+    spray.burst(bike.pos.x + fz * side * 0.4, bike.pos.y + 0.2, bike.pos.z - fx * side * 0.4,
+      fx * speed * 0.35 - fz * side * 4 * v, 3 + 4 * v, fz * speed * 0.35 + fx * side * 4 * v, Math.round(26 + 30 * v), '#DDF1F4', 2.4, 0.8);
+  }
+}
+let fxAcc = 0;
+function surfaceFx(dt) {
+  if (bike.airborne || bike.speed < 4) return;
+  fxAcc += dt;
+  if (fxAcc < 1 / 30) return;
+  fxAcc = 0;
+  const fx = bike.fwdX(), fz = bike.fwdZ(), sp = bike.speed;
+  const rx = bike.pos.x - fx * 0.55, rz = bike.pos.z - fz * 0.55; // the back wheel
+  if (bike.water) spray.burst(rx, bike.pos.y + 0.15, rz, fx * sp * 0.2, 1.5 + sp * 0.12, fz * sp * 0.2, 6, '#D4ECF0', 1.6, 0.5);
+  else if (bike.mud && sp > 6) spray.burst(rx, bike.pos.y + 0.3, rz, -fx * sp * 0.15, 2 + sp * 0.1, -fz * sp * 0.15, 3, '#3E2A1C', 1.2, 0.55);
+  // the first time you meet each jungle surface, a quick word about it
+  const hints = save.hints || (save.hints = {});
+  for (const [k, on, text] of [['roots', bike.roots, 'Roots! Stay on the clean line'], ['mud', bike.mud, 'Mud slows you down'], ['water', bike.water, 'Splash! Streams cost speed']]) {
+    if (on && !hints[k]) { hints[k] = 1; hud.flash(text, 2600); persist(); }
+  }
+}
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (G.state === 'ride') {
@@ -447,6 +490,7 @@ function frame(now) {
       hud.setTimer(G.stretch, G.stretchStart === null ? 0 : G.t - G.stretchStart, ROUTE.medals[G.stretch]);
       hud.setTilt(bike.pitch, bike.groundPitch(), bike.airborne);
       audio.ride(dt, bike.speed, bike.airborne, bike.pedaling, bike.braking, bike.rough || 0);
+      surfaceFx(dt);
     }
   } else if (G.state === 'hub' || G.state === 'leaving') {
     acc += dt;
@@ -471,12 +515,14 @@ function frame(now) {
     if (G.finishT > 1.6) { G.state = 'results'; hud.showResults(G.run, RS.best, G.finishBonus, save.coins, { again: () => afterBreak(() => spawnAt(0)), summit: () => hud.fadeThrough(enterHub), menu: showMenu }); }
   }
   coins.update(dt);
+  spray.update(dt);
   updateCamera(dt);
   if (G.pops.length) {
     _pop.copy(bike.pos); _pop.y += 1.4; _pop.project(camera);
     hud.coinPop((_pop.x * 0.5 + 0.5) * innerWidth, (-_pop.y * 0.5 + 0.5) * innerHeight, G.pops.length);
     G.pops.length = 0;
   }
+  if (G.state === 'ride' || G.state === 'hub') watchFrameRate(dt);
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
@@ -534,7 +580,7 @@ function botInput() {
   return { steer: bike.airborne ? Math.max(-1, Math.min(1, err * 2)) : steer, pedal, brake: sp > vmax + 0.5, pitch: 0 };
 }
 window.__bo = {
-  G, bike, rider, save, T, get ROUTE() { return ROUTE; }, renderer, scene, camera, coins, platform,
+  G, bike, rider, save, T, get ROUTE() { return ROUTE; }, renderer, scene, camera, coins, platform, spray, splashBurst, perf,
   botTop: 14, botMax: 24,
   bot(on = true) { input.override = on ? botInput : null; },
   drive(fn) { input.override = fn; }, // custom test driver: fn() returns { steer, pedal, brake }
