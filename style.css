@@ -76,7 +76,11 @@ body.touch .coins svg { width: 20px; height: 20px; }
 .tb.steer.l { left: 18px; } .tb.steer.r { right: 18px; }
 
 /* overlays */
-#overlay { position: fixed; inset: 0; background: rgba(30, 18, 12, 0.6); display: flex; align-items: center; justify-content: center; overflow: auto; }
+#overlay { position: fixed; inset: 0; background: rgba(30, 18, 12, 0.6); display: flex; overflow: auto; }
+/* centred with auto margins, not align/justify: a screen taller than the window then scrolls from its top
+   instead of losing it off the top edge */
+#overlay > * { margin: auto; }
+#overlay.title-bg > * { margin: 0; }
 .menu { display: flex; flex-direction: column; align-items: center; gap: 22px; text-align: center; padding: 24px; }
 .menu h1 { font-size: clamp(56px, 9vw, 104px); text-shadow: 0 4px 0 #7A3B1F; }
 .menu .card { background: var(--panel); clip-path: var(--cut); padding: 24px 28px; display: flex; flex-direction: column; align-items: center; gap: 16px; max-width: 560px; }
