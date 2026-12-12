@@ -537,12 +537,16 @@ function updateCamera(dt) {
     const hs = Math.hypot(bike.vel.x, bike.vel.z);
     yawT = hs > 3 ? Math.atan2(bike.vel.x, -bike.vel.z) : bike.psi;
   }
+  // a wipeout gets a slow orbit round the tumbling rider, a little closer in
+  const crash = G.state === 'crashing' || G.state === 'crashed';
+  if (crash && G.crashT > 0.35) yawT = camState.yaw + 0.5;
+  camState.zoom = (camState.zoom ?? 1) + ((crash ? 0.72 : 1) - (camState.zoom ?? 1)) * Math.min(1, dt * 1.5);
   if (!camState.init) { camState.yaw = yawT; camState.target.copy(_tgt); camState.init = true; }
   let dy = yawT - camState.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-  camState.yaw += dy * Math.min(1, dt * 2.6);
+  camState.yaw += dy * Math.min(1, dt * (crash ? 0.5 : 2.6));
   camState.target.x = _tgt.x; camState.target.z = _tgt.z;
   camState.target.y += (_tgt.y - camState.target.y) * Math.min(1, dt * 7);
-  const back = CAM_DIST * Math.cos(CAM_ELEV), up = CAM_DIST * Math.sin(CAM_ELEV);
+  const back = CAM_DIST * camState.zoom * Math.cos(CAM_ELEV), up = CAM_DIST * camState.zoom * Math.sin(CAM_ELEV);
   const cx = camState.target.x - Math.sin(camState.yaw) * back;
   const cz = camState.target.z + Math.cos(camState.yaw) * back;
   let cy = camState.target.y + up;
@@ -561,6 +565,11 @@ function updateCamera(dt) {
   camState.look.lerp(_look, k);
   camera.position.copy(camState.pos);
   camera.lookAt(camState.look);
+  // a jolt as you hit the ground
+  if (G.state === 'crashing' && G.crashT < 0.35) {
+    const k = 0.25 * (1 - G.crashT / 0.35);
+    camera.position.x += (Math.random() - 0.5) * k; camera.position.y += (Math.random() - 0.5) * k;
+  }
   // rattle through rock gardens
   if (G.state === 'ride' && bike.rough) {
     const k = 0.05 * Math.min(1, bike.speed / 8);
