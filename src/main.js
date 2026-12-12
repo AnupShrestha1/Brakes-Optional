@@ -27,8 +27,11 @@ let LAST = CPS.length - 1;
 
 // ---------- renderer & scene ----------
 const canvas = document.getElementById('c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+// phones and tablets: no antialiasing (their pixel density hides the edges), a smaller shadow map and a lower
+// resolution cap; adaptive resolution below still adjusts from there
+const LOW_POWER = matchMedia('(pointer: coarse)').matches;
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !LOW_POWER, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, LOW_POWER ? 1.5 : 1.75));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
@@ -41,7 +44,7 @@ const hemi = new THREE.HemisphereLight('#FFE9CF', '#A3552E', 1.55);
 scene.add(hemi);
 const sun = new THREE.DirectionalLight('#FFD9AE', 2.35);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(LOW_POWER ? 1024 : 2048, LOW_POWER ? 1024 : 2048);
 Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 160 });
 sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04;
 scene.add(sun, sun.target);
@@ -78,7 +81,7 @@ addEventListener('resize', resize); resize();
 
 // adaptive resolution: if the game can't hold about 45 fps, render at a lower pixel ratio (and climb back
 // up when there is headroom). Checked every 2 s of riding; slow machines settle within a few seconds.
-const PR_MAX = Math.min(devicePixelRatio, 1.75), PR_MIN = Math.min(PR_MAX, 0.7);
+const PR_MAX = Math.min(devicePixelRatio, LOW_POWER ? 1.5 : 1.75), PR_MIN = Math.min(PR_MAX, 0.7);
 const perf = { pr: PR_MAX, t: 0, n: 0, sum: 0, good: 0 };
 function watchFrameRate(dt) {
   if (document.hidden) return;
