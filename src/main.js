@@ -70,11 +70,12 @@ const input = new Input();
 const hud = new Hud(touchDevice);
 input.bindTouch(document.getElementById('hud'));
 
+let baseFov = 46, fovKick = 0;
 function resize() {
   const w = innerWidth, h = innerHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
-  camera.fov = w / h < 1.2 ? 58 : 46;
+  camera.fov = baseFov = w / h < 1.2 ? 58 : 46;
   camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize); resize();
@@ -482,6 +483,10 @@ const CAM_DIST = 11.5, CAM_ELEV = 0.5;
 const CAM_LOOK_UP = 1.9; // the camera looks this far above the rider, tilting the view up toward the trail ahead
 const _tgt = new THREE.Vector3(), _look = new THREE.Vector3();
 function updateCamera(dt) {
+  // the view widens a little with speed, so going fast feels fast
+  const kick = G.state === 'ride' ? Math.min(6, Math.max(0, bike.speed - 12) * 0.3) : 0;
+  fovKick += (kick - fovKick) * Math.min(1, dt * 2.5);
+  if (Math.abs(camera.fov - (baseFov + fovKick)) > 0.01) { camera.fov = baseFov + fovKick; camera.updateProjectionMatrix(); }
   if (G.state === 'crashing' || G.state === 'crashed') _tgt.copy(rider.pts[J.pelvis]);
   else _tgt.copy(bike.pos);
   _tgt.y += 1.0;
