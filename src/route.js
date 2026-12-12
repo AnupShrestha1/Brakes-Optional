@@ -9,6 +9,7 @@ import JUNGLE_1 from './jungle1.js';
 import JUNGLE_2 from './jungle2.js';
 import JUNGLE_3 from './jungle3.js';
 import CLIFFS_1 from './cliffs1.js';
+import CLIFFS_2 from './cliffs2.js';
 
 // the same for every route
 const SHARED = {
@@ -21,7 +22,7 @@ const SHARED = {
 };
 
 export const ROUTES = {};
-for (const r of [ROCKY_1, ROCKY_2, ROCKY_3, JUNGLE_1, JUNGLE_2, JUNGLE_3, CLIFFS_1]) ROUTES[r.id] = { ...SHARED, ...r };
+for (const r of [ROCKY_1, ROCKY_2, ROCKY_3, JUNGLE_1, JUNGLE_2, JUNGLE_3, CLIFFS_1, CLIFFS_2]) ROUTES[r.id] = { ...SHARED, ...r };
 
 export let ROUTE = ROUTES['rocky-1'];
 export function setRoute(id) { ROUTE = ROUTES[id]; }
@@ -32,7 +33,7 @@ export function setRoute(id) { ROUTE = ROUTES[id]; }
 export const MOUNTAINS = [
   { name: 'Rocky', colors: ['#C56F3E', '#8E4524', '#E09A64'], routes: ['rocky-1', 'rocky-2', 'rocky-3'] },
   { name: 'Jungle', need: 'Finish Rocky', colors: ['#4E6B3A', '#33472A', '#5E7A48'], routes: ['jungle-1', 'jungle-2', 'jungle-3'] },
-  { name: 'Cliffs', need: 'Finish Jungle', colors: ['#8A8F94', '#5A5F64', '#A8ACAF'], routes: ['cliffs-1'] },
+  { name: 'Cliffs', need: 'Finish Jungle', colors: ['#8A8F94', '#5A5F64', '#A8ACAF'], routes: ['cliffs-1', 'cliffs-2'] },
   { name: 'Snow', need: 'Finish Cliffs', colors: ['#8C949C', '#646B72', '#A3ABB3'] },
 ];
 
