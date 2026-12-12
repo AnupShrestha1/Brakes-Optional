@@ -236,10 +236,16 @@ export class Hud {
         <div class="mtop"><h2>Garage</h2><div class="panel wallet">${COIN_SVG(26)}<span>${d.coins.toLocaleString()}</span></div></div>
         <div class="mgrid">${bikes}</div>
         <div class="gstats">${stats}</div>
+        ${d.outfits ? `<div class="kicker">Outfits</div><div class="goutfits">${d.outfits.map((f) => {
+          const can = f.state === 'owned' || (f.state === 'sale' && d.coins >= f.price);
+          const tag = f.state === 'worn' ? 'Wearing' : f.state === 'owned' ? 'Wear' : `${COIN_SVG(13)} ${f.price.toLocaleString()}`;
+          return `<button class="goutfit ${f.state}" data-id="${f.id}"${can ? '' : ' disabled'}><i class="sw" style="--a:${f.jersey};--b:${f.jersey2};--c:${f.helmet}"></i><b>${f.name}</b><span>${tag}</span></button>`;
+        }).join('')}</div>` : ''}
         <div><button class="btn ghost back">Back</button></div>
       </div>`);
     o.querySelectorAll('.gbike:not([disabled])').forEach((b) => (b.onclick = () => cbs.bike(b.dataset.id)));
     o.querySelectorAll('.gup:not([disabled])').forEach((b) => (b.onclick = () => cbs.upgrade(b.dataset.k)));
+    o.querySelectorAll('.goutfit:not([disabled])').forEach((b) => (b.onclick = () => cbs.outfit(b.dataset.id)));
     $('.back', o).onclick = cbs.back;
     $('.back', o).focus({ preventScroll: true });
   }

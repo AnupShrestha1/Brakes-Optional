@@ -10,6 +10,8 @@ const NJ = 15;
 
 const mat = (c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true });
 const COL = { jersey: mat('#2F62D6'), jersey2: mat('#5D86E8'), shorts: mat('#2B3550'), skin: mat('#E0A27A'), dark: mat('#2B1A12'), helmet: mat('#F08A3C'), sock: mat('#F6EBDD') };
+// dress the rider in an outfit from the garage: { jersey, jersey2, shorts, helmet }
+export function setOutfit(o) { for (const k of ['jersey', 'jersey2', 'shorts', 'helmet']) COL[k].color.set(o[k]); }
 const BOX = new THREE.BoxGeometry(1, 1, 1);
 const Yv = new THREE.Vector3(0, 1, 0);
 

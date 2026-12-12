@@ -252,3 +252,14 @@ body.touch .hubtag { top: 110px; font-size: 13px; padding: 7px 12px 9px; }
   .gstat .gup { grid-column: 1 / -1; }
 }
 .pswitch { display: flex; justify-content: center; margin-top: 4px; }
+
+/* garage outfits */
+.goutfits { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.goutfit { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; row-gap: 2px; align-items: center; text-align: left; border: 0; padding: 10px 12px; background: var(--umber); color: var(--bone); clip-path: var(--cut-s); border-bottom: 4px solid #120A06; }
+.goutfit .sw { grid-row: 1 / 3; width: 34px; height: 34px; clip-path: var(--hex); background: linear-gradient(180deg, var(--c) 0 30%, var(--a) 30% 70%, var(--b) 70%); }
+.goutfit b { font: italic 800 18px/1 'Barlow Condensed', sans-serif; text-transform: uppercase; }
+.goutfit span { display: flex; align-items: center; gap: 4px; font: 700 12px/1 Barlow, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #F8B37A; }
+.goutfit.worn { background: var(--lift); box-shadow: inset 0 0 0 3px var(--gold); }
+.goutfit[disabled] { opacity: .5; cursor: default; }
+.goutfit:not([disabled]):hover { background: var(--lift); }
+.goutfit.worn[disabled] { opacity: 1; }

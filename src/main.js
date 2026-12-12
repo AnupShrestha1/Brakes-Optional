@@ -5,7 +5,7 @@ import { ROUTE, ROUTES, MOUNTAINS, setRoute } from './route.js';
 import * as T from './terrain.js';
 import { Bike, P } from './bike.js';
 import { BikeModel, setPaint } from './bikeModel.js';
-import { Rider, J } from './rider.js';
+import { Rider, J, setOutfit } from './rider.js';
 import { Input } from './input.js';
 import { Hud } from './hud.js';
 import { Coins } from './coins.js';
@@ -15,7 +15,7 @@ import { Hub, whenFontsReady } from './hub.js';
 import { themeOf } from './themes.js';
 import { Spray, Snowfall } from './fx.js';
 import { Ghosts } from './ghost.js';
-import { STATS, MAX_LEVEL, PRICES, BIKES, bikeById, garageOf, effectiveLevels, applyStats } from './garage.js';
+import { STATS, MAX_LEVEL, PRICES, BIKES, OUTFITS, bikeById, outfitById, garageOf, effectiveLevels, applyStats } from './garage.js';
 
 // CrazyGames: wait for the SDK (it preloads cloud saves), then report loading while the world builds
 await platform.init();
@@ -104,6 +104,7 @@ const GAR = garageOf(save);
 function applyGarage() {
   applyStats(P, bike, effectiveLevels(GAR));
   setPaint(...bikeById(GAR.bike).paint);
+  setOutfit(outfitById(GAR.outfit));
 }
 applyGarage();
 ghosts.enabled = save.ghost !== false; // the pause menu can switch the ghost off
@@ -346,7 +347,16 @@ function showGarage() {
       return { ...b, state, need: `Open ${b.mountain}` };
     }),
     stats: STATS.map((t) => ({ ...t, level: GAR.levels[t.key], base: ridden.base, max: MAX_LEVEL, price: PRICES[GAR.levels[t.key]] })),
+    outfits: OUTFITS.map((f) => ({ ...f, state: GAR.outfit === f.id ? 'worn' : GAR.outfits.includes(f.id) ? 'owned' : 'sale' })),
   }, {
+    outfit: (id) => {
+      const f = outfitById(id);
+      if (!GAR.outfits.includes(id)) {
+        if (save.coins < f.price) return;
+        save.coins -= f.price; GAR.outfits.push(id); audio.coin(3);
+      }
+      GAR.outfit = id; applyGarage(); persist(); showGarage();
+    },
     bike: (id) => {
       const b = bikeById(id);
       if (!GAR.bikes.includes(id)) {
