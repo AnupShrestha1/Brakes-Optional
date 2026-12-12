@@ -363,7 +363,8 @@ export class Hud {
     const total = sum + finishBonus;
     const o = this.open(`
       <div class="results">
-        <div class="ctop"><div class="kicker">${ROUTE.mountain} · ${ROUTE.name}</div><h1>Route complete</h1></div>
+        <div class="ctop"><div class="kicker">${ROUTE.mountain} · ${ROUTE.name}</div><h1>Route complete</h1>
+          ${cbs.unlock ? `<div class="unlock">${cbs.unlock.text}</div>` : ''}</div>
         <div class="rgrid">
           <div class="panel rtable"><div class="rrow head"><span>Stretch</span><span>Medal</span><span>Time</span><span>Coins</span><span>Medal ×</span><span class="earn">Earned</span></div>${rows}
             <div class="rsum"><span>Stretches</span><b>${sum}</b></div>
@@ -371,10 +372,11 @@ export class Hud {
           <div class="rside">
             <div class="panel rtotal"><div class="clabel">Coins this descent</div><div class="big">${COIN_SVG(44)}<span>+${total}</span></div>
               <div class="small muted">Wallet: ${wallet.toLocaleString()} coins</div></div>
-            <div class="rbtns"><button class="btn primary again">Ride again</button><button class="btn ghost summit">To the summit</button><button class="btn ghost menu">Main menu</button></div>
+            <div class="rbtns">${cbs.next ? `<button class="btn primary next">${cbs.unlock.label}</button>` : ''}<button class="btn ${cbs.next ? 'ghost' : 'primary'} again">Ride again</button><button class="btn ghost summit">To the summit</button><button class="btn ghost menu">Main menu</button></div>
           </div>
         </div>
       </div>`);
     $('.again', o).onclick = cbs.again; $('.summit', o).onclick = cbs.summit; $('.menu', o).onclick = cbs.menu;
+    const nx = $('.next', o); if (nx) { nx.onclick = cbs.next; nx.focus({ preventScroll: true }); }
   }
 }

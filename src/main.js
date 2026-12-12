@@ -239,7 +239,15 @@ function reachCheckpoint() {
 function finish() {
   G.state = 'finished';
   G.finishT = 0;
-  RS.done = true;
+  // what a first finish opens: the next route on this mountain, or the next mountain
+  G.unlock = null;
+  if (!RS.done) {
+    RS.done = true;
+    const i = MTN.routes.indexOf(ROUTE.id), mi = MOUNTAINS.indexOf(MTN);
+    if (i < MTN.routes.length - 1) G.unlock = { text: `${ROUTES[MTN.routes[i + 1]].name} unlocked`, label: `Ride ${ROUTES[MTN.routes[i + 1]].name}`, route: MTN.routes[i + 1] };
+    else if (mi < MOUNTAINS.length - 1 && mountainOpen(mi + 1)) G.unlock = { text: `${MOUNTAINS[mi + 1].name} unlocked`, label: `To ${MOUNTAINS[mi + 1].name}`, mountain: MOUNTAINS[mi + 1] };
+    else if (mi === MOUNTAINS.length - 1 && MTN.routes.every((id) => routeSave(id).done)) G.unlock = { text: 'Every mountain conquered' };
+  }
   // finishing the route multiplies what the ridden stretches earned
   const sum = G.run.reduce((a, r) => a + (r ? r.earned : 0), 0);
   G.finishBonus = Math.round(sum * (ROUTE.finishMult - 1));
@@ -608,7 +616,12 @@ function frame(now) {
     while (acc >= STEP) { bike.step(STEP, { steer: 0, pedal: false, brake: true, pitch: 0 }); bike.events.length = 0; acc -= STEP; }
     if (G.finishT < 1.6) audio.ride(dt, bike.speed, bike.airborne, false, true, 0); else audio.quiet();
     if (!bike.crashed) { model.updateRiding(bike, dt); rider.poseFromBike(bike, model, dt); }
-    if (G.finishT > 1.6) { G.state = 'results'; hud.showResults(G.run, RS.best, G.finishBonus, save.coins, { again: () => afterBreak(() => spawnAt(0)), summit: () => hud.fadeThrough(enterHub), menu: showMenu }); }
+    if (G.finishT > 1.6) { G.state = 'results'; hud.showResults(G.run, RS.best, G.finishBonus, save.coins, {
+      again: () => afterBreak(() => spawnAt(0)), summit: () => hud.fadeThrough(enterHub), menu: showMenu,
+      unlock: G.unlock,
+      next: G.unlock && (G.unlock.route ? () => hud.fadeThrough(() => { selectRoute(G.unlock.route); spawnAt(0); })
+        : G.unlock.mountain ? () => hud.fadeThrough(() => { selectRoute(G.unlock.mountain.routes[0]); enterHub(); }) : null),
+    }); }
   }
   coins.update(dt);
   spray.update(dt);

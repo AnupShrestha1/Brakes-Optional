@@ -264,3 +264,4 @@ body.touch .hubtag { top: 110px; font-size: 13px; padding: 7px 12px 9px; }
 .goutfit:not([disabled]):hover { background: var(--lift); }
 .goutfit.worn[disabled] { opacity: 1; }
 .mbtns { display: flex; gap: 12px; flex-wrap: wrap; }
+.unlock { display: inline-block; align-self: flex-start; width: fit-content; margin-top: 10px; padding: 8px 16px 6px; background: var(--gold); color: var(--umber); clip-path: var(--cut-s); font: italic 800 24px/1 'Barlow Condensed', sans-serif; text-transform: uppercase; animation: pop .3s ease-out; }
