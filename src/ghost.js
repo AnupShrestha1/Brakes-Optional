@@ -75,6 +75,18 @@ export class Ghosts {
     this.rec = [];
   }
 
+  // the time the ghost reached trail distance s (s = -z), or null when there is no ghost or it never got there
+  timeAt(s) {
+    const p = this.play;
+    if (!this.enabled || !p) return null;
+    const n = p.length / 6;
+    if (-p[2] > s || -p[(n - 1) * 6 + 2] < s) return null;
+    let lo = 0, hi = n - 1;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (-p[m * 6 + 2] < s) lo = m; else hi = m; }
+    const a = -p[lo * 6 + 2], b = -p[hi * 6 + 2];
+    return (lo + (b > a ? (s - a) / (b - a) : 0)) / RATE;
+  }
+
   // place the ghost at time t of its run (hidden before the timer starts and once it has finished)
   update(t) {
     const p = this.play;

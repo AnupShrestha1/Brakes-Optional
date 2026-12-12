@@ -103,6 +103,7 @@ function applyGarage() {
   setPaint(...bikeById(GAR.bike).paint);
 }
 applyGarage();
+ghosts.enabled = save.ghost !== false; // the pause menu can switch the ghost off
 // best times are kept per stretch: when the checkpoints move, the old ones no longer fit (coins stay)
 // progress is kept per route: best time per stretch, furthest checkpoint reached, and whether it was finished
 if (!save.routes) {
@@ -188,6 +189,7 @@ function spawnAt(cp) {
   bike.spawn(CPS[cp] + 1.5);
   G.stretch = cp; G.stretchStart = null; G.state = 'ride';
   ghosts.stop();
+  hud.setGap(null);
   if (cp === 0) G.run = [];
   for (let i = cp; i < LAST; i++) G.runCoins[i] = 0;
   coins.reset();
@@ -406,6 +408,8 @@ input.onPause = () => {
       resume: () => { G.state = G.prevState; hud.showRide(false); if (G.state === 'ride') platform.gameplayStart(); },
       restart: () => spawnAt(Math.min(G.stretch, RS.unlocked)),
       menu: showMenu,
+      ghostOn: ghosts.enabled,
+      ghost: (on) => { ghosts.enabled = on; save.ghost = on; persist(); },
     });
   } else if (G.state === 'paused') {
     G.state = G.prevState;
@@ -553,6 +557,9 @@ function frame(now) {
       audio.ride(dt, bike.speed, bike.airborne, bike.pedaling, bike.braking, bike.rough || 0);
       surfaceFx(dt);
       ghosts.update(G.stretchStart === null ? null : G.t - G.stretchStart);
+      // how far ahead of or behind your best you are, once the ghost has been riding a second
+      const gt = G.stretchStart === null ? null : ghosts.timeAt(bike.s), rt = G.t - (G.stretchStart ?? G.t);
+      hud.setGap(gt === null || rt < 1 ? null : rt - gt);
     }
   } else if (G.state === 'hub' || G.state === 'leaving') {
     acc += dt;

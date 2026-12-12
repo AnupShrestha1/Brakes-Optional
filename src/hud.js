@@ -16,6 +16,7 @@ export function medalSvg(m, w = 18) {
 const SW_ICON = {
   sound: '<path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="on" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
   music: '<path d="M9 17V5l11-2v12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><circle cx="6.5" cy="17.5" r="3" fill="currentColor"/><circle cx="17.5" cy="15" r="3" fill="currentColor"/>',
+  ghost: '<path d="M5 20V11a7 7 0 0 1 14 0v9l-2.3-1.6L14.3 20 12 18.4 9.7 20l-2.4-1.6z" fill="currentColor"/><circle cx="9.5" cy="11" r="1.4" fill="#2B1A12"/><circle cx="14.5" cy="11" r="1.4" fill="#2B1A12"/>',
 };
 function switchBtn(k, label, on) {
   return `<button class="switch sw-${k}" aria-pressed="${on}"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">${SW_ICON[k]}<path class="slash" d="M3 3l18 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg><span>${label}</span><i class="state"></i></button>`;
@@ -47,7 +48,7 @@ export class Hud {
         </g></svg></div>
       <div class="hubtag panel"><span class="kicker hname"></span><span>Ride through an open gate to start that route</span></div>
       <div class="pops"></div>
-      <div class="timerbox"><div class="timer panel">${watch}<span class="tlabel"></span><span class="tval">0:00.0</span></div><div class="target panel"></div></div>
+      <div class="timerbox"><div class="timer panel">${watch}<span class="tlabel"></span><span class="tval">0:00.0</span></div><div class="target panel"></div><div class="gap panel" hidden></div></div>
       <div class="toastwrap"></div>
       <div class="hint panel"><div><b>A</b><b>D</b> steer</div><div><b>W</b> hold to pedal</div><div><b>S</b> hold to brake</div><div class="sub">Every jump lands with a stagger: steer against it</div></div>
       <div class="touchpad">
@@ -58,7 +59,7 @@ export class Hud {
       </div>`;
     this.strip = $('.strip', this.el);
     this.pcp = $('.pcp', this.el);
-    this.tlabel = $('.tlabel', this.el); this.tval = $('.tval', this.el); this.target = $('.target', this.el);
+    this.tlabel = $('.tlabel', this.el); this.tval = $('.tval', this.el); this.target = $('.target', this.el); this.gapEl = $('.gap', this.el);
     this.toastWrap = $('.toastwrap', this.el);
     this.hint = $('.hint', this.el);
     this.pauseBtn = $('.pause', this.el);
@@ -123,6 +124,15 @@ export class Hud {
     const lim = m === 'gold' ? targets[0] : m === 'silver' ? targets[1] : m === 'bronze' ? targets[2] : null;
     const html = m ? `${medalSvg(m, 14)}<span style="color:${MEDAL_COL[m][0]}">${cap(m)} under ${fmt(lim)}</span>` : `<span class="muted">No medal this stretch</span>`;
     if (html !== this.lastTarget) { this.target.innerHTML = html; this.lastTarget = html; }
+  }
+
+  // seconds ahead of (green, -) or behind (red, +) the ghost of your best run; null hides it
+  setGap(d) {
+    const txt = d === null ? '' : `${d <= 0 ? '−' : '+'}${Math.abs(d).toFixed(1)} vs best`;
+    if (txt === this.lastGap) return;
+    this.lastGap = txt;
+    this.gapEl.hidden = d === null;
+    if (d !== null) { this.gapEl.textContent = txt; this.gapEl.classList.toggle('ahead', d <= 0); }
   }
 
   // side-view rider: tilts with the bike's pitch over a line showing the ground's slope below
@@ -290,8 +300,11 @@ export class Hud {
     const o = this.open(`<div class="pausebox panel"><h2>Paused</h2>
       <button class="btn primary resume">Resume</button>
       <button class="btn ghost restart">${cbs.restartLabel || 'Restart from checkpoint'}</button>
-      <button class="btn ghost menu">Main menu</button></div>`);
+      <button class="btn ghost menu">Main menu</button>
+      ${cbs.ghost ? `<div class="pswitch">${switchBtn('ghost', 'Ghost of your best', cbs.ghostOn)}</div>` : ''}</div>`);
     $('.resume', o).onclick = cbs.resume; $('.restart', o).onclick = cbs.restart; $('.menu', o).onclick = cbs.menu;
+    const g = $('.sw-ghost', o);
+    if (g) g.onclick = () => { const on = g.getAttribute('aria-pressed') !== 'true'; g.setAttribute('aria-pressed', on); cbs.ghost(on); };
   }
 
   showCrash(report, unlocked, def, cbs) {

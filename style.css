@@ -45,6 +45,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .timer { display: flex; align-items: center; gap: 8px; padding: 8px 16px 8px 12px; }
 .tlabel { font: 700 13px/1 'Barlow Condensed', sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .tval { font: 700 28px/1 'Barlow Condensed', sans-serif; font-variant-numeric: tabular-nums; min-width: 70px; text-align: right; }
+.gap { padding: 5px 10px; font: 700 15px/1 'Barlow Condensed', sans-serif; letter-spacing: .04em; text-transform: uppercase; color: #FF8A7A; font-variant-numeric: tabular-nums; }
+.gap.ahead { color: #8FE07A; }
 .target { display: flex; align-items: center; gap: 6px; padding: 6px 10px; font: 700 14px/1 'Barlow Condensed', sans-serif; letter-spacing: .06em; text-transform: uppercase; }
 .toastwrap { position: absolute; left: 0; right: 0; top: 108px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .toast { display: flex; clip-path: var(--cut-s); font: italic 800 22px/1 'Barlow Condensed', sans-serif; text-transform: uppercase; animation: pop .25s ease-out; transition: opacity .4s; }
@@ -249,3 +251,4 @@ body.touch .hubtag { top: 110px; font-size: 13px; padding: 7px 12px 9px; }
   .gstat { grid-template-columns: 1fr auto; }
   .gstat .gup { grid-column: 1 / -1; }
 }
+.pswitch { display: flex; justify-content: center; margin-top: 4px; }
