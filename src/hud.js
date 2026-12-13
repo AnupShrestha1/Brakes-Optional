@@ -289,7 +289,9 @@ export class Hud {
   // lifetime records: d = { rows: [[label, value]] }
   showStats(d, onBack) {
     const rows = d.rows.map(([k, v]) => `<div class="srow"><span>${k}</span><b>${v}</b></div>`).join('');
-    const o = this.open(`<div class="statsbox panel"><h2>Stats</h2><div class="slist">${rows}</div><button class="btn primary back">Back</button></div>`);
+    const badges = d.badges ? `<div class="kicker">Badges · ${d.badges.filter((b) => b.got).length}/${d.badges.length}</div><div class="badges">${d.badges.map((b) =>
+      `<div class="badge${b.got ? ' got' : ''}"><i></i><b>${b.name}</b><span>${b.desc}</span></div>`).join('')}</div>` : '';
+    const o = this.open(`<div class="statsbox panel"><h2>Stats</h2><div class="slist">${rows}</div>${badges}<button class="btn primary back">Back</button></div>`);
     $('.back', o).onclick = onBack;
     $('.back', o).focus({ preventScroll: true });
   }

@@ -15,6 +15,7 @@ import { Hub, whenFontsReady } from './hub.js';
 import { themeOf } from './themes.js';
 import { Spray, Snowfall, Tracks, Birds } from './fx.js';
 import { Ghosts } from './ghost.js';
+import { BADGES, earned } from './badges.js';
 import { STATS, MAX_LEVEL, PRICES, BIKES, OUTFITS, bikeById, outfitById, garageOf, effectiveLevels, applyStats } from './garage.js';
 
 // CrazyGames: wait for the SDK (it preloads cloud saves), then report loading while the world builds
@@ -253,6 +254,7 @@ function reachCheckpoint() {
   hud.toast(G.stretch, medal, time, mult, up ? 'up' : beat ? 'new' : '', beat ? b.time - time : 0);
   if (G.stretch === LAST) finish();
   else audio.checkpoint(medal);
+  checkBadges();
 }
 
 function finish() {
@@ -421,7 +423,7 @@ function showGarage(back = showMenu) {
     upgrade: (k) => {
       const lv = GAR.levels[k], price = PRICES[lv];
       if (lv >= MAX_LEVEL || save.coins < price) return;
-      save.coins -= price; GAR.levels[k] = lv + 1; audio.coin(3);
+      save.coins -= price; GAR.levels[k] = lv + 1; audio.coin(3); checkBadges();
       applyGarage(); persist(); showGarage(garageBack);
     },
     back: () => garageBack(),
@@ -458,8 +460,36 @@ function checkDaily(i, time) {
   if (!d || d.done || d.id !== ROUTE.id || d.k !== i || time > d.target || input.override) return;
   save.daily.done = true; save.coins += d.bonus; hud.setCoins(save.coins);
   save.dailyStreak = { n: d.streak + 1, last: save.daily.date };
+  checkBadges();
   hud.flash(`Daily challenge done! +${d.bonus}${d.streak ? ` · ${d.streak + 1} days in a row` : ''}`, 2800);
   audio.fanfare();
+}
+
+// ---------- badges ----------
+function badgeCtx() {
+  const ids = Object.keys(ROUTES);
+  return {
+    life: LIFE,
+    routesDone: ids.filter((id) => routeSave(id).done).length,
+    golds: ids.reduce((a, id) => a + routeSave(id).best.filter((b) => b && b.medal === 'gold').length, 0),
+    goldRoute: ids.some((id) => ROUTES[id].medals.every((_, i) => (routeSave(id).best[i] || {}).medal === 'gold')),
+    mtnDone: MOUNTAINS.map((m) => !!m.routes && m.routes.every((id) => routeSave(id).done)),
+    maxedStat: Object.values(GAR.levels).some((l) => l >= MAX_LEVEL),
+    streak: (save.dailyStreak || {}).n || 0,
+  };
+}
+// announce any badge reached since the last check
+function checkBadges() {
+  if (input.override) return;
+  const have = save.badges || (save.badges = []);
+  for (const id of earned(badgeCtx())) {
+    if (have.includes(id)) continue;
+    have.push(id);
+    const b = BADGES.find((x) => x.id === id);
+    hud.flash(`Badge: ${b.name}`, 2800);
+    audio.fanfare();
+  }
+  persist();
 }
 
 function showStats() {
@@ -477,6 +507,7 @@ function showStats() {
       ['Crashes', LIFE.crashes.toLocaleString()],
       ['Coins earned on descents', LIFE.coins.toLocaleString()],
     ],
+    badges: BADGES.map((b) => ({ ...b, got: (save.badges || []).includes(b.id) })),
   }, showMenu);
 }
 function showMountains() {
@@ -777,6 +808,8 @@ bike.spawn(1.5);
 model.updateRiding(bike, 0);
 rider.poseFromBike(bike, model, 1);
 platform.loadingStop();
+// badges already earned before badges existed are filed quietly; only new ones get announced
+if (!save.badges) save.badges = earned(badgeCtx());
 showMenu();
 requestAnimationFrame(frame);
 
