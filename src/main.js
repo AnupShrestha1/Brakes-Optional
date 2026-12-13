@@ -109,6 +109,8 @@ function applyGarage() {
 }
 applyGarage();
 ghosts.enabled = save.ghost !== false; // the pause menu can switch the ghost off
+// lifetime records for the Stats screen
+const LIFE = save.life = Object.assign({ dist: 0, top: 0, air: 0, jumps: 0, crashes: 0, finishes: 0, coins: 0 }, save.life);
 // best times are kept per stretch: when the checkpoints move, the old ones no longer fit (coins stay)
 // progress is kept per route: best time per stretch, furthest checkpoint reached, and whether it was finished
 if (!save.routes) {
@@ -253,6 +255,7 @@ function finish() {
   const sum = G.run.reduce((a, r) => a + (r ? r.earned : 0), 0);
   G.finishBonus = Math.round(sum * (ROUTE.finishMult - 1));
   save.coins += G.finishBonus;
+  if (!input.override) { LIFE.finishes++; LIFE.coins += sum + G.finishBonus; }
   persist();
   platform.gameplayStop();
   audio.finish(); audio.setRiding(false);
@@ -262,6 +265,7 @@ function finish() {
 
 function startCrash() {
   G.state = 'crashing'; G.crashT = 0; G.stats.crashes++;
+  if (!input.override) LIFE.crashes++;
   ghosts.stop();
   platform.gameplayStop();
   audio.crash(); audio.setRiding(false);
@@ -413,6 +417,23 @@ function checkDaily(i, time) {
   hud.flash(`Daily challenge done! +${DAILY_BONUS}`, 2600);
 }
 
+function showStats() {
+  G.state = 'menu';
+  const medals = { gold: 0, silver: 0, bronze: 0 }, total = Object.values(ROUTES).reduce((a, r) => a + r.medals.length, 0);
+  for (const id of Object.keys(ROUTES)) for (const b of routeSave(id).best) if (b && b.medal) medals[b.medal]++;
+  const routesDone = Object.keys(ROUTES).filter((id) => routeSave(id).done).length;
+  hud.showStats({
+    rows: [
+      ['Distance ridden', `${(LIFE.dist / 1000).toFixed(1)} km`],
+      ['Top speed', `${Math.round(LIFE.top * 3.6)} km/h`],
+      ['Airtime', `${Math.round(LIFE.air)} s over ${LIFE.jumps.toLocaleString()} jumps`],
+      ['Routes finished', `${routesDone} of ${Object.keys(ROUTES).length} · ${LIFE.finishes} full descents`],
+      ['Medals', `${medals.gold} gold · ${medals.silver} silver · ${medals.bronze} bronze (of ${total} stretches)`],
+      ['Crashes', LIFE.crashes.toLocaleString()],
+      ['Coins earned on descents', LIFE.coins.toLocaleString()],
+    ],
+  }, showMenu);
+}
 function showMountains() {
   G.state = 'menu';
   hud.showMountains(MOUNTAINS, save.coins, {
@@ -443,6 +464,7 @@ function showMenu() {
   hud.showMain({
     play: showMountains,
     garage: () => showGarage(showMenu),
+    stats: showStats,
     controls: () => hud.showControls(showMenu),
     sound: (on) => { save.sound = on; audio.setSound(on); audio.toggle(on); persist(); },
     music: (on) => { save.music = on; audio.setMusic(on); audio.toggle(on); persist(); },
@@ -485,6 +507,7 @@ function stepRide(h) {
   if (G.stretchStart === null && (inp.pedal || inp.steer || bike.speed > 0.5)) { G.stretchStart = G.t; ghosts.begin(ghostKey(G.stretch)); if (save.rides > 2) hud.hideHint(); }
   bike.step(h, inp);
   G.t += h;
+  if (!input.override) { LIFE.dist += bike.speed * h; if (bike.speed > LIFE.top) LIFE.top = bike.speed; if (bike.airborne) LIFE.air += h; }
   if (G.stretchStart !== null) ghosts.record(G.t - G.stretchStart, bike);
   const got = coins.collect(bike);
   if (got.length) {
@@ -495,7 +518,7 @@ function stepRide(h) {
     audio.coin(got.length);
   }
   for (const e of bike.events) {
-    if (e.type === 'land' || e.type === 'twist') { G.stats.landings.push(bike.lastLanding); audio.land(bike.lastLanding.impact, e.type === 'twist'); }
+    if (e.type === 'land' || e.type === 'twist') { if (!input.override) LIFE.jumps++; G.stats.landings.push(bike.lastLanding); audio.land(bike.lastLanding.impact, e.type === 'twist'); }
     if (e.type === 'twist') { G.stats.twists++; hud.flash('Stagger!'); }
     if (e.type === 'launch') audio.launch();
     else if (e.type === 'bump') audio.bump();

@@ -273,3 +273,21 @@ body.touch .hubtag { top: 110px; font-size: 13px; padding: 7px 12px 9px; }
 .dtxt .small { display: flex; align-items: center; gap: 4px; }
 .daily.done { opacity: .75; }
 .dcheck { font: 800 32px/1 Barlow, sans-serif; color: var(--green); padding-right: 6px; }
+
+/* stats */
+.statsbox { clip-path: var(--cut); padding: 28px 32px; display: flex; flex-direction: column; gap: 18px; width: min(560px, calc(100vw - 32px)); }
+.slist { display: flex; flex-direction: column; }
+.srow { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 10px 0; border-bottom: 1px solid rgba(246, 235, 221, .14); }
+.srow span { font: 600 15px/1.3 Barlow, sans-serif; color: var(--muted); }
+.srow b { font: italic 800 22px/1.1 'Barlow Condensed', sans-serif; text-transform: uppercase; text-align: right; }
+.statsbox .back { align-self: flex-start; }
+/* short screens (phones held sideways): a compact title menu, sound switches moved to the right */
+@media (max-height: 520px) {
+  .title { gap: 14px; padding: 14px clamp(20px, 5vw, 48px); width: 100%; }
+  .logo { font-size: clamp(40px, 13vh, 64px); }
+  .steps { gap: 7px; }
+  .steps .btn.big { font-size: 20px; padding: 9px 26px 6px; min-width: 190px; }
+  .steps .btn.ghost.big { padding: 7px 22px 3px; }
+  .steps .btn:nth-child(2) { margin-left: 28px; }
+  .switches { left: auto; right: clamp(16px, 4vw, 40px); bottom: 12px; }
+}

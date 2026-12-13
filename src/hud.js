@@ -196,6 +196,7 @@ export class Hud {
           <button class="btn primary big play">Play</button>
           <button class="btn ghost big garage">Garage</button>
           <button class="btn ghost big controls">Controls</button>
+          <button class="btn ghost big stats">Stats</button>
         </nav>
         <div class="switches">
           ${switchBtn('sound', 'Sound', audioState.sound)}
@@ -205,6 +206,7 @@ export class Hud {
     $('.play', o).onclick = cbs.play;
     $('.controls', o).onclick = cbs.controls;
     $('.garage', o).onclick = cbs.garage;
+    $('.stats', o).onclick = cbs.stats;
     for (const k of ['sound', 'music']) {
       const b = $(`.sw-${k}`, o);
       b.onclick = () => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); cbs[k](on); };
@@ -278,6 +280,14 @@ export class Hud {
     const rd = $('.daily .ride', o); if (rd) rd.onclick = () => cbs.rideDaily(cbs.daily);
     $('.back', o).onclick = cbs.back;
     $('.mcard', o).focus({ preventScroll: true });
+  }
+
+  // lifetime records: d = { rows: [[label, value]] }
+  showStats(d, onBack) {
+    const rows = d.rows.map(([k, v]) => `<div class="srow"><span>${k}</span><b>${v}</b></div>`).join('');
+    const o = this.open(`<div class="statsbox panel"><h2>Stats</h2><div class="slist">${rows}</div><button class="btn primary back">Back</button></div>`);
+    $('.back', o).onclick = onBack;
+    $('.back', o).focus({ preventScroll: true });
   }
 
   showControls(onBack) {
