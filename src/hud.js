@@ -397,12 +397,14 @@ export class Hud {
             <div class="rsum bonus"><span>Route finished bonus <i>×${ROUTE.finishMult}</i></span><b>+${finishBonus}</b></div></div>
           <div class="rside">
             <div class="panel rtotal"><div class="clabel">Coins this descent</div><div class="big">${COIN_SVG(44)}<span>+${total}</span></div>
-              <div class="small muted">Wallet: ${wallet.toLocaleString()} coins</div></div>
+              <div class="small muted">Wallet: ${wallet.toLocaleString()} coins</div>
+              ${cbs.garage ? '<div class="gnudge">You can afford an upgrade! <button class="btn primary gtog">Garage</button></div>' : ''}</div>
             <div class="rbtns">${cbs.next ? `<button class="btn primary next">${cbs.unlock.label}</button>` : ''}<button class="btn ${cbs.next ? 'ghost' : 'primary'} again">Ride again</button><button class="btn ghost summit">To the summit</button><button class="btn ghost menu">Main menu</button></div>
           </div>
         </div>
       </div>`);
     $('.again', o).onclick = cbs.again; $('.summit', o).onclick = cbs.summit; $('.menu', o).onclick = cbs.menu;
     const nx = $('.next', o); if (nx) { nx.onclick = cbs.next; nx.focus({ preventScroll: true }); }
+    const gt = $('.gtog', o); if (gt) gt.onclick = cbs.garage;
   }
 }

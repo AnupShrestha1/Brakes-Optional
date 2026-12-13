@@ -373,6 +373,7 @@ function stepHub(h) {
 }
 function showGarage(back = showMenu) {
   G.state = 'menu';
+  if (!save.seenGarage) { save.seenGarage = true; persist(); }
   garageBack = back;
   const ridden = bikeById(GAR.bike);
   hud.showGarage({
@@ -724,6 +725,7 @@ function frame(now) {
     if (G.finishT > 1.6) { G.state = 'results'; hud.showResults(G.run, RS.best, G.finishBonus, save.coins, {
       again: () => afterBreak(() => spawnAt(0)), summit: () => hud.fadeThrough(enterHub), menu: showMenu,
       unlock: G.unlock,
+      garage: !save.seenGarage && save.coins >= Math.min(...STATS.map((t) => PRICES[GAR.levels[t.key]] ?? Infinity)) ? () => showGarage(showMenu) : null,
       next: G.unlock && (G.unlock.route ? () => hud.fadeThrough(() => { selectRoute(G.unlock.route); spawnAt(0); })
         : G.unlock.mountain ? () => hud.fadeThrough(() => { selectRoute(G.unlock.mountain.routes[0]); enterHub(); }) : null),
     }); }
