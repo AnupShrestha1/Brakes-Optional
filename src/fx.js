@@ -139,3 +139,50 @@ export class Tracks {
     this.mesh.instanceMatrix.needsUpdate = true;
   }
 }
+
+// birds circling high over the trail ahead of you: a handful of flapping low-poly Vs that follow along
+export class Birds {
+  constructor(scene) {
+    // one bird: two wing triangles meeting at the body, tips up a little
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute([
+      0, 0, 0.35, -1.1, 0.25, -0.1, 0, 0, -0.35,
+      0, 0, 0.35, 0, 0, -0.35, 1.1, 0.25, -0.1,
+    ], 3));
+    g.computeVertexNormals();
+    this.mat = new THREE.MeshLambertMaterial({ color: '#2B1A12', side: THREE.DoubleSide, flatShading: true });
+    this.n = 9;
+    this.mesh = new THREE.InstancedMesh(g, this.mat, this.n);
+    this.mesh.frustumCulled = false;
+    this.birds = Array.from({ length: this.n }, (_, i) => ({ r: 9 + (i % 4) * 5, h: 10 + (i % 3) * 4, w: (0.25 + (i % 5) * 0.05) * (i % 2 ? 1 : -1), a: i * 1.7, f: 6 + (i % 3) * 2, sz: 1.9 + (i % 3) * 0.4 }));
+    this.t = 0; this.count = 0;
+    this.m4 = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.e = new THREE.Euler(); this.p = new THREE.Vector3(); this.s = new THREE.Vector3();
+    this.anchor = new THREE.Vector3();
+    scene.add(this.mesh);
+  }
+  // spec = { color, count } from the theme, or null for no birds
+  set(spec) {
+    this.count = spec ? spec.count : 0;
+    if (spec) this.mat.color.set(spec.color);
+    this.mesh.count = this.count;
+  }
+  // centre the flock on a point a little way ahead of the rider
+  update(dt, x, y, z) {
+    if (!this.count) return;
+    this.t += dt;
+    this.anchor.x += (x - this.anchor.x) * Math.min(1, dt * 0.6);
+    this.anchor.y += (y - this.anchor.y) * Math.min(1, dt * 0.6);
+    this.anchor.z += (z - this.anchor.z) * Math.min(1, dt * 0.6);
+    if (Math.abs(this.anchor.z - z) > 200) this.anchor.set(x, y, z); // after a respawn
+    for (let i = 0; i < this.count; i++) {
+      const b = this.birds[i], ang = b.a + this.t * b.w;
+      this.p.set(this.anchor.x + Math.cos(ang) * b.r, this.anchor.y + b.h + Math.sin(this.t * 0.5 + i) * 1.5, this.anchor.z + Math.sin(ang) * b.r);
+      const heading = ang + (b.w > 0 ? Math.PI / 2 : -Math.PI / 2);
+      this.q.setFromEuler(this.e.set(0, -heading, Math.sin(ang) * 0.15));
+      const flap = 0.55 + 0.45 * Math.sin(this.t * b.f + i * 2);
+      this.m4.compose(this.p, this.q, this.s.set(b.sz, b.sz * (0.4 + flap), b.sz));
+      this.mesh.setMatrixAt(i, this.m4);
+    }
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}

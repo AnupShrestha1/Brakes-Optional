@@ -13,7 +13,7 @@ import { platform } from './platform.js';
 import { audio } from './audio.js';
 import { Hub, whenFontsReady } from './hub.js';
 import { themeOf } from './themes.js';
-import { Spray, Snowfall, Tracks } from './fx.js';
+import { Spray, Snowfall, Tracks, Birds } from './fx.js';
 import { Ghosts } from './ghost.js';
 import { STATS, MAX_LEVEL, PRICES, BIKES, OUTFITS, bikeById, outfitById, garageOf, effectiveLevels, applyStats } from './garage.js';
 
@@ -63,6 +63,8 @@ const coins = new Coins(scene);
 const spray = new Spray(scene);
 const snowfall = new Snowfall(scene);
 const tracks = new Tracks(scene);
+const birds = new Birds(scene);
+birds.set(themeOf(ROUTE).birds);
 const ghosts = new Ghosts(scene);
 const ghostKey = (i) => Ghosts.key(ROUTE.id, CPS.join(','), i);
 // on-screen controls follow the device type the platform reports (touch detection only as a fallback)
@@ -320,6 +322,7 @@ function applyTheme(th) {
   sun.color.set(th.sun[0]); sun.intensity = th.sun[1];
   T.paintSky(sky, th);
   snowfall.on = !!th.snowfall;
+  birds.set(th.birds);
   tracks.clear();
   audio.setSong(th.song);
   FOG_RIDE = th.fog; FOG_SUMMIT = th.summitFog || [260, 1100];
@@ -696,6 +699,7 @@ function frame(now) {
   spray.update(dt);
   updateCamera(dt);
   snowfall.update(dt, camera.position);
+  birds.update(dt, bike.pos.x + bike.fwdX() * 35, bike.pos.y - 6, bike.pos.z + bike.fwdZ() * 35);
   if (G.pops.length) {
     _pop.copy(bike.pos); _pop.y += 1.4; _pop.project(camera);
     hud.coinPop((_pop.x * 0.5 + 0.5) * innerWidth, (-_pop.y * 0.5 + 0.5) * innerHeight, G.pops.length);
