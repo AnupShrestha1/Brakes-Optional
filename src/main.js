@@ -444,6 +444,7 @@ function checkDaily(i, time) {
   if (!d || d.done || d.id !== ROUTE.id || d.k !== i || time > d.target || input.override) return;
   save.daily.done = true; save.coins += DAILY_BONUS; hud.setCoins(save.coins);
   hud.flash(`Daily challenge done! +${DAILY_BONUS}`, 2600);
+  audio.fanfare();
 }
 
 function showStats() {
@@ -729,7 +730,7 @@ function frame(now) {
     while (acc >= STEP) { bike.step(STEP, { steer: 0, pedal: false, brake: true, pitch: 0 }); bike.events.length = 0; acc -= STEP; }
     if (G.finishT < 1.6) audio.ride(dt, bike.speed, bike.airborne, false, true, 0); else audio.quiet();
     if (!bike.crashed) { model.updateRiding(bike, dt); rider.poseFromBike(bike, model, dt); }
-    if (G.finishT > 1.6) { G.state = 'results'; hud.showResults(G.run, RS.best, G.finishBonus, save.coins, {
+    if (G.finishT > 1.6) { G.state = 'results'; if (G.unlock) audio.fanfare(); hud.showResults(G.run, RS.best, G.finishBonus, save.coins, {
       again: () => afterBreak(() => spawnAt(0)), summit: () => hud.fadeThrough(enterHub), menu: showMenu,
       unlock: G.unlock,
       garage: !save.seenGarage && save.coins >= Math.min(...STATS.map((t) => PRICES[GAR.levels[t.key]] ?? Infinity)) ? () => showGarage(showMenu) : null,

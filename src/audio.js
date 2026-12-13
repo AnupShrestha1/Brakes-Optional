@@ -236,6 +236,13 @@ export const audio = {
     const up = medal === 'gold' ? [784, 988, 1175, 1568] : medal === 'silver' ? [784, 988, 1175] : medal === 'bronze' ? [784, 988] : [659];
     up.forEach((f, i) => tone({ type: 'triangle', f, dur: 0.22, vol: 0.12, at: i * 0.07 }));
   },
+  // something new opened (a route, a mountain) or a challenge done: a rising brass-ish fanfare
+  fanfare() {
+    [[392, 0], [523, 0.12], [659, 0.24], [784, 0.36], [1047, 0.52]].forEach(([f, at]) => {
+      tone({ type: 'sawtooth', f, dur: at > 0.5 ? 0.7 : 0.16, vol: 0.07, at });
+      tone({ type: 'triangle', f: f * 2, dur: at > 0.5 ? 0.6 : 0.14, vol: 0.05, at });
+    });
+  },
   finish() {
     [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone({ type: 'triangle', f, dur: 0.3, vol: 0.13, at: i * 0.09 }));
     noise({ dur: 0.8, vol: 0.08, type: 'highpass', f: 3000, at: 0.1 });
