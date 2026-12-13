@@ -269,6 +269,7 @@ function finish() {
 
 function startCrash() {
   G.state = 'crashing'; G.crashT = 0; G.stats.crashes++;
+  buzz([60, 40, 120]);
   if (!input.override) LIFE.crashes++;
   ghosts.stop();
   platform.gameplayStop();
@@ -483,6 +484,13 @@ function showMenu() {
   }, { sound: save.sound, music: save.music });
 }
 
+// switching tab or app mid-ride pauses the game (the pause menu is waiting when you come back)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && (G.state === 'ride' || G.state === 'crashing' || G.state === 'hub') && !input.override) input.onPause();
+});
+// a short buzz on phones that support it: crashes and staggered landings
+const buzz = (ms) => { if (touchDevice && navigator.vibrate) try { navigator.vibrate(ms); } catch { /* not allowed */ } };
+
 input.onPause = () => {
   if (G.state === 'hub') {
     G.prevState = G.state; G.state = 'paused';
@@ -531,7 +539,7 @@ function stepRide(h) {
   }
   for (const e of bike.events) {
     if (e.type === 'land' || e.type === 'twist') { if (!input.override) LIFE.jumps++; G.stats.landings.push(bike.lastLanding); audio.land(bike.lastLanding.impact, e.type === 'twist'); }
-    if (e.type === 'twist') { G.stats.twists++; hud.flash('Stagger!'); }
+    if (e.type === 'twist') { G.stats.twists++; hud.flash('Stagger!'); buzz(35); }
     if (e.type === 'launch') audio.launch();
     else if (e.type === 'bump') audio.bump();
     else if (e.type === 'rail') audio.rail();
