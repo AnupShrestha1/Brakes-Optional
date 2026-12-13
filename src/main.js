@@ -541,6 +541,9 @@ input.onPause = () => {
     G.state = G.prevState;
     if (G.state === 'hub') hud.showHub(ROUTE.mountain, false); else hud.showRide(false);
     if (G.state === 'ride' || G.state === 'hub') platform.gameplayStart();
+  } else if (G.state === 'menu') {
+    // Esc on a menu screen goes back, like its Back button
+    document.querySelector('#overlay:not([hidden]) .back')?.click();
   }
 };
 hud.pauseBtn.onclick = () => input.onPause();
