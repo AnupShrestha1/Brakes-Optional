@@ -271,6 +271,10 @@ function finish() {
   persist();
   platform.gameplayStop();
   audio.finish(); audio.setRiding(false);
+  // confetti over the finish line
+  for (const c of ['#F08A3C', '#FFC83D', '#F6EBDD', '#2F62D6', '#5FA83A']) {
+    spray.burst(bike.pos.x + bike.fwdX() * 4, bike.pos.y + 3, bike.pos.z + bike.fwdZ() * 4, bike.vel.x * 0.5, 5, bike.vel.z * 0.5, 30, c, 7, 1.6);
+  }
   // gold on every stretch of a full run is rare enough to celebrate
   if (G.run.length === LAST && G.run.every((r) => r && r.medal === 'gold')) platform.happytime();
 }
