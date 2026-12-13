@@ -115,6 +115,7 @@ const GAR = garageOf(save);
 function applyGarage() {
   applyStats(P, bike, effectiveLevels(GAR));
   setPaint(...bikeById(GAR.bike).paint);
+  model.setTyres(bikeById(GAR.bike).tyre || 1);
   setOutfit(outfitById(GAR.outfit));
 }
 applyGarage();

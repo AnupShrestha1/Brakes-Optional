@@ -63,6 +63,9 @@ const RAG_PTS = [
 ];
 
 export class BikeModel {
+  // tyre width for the bike being ridden (1 = the starter's): wider tyres read as a beefier bike
+  setTyres(w) { for (const t of this.tires) t.scale.z = w; }
+
   constructor(scene) {
     const root = (this.root = new THREE.Group());
     root.matrixAutoUpdate = false;
@@ -92,6 +95,7 @@ export class BikeModel {
     tube(this.front, [0.36, 0.27, 0.02], [0.26, 0.27, 0.02], 0.05, M.seat);
     tube(this.front, [-0.36, 0.27, 0.02], [-0.26, 0.27, 0.02], 0.05, M.seat);
     this.frontWheel = wheel(); this.frontWheel.position.set(0, -0.4, 0.22); this.front.add(this.frontWheel);
+    this.tires = [this.rear.children[0], this.frontWheel.children[0]];
     scene.add(root);
     this.spin = 0;
     this.rag = null;

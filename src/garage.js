@@ -12,10 +12,10 @@ export const MAX_LEVEL = 5;
 export const PRICES = [200, 400, 800, 1400, 2200];
 
 export const BIKES = [
-  { id: 'dusty', name: 'Dusty', mountain: null, price: 0, paint: ['#B5532F', '#7D3A22'], base: 0, blurb: 'The trusty starter hardtail' },
-  { id: 'viper', name: 'Vine Viper', mountain: 'Jungle', price: 3000, paint: ['#3F8A3A', '#24552A'], base: 1, blurb: 'Light trail bike: +1 to every stat' },
-  { id: 'ridge', name: 'Ridgeback', mountain: 'Cliffs', price: 6000, paint: ['#3F6AA8', '#27446E'], base: 2, blurb: 'Enduro rig: +2 to every stat' },
-  { id: 'glacier', name: 'Glacier', mountain: 'Snow', price: 10000, paint: ['#E6ECF0', '#6F818F'], base: 3, blurb: 'Downhill sled: +3 to every stat' },
+  { id: 'dusty', name: 'Dusty', mountain: null, price: 0, paint: ['#B5532F', '#7D3A22'], base: 0, tyre: 1, blurb: 'The trusty starter hardtail' },
+  { id: 'viper', name: 'Vine Viper', mountain: 'Jungle', price: 3000, paint: ['#3F8A3A', '#24552A'], base: 1, tyre: 1.2, blurb: 'Light trail bike: +1 to every stat' },
+  { id: 'ridge', name: 'Ridgeback', mountain: 'Cliffs', price: 6000, paint: ['#3F6AA8', '#27446E'], base: 2, tyre: 1.5, blurb: 'Enduro rig: +2 to every stat' },
+  { id: 'glacier', name: 'Glacier', mountain: 'Snow', price: 10000, paint: ['#E6ECF0', '#6F818F'], base: 3, tyre: 2.1, blurb: 'Fat-tyre downhill sled: +3 to every stat' },
 ];
 // rider outfits: looks only, to spend spare coins on
 export const OUTFITS = [
