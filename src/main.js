@@ -83,6 +83,13 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 
+// options: Low graphics turns the shadows off and keeps the resolution at 1x
+function applyQuality() {
+  sun.castShadow = !save.low;
+  renderer.shadowMap.enabled = !save.low;
+  scene.traverse((o) => { if (o.material && !Array.isArray(o.material)) o.material.needsUpdate = true; });
+  perf.pr = Math.min(save.low ? 1 : PR_MAX, perf.pr); renderer.setPixelRatio(perf.pr); resize();
+}
 // adaptive resolution: if the game can't hold about 45 fps, render at a lower pixel ratio (and climb back
 // up when there is headroom). Checked every 2 s of riding; slow machines settle within a few seconds.
 const PR_MAX = Math.min(devicePixelRatio, LOW_POWER ? 1.5 : 1.75), PR_MIN = Math.min(PR_MAX, 0.7);
@@ -95,7 +102,7 @@ function watchFrameRate(dt) {
   perf.t = 0; perf.sum = 0; perf.n = 0;
   let pr = perf.pr;
   if (avg > 1 / 45) { pr = Math.max(PR_MIN, pr - 0.2); perf.good = 0; }
-  else if (avg < 1 / 57 && ++perf.good >= 3) { pr = Math.min(PR_MAX, pr + 0.15); perf.good = 0; }
+  else if (avg < 1 / 57 && ++perf.good >= 3) { pr = Math.min(save.low ? 1 : PR_MAX, pr + 0.15); perf.good = 0; }
   if (pr !== perf.pr) { perf.pr = pr; renderer.setPixelRatio(pr); resize(); }
 }
 
@@ -112,6 +119,7 @@ function applyGarage() {
 }
 applyGarage();
 ghosts.enabled = save.ghost !== false; // the pause menu can switch the ghost off
+if (save.low) applyQuality();
 // lifetime records for the Stats screen
 const LIFE = save.life = Object.assign({ dist: 0, top: 0, air: 0, jumps: 0, crashes: 0, finishes: 0, coins: 0 }, save.life);
 // best times are kept per stretch: when the checkpoints move, the old ones no longer fit (coins stay)
@@ -478,7 +486,7 @@ function showMenu() {
     play: showMountains,
     garage: () => showGarage(showMenu),
     stats: showStats,
-    controls: () => hud.showControls(showMenu),
+    controls: () => hud.showControls(showMenu, { shake: save.shake !== false, low: !!save.low, set: (k, on) => { save[k] = on; applyQuality(); persist(); } }),
     sound: (on) => { save.sound = on; audio.setSound(on); audio.toggle(on); persist(); },
     music: (on) => { save.music = on; audio.setMusic(on); audio.toggle(on); persist(); },
   }, { sound: save.sound, music: save.music });
@@ -609,12 +617,12 @@ function updateCamera(dt) {
   camera.position.copy(camState.pos);
   camera.lookAt(camState.look);
   // a jolt as you hit the ground
-  if (G.state === 'crashing' && G.crashT < 0.35) {
+  if (G.state === 'crashing' && G.crashT < 0.35 && save.shake !== false) {
     const k = 0.25 * (1 - G.crashT / 0.35);
     camera.position.x += (Math.random() - 0.5) * k; camera.position.y += (Math.random() - 0.5) * k;
   }
   // rattle through rock gardens
-  if (G.state === 'ride' && bike.rough) {
+  if (G.state === 'ride' && bike.rough && save.shake !== false) {
     const k = 0.05 * Math.min(1, bike.speed / 8);
     camera.position.x += (Math.random() - 0.5) * k; camera.position.y += (Math.random() - 0.5) * k;
   }
