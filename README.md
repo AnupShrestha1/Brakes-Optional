@@ -21,7 +21,7 @@ Then open http://localhost:8080/.
 - **Four mountains, three routes each:** Rocky, Jungle, Cliffs and Snow, each harder than the last. Finishing a route opens the next one; finishing a mountain opens the next mountain. Each mountain has its own look, music, birds and trail surfaces: roots, mud and streams in the Jungle; wind gusts and scree on the Cliffs; ice, powder and snowfall on the Snow.
 - **Stretches and medals:** every route has five checkpoints. Each stretch between them earns gold, silver or bronze by time, which multiplies the coins picked up on it.
 - **Garage:** coins buy Speed, Control and Stability upgrades, a new bike per mountain, and rider outfits.
-- **Ghosts:** every stretch you ride faster than before saves a ghost that races you next time, with a live gap to your best on the timer.
+- **Ghosts:** every stretch you ride faster than before saves a ghost that races you next time, with a live gap to your best on the timer. Until you have one, a gold 'pace' ghost (the stock bike ridden by the fast test bot) shows the line.
 - **Daily challenge:** one stretch a day, beat its silver time for a 300 coin bonus.
 - **Badges:** twelve achievements on the Stats screen (finishing each mountain, gold on a whole route, 50 km ridden, 120 km/h, a 5-day daily streak ...), announced as you earn them.
 - **Options:** camera shake and low graphics (under Controls), ghost on or off (pause menu). The game lowers its resolution by itself if it can't hold about 45 fps.

@@ -129,8 +129,8 @@ export class Hud {
   }
 
   // seconds ahead of (green, -) or behind (red, +) the ghost of your best run; null hides it
-  setGap(d) {
-    const txt = d === null ? '' : `${d <= 0 ? '−' : '+'}${Math.abs(d).toFixed(1)} vs best`;
+  setGap(d, vs = 'best') {
+    const txt = d === null ? '' : `${d <= 0 ? '−' : '+'}${Math.abs(d).toFixed(1)} vs ${vs}`;
     if (txt === this.lastGap) return;
     this.lastGap = txt;
     this.gapEl.hidden = d === null;

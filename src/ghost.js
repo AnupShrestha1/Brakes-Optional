@@ -42,6 +42,7 @@ export class Ghosts {
     this.recT = 0;
     this.play = null;   // decoded samples for the stretch being ridden
     this.mesh = buildMesh();
+    this.mat = this.mesh.children[0].material;
     this.mesh.visible = false;
     scene.add(this.mesh);
     this._m = new THREE.Matrix4();
@@ -51,10 +52,17 @@ export class Ghosts {
   static key(routeId, layout, stretch) { return `${routeId}|${layout}|${stretch}`; }
 
   // a stretch starts (its timer begins): clear the recording and load the ghost to race
-  begin(key) {
+  // pace(): when you have no ghost here yet, a gold 'pace' run to race instead (samples, or null)
+  begin(key, pace) {
     this.rec = []; this.recT = 0; this.key = key;
     const g = this.all[key];
     this.play = g ? decode(g) : null;
+    this.pace = false;
+    if (!this.play && pace) {
+      const p = pace();
+      if (p && p.length > 4) { this.play = new Float32Array(p.flat()); this.pace = true; }
+    }
+    this.mat.color.set(this.pace ? '#FFD45A' : '#9ED6FF');
     this.mesh.visible = false;
   }
   stop() { this.play = null; this.rec = []; this.key = null; this.mesh.visible = false; }

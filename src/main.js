@@ -68,6 +68,26 @@ const birds = new Birds(scene);
 birds.set(themeOf(ROUTE).birds);
 const ghosts = new Ghosts(scene);
 const ghostKey = (i) => Ghosts.key(ROUTE.id, CPS.join(','), i);
+// a gold 'pace' run for stretch i: the stock bike ridden by the fast test bot, simulated once and kept
+// for this session (about a tenth of a second of work, done while the stretch starts)
+const paceCache = new Map();
+function paceRun(i) {
+  const key = ghostKey(i);
+  if (paceCache.has(key)) return paceCache.get(key);
+  const b = new Bike();
+  b.spawn(CPS[i] + 1.5);
+  applyStats(P, b, { speed: 0, control: 0, stability: 0 });
+  const cfg = { corner: 3, top: 30, max: 40, alt: false }, out = [];
+  let t = 0, next = 0;
+  for (let n = 0; n < 120 * 150 && !b.crashed && b.s < CPS[i + 1]; n++) {
+    if (t >= next) { out.push([b.pos.x, b.pos.y, b.pos.z, b.psi, b.pitch, b.lean]); next += 0.1; }
+    b.step(STEP, botInput(b, cfg)); b.events.length = 0; t += STEP;
+  }
+  applyGarage();
+  const res = b.crashed ? null : out;
+  paceCache.set(key, res);
+  return res;
+}
 // on-screen controls follow the device type the platform reports (touch detection only as a fallback)
 const touchDevice = platform.device ? platform.device !== 'desktop' : matchMedia('(pointer: coarse)').matches;
 const input = new Input();
@@ -210,6 +230,8 @@ function spawnAt(cp) {
   G.stretch = cp; G.stretchStart = null; G.state = 'ride';
   ghosts.stop();
   hud.setGap(null);
+  // work out the pace runs now, while you're standing still, so nothing hitches mid-ride
+  if (!input.override) for (let k = cp; k < LAST; k++) paceRun(k);
   if (cp === 0) G.run = [];
   G.fullRun = cp === 0; // a full run: from the start gate to the finish without a crash or restart
   for (let i = cp; i < LAST; i++) G.runCoins[i] = 0;
@@ -246,7 +268,7 @@ function reachCheckpoint() {
   ghosts.finish(time, isBest && !input.override); // the test bots never overwrite your ghosts
   G.stretch++;
   G.stretchStart = G.t;  // rolling through keeps your speed: the head start is yours
-  if (G.stretch < LAST) ghosts.begin(ghostKey(G.stretch)); else ghosts.stop();
+  if (G.stretch < LAST) ghosts.begin(ghostKey(G.stretch), () => paceRun(G.stretch)); else ghosts.stop();
   if (G.stretch < LAST) RS.unlocked = Math.max(RS.unlocked, G.stretch);
   persist();
   const RANK = { gold: 3, silver: 2, bronze: 1 };
@@ -591,7 +613,7 @@ hud.pauseBtn.onclick = () => input.onPause();
 // ---------- simulation ----------
 function stepRide(h) {
   const inp = input.read();
-  if (G.stretchStart === null && (inp.pedal || inp.steer || bike.speed > 0.5)) { G.stretchStart = G.t; ghosts.begin(ghostKey(G.stretch)); if (save.rides > 2) hud.hideHint(); }
+  if (G.stretchStart === null && (inp.pedal || inp.steer || bike.speed > 0.5)) { G.stretchStart = G.t; ghosts.begin(ghostKey(G.stretch), () => paceRun(G.stretch)); if (save.rides > 2) hud.hideHint(); }
   bike.step(h, inp);
   G.t += h;
   if (!input.override) { LIFE.dist += bike.speed * h; if (bike.speed > LIFE.top) LIFE.top = bike.speed; if (bike.airborne) LIFE.air += h; }
@@ -757,7 +779,7 @@ function frame(now) {
       ghosts.update(G.stretchStart === null ? null : G.t - G.stretchStart);
       // how far ahead of or behind your best you are, once the ghost has been riding a second
       const gt = G.stretchStart === null ? null : ghosts.timeAt(bike.s), rt = G.t - (G.stretchStart ?? G.t);
-      hud.setGap(gt === null || rt < 1 ? null : rt - gt);
+      hud.setGap(gt === null || rt < 1 ? null : rt - gt, ghosts.pace ? 'pace' : 'best');
     }
   } else if (G.state === 'hub' || G.state === 'leaving') {
     acc += dt;
@@ -816,9 +838,9 @@ requestAnimationFrame(frame);
 // ---------- test harness ----------
 // the line the bot aims for: around boulders, through log gaps, along a rock garden's clean line
 // (s = where the bike is, la = look-ahead; the bot holds a line until it is past the obstacle)
-function botLine(s, la) {
+function botLine(s, la, alt = window.__bo && window.__bo.botAlt) {
   const sa = s + la;
-  if (window.__bo.botAlt) {
+  if (alt) {
     const p = ROUTE.platforms.find((q) => sa > q.s - 30 && s < q.s + q.ramp + q.decks.reduce((a, [l, g]) => a + l + g, 0) + 12);
     if (p) return p.d;
   }
@@ -837,9 +859,13 @@ function botLine(s, la) {
   }
   return 0;
 }
-function botInput() {
+// the bot's controls for bike b; cfg = { corner, top, max, alt } (the test harness's settings by default)
+function botInput(b = bike, cfg = null) {
+  const H = window.__bo || {};
+  const corner = cfg ? cfg.corner : H.botCorner ?? 0.85, top = cfg ? cfg.top : H.botTop ?? 14, max = cfg ? cfg.max : H.botMax ?? 24;
+  const bike = b;
   const s = bike.s, la = 8 + bike.speed * 0.5;
-  const sl = T.pathSlope(s + la), d = botLine(s, la);
+  const sl = T.pathSlope(s + la), d = botLine(s, la, cfg ? cfg.alt : H.botAlt);
   const tx = T.pathX(s + la) + d * Math.sqrt(1 + sl * sl), tz = -(s + la);
   const want = Math.atan2(tx - bike.pos.x, -(tz - bike.pos.z));
   // steer from where the bike is actually going, not where it points, and lead the slow bars
@@ -850,18 +876,18 @@ function botInput() {
   let kmax = 0;
   for (let a = 0; a < 8 + sp * 1.1; a += 2) kmax = Math.max(kmax, Math.abs(T.pathKappa(s + a)));
   let vc = 40;
-  const cf = window.__bo.botCorner ?? 0.85; // how close to the limit the bot corners (1 = full lock, >1 leans on the berm)
+  const cf = corner; // how close to the limit the bot corners (1 = full lock, >1 leans on the berm)
   while (vc > 6 && vc * kmax > cf * P.turn / (1 + vc * P.turnFall)) vc -= 0.5;
-  const vmax = Math.min(window.__bo.botMax ?? 24, vc);
-  const pedal = sp < Math.min(window.__bo.botTop ?? 14, vmax);
+  const vmax = Math.min(max, vc);
+  const pedal = sp < Math.min(top, vmax);
   const steer = Math.max(-1, Math.min(1, err * 5 - bike.yawRate * 0.6));
   return { steer: bike.airborne ? Math.max(-1, Math.min(1, err * 2)) : steer, pedal, brake: sp > vmax + 0.5, pitch: 0 };
 }
 window.__bo = {
-  G, bike, rider, save, T, get ROUTE() { return ROUTE; }, renderer, scene, camera, coins, platform, spray, splashBurst, perf, ghosts, daily: { today: () => dailyToday(), check: (i, t) => checkDaily(i, t) },
+  G, bike, rider, save, T, get ROUTE() { return ROUTE; }, renderer, scene, camera, coins, platform, spray, splashBurst, perf, ghosts, pace: (i) => paceRun(i), daily: { today: () => dailyToday(), check: (i, t) => checkDaily(i, t) },
   botTop: 14, botMax: 24,
   // the bots always ride the stock bike, so medal times are set for it
-  bot(on = true) { input.override = on ? botInput : null; if (on) applyStats(P, bike, { speed: 0, control: 0, stability: 0 }); else applyGarage(); },
+  bot(on = true) { input.override = on ? () => botInput() : null; if (on) applyStats(P, bike, { speed: 0, control: 0, stability: 0 }); else applyGarage(); },
   drive(fn) { input.override = fn; }, // custom test driver: fn() returns { steer, pedal, brake }
   start(cp = 0) { spawnAt(cp); },
   hub, summit() { enterHub(); }, mountains() { showMountains(); },
