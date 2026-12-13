@@ -664,6 +664,16 @@ function surfaceFx(dt) {
   for (const [k, on, text] of [['roots', bike.roots, 'Roots! Stay on the clean line'], ['mud', bike.mud && !bike.powder, 'Mud slows you down'], ['powder', bike.powder, 'Deep powder slows you down'], ['ice', bike.ice, 'Ice! You slide wide in the bends'], ['water', bike.water, 'Splash! Streams cost speed'], ['wind', Math.abs(bike.gust) > 1.2, 'Wind! Steer against the gusts']]) {
     if (on && !hints[k]) { hints[k] = 1; hud.flash(text, 2600); persist(); }
   }
+  // and the first time a tight bend, a kicker or a platform line comes up ahead
+  const ahead = (a, b) => (x) => x > bike.s + a && x < bike.s + b;
+  const near = ahead(15, 45);
+  for (const [k, on, text] of [
+    ['bend', ROUTE.turns.some((t) => t.tight && near(t.s)), 'Tight bend: brake before the chevrons'],
+    ['jump', ROUTE.features.some((f) => f.type === 'kicker' && near(f.s)), 'Kicker ahead: steer against the stagger when you land'],
+    ['line', ROUTE.platforms.some((p) => near(p.s)), 'Platform line on the right: lined with gold'],
+  ]) {
+    if (on && !hints[k]) { hints[k] = 1; hud.flash(text, 2800); persist(); break; }
+  }
 }
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
