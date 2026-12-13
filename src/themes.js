@@ -104,6 +104,7 @@ export const THEMES = {
     haze: '#DCE6EF', fog: [90, 360], summitFog: [240, 1000], skyTop: '#AFC8E0', skyHor: '#E3EBF2',
     hemi: ['#F2F7FF', '#7C8FA6', 1.75], sun: ['#FFF6EA', 2.2],
     hospital: 'Frostbite Mountain Hospital', wallWord: 'snowbank',
+    tracks: ['#7C8FA6', 0.35], // tyre tracks everywhere in the snow
     snowfall: true,
     pal: {
       sand: ['#E8EEF4', '#E1E8EF', '#EEF3F8'],          // packed snow trail

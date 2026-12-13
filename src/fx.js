@@ -103,3 +103,39 @@ export class Snowfall {
     this.geo.attributes.position.needsUpdate = true;
   }
 }
+
+// tyre tracks: a ribbon of short dark strips behind the back wheel on soft ground (snow, mud, powder).
+// A fixed ring of strips; the oldest are reused as you ride on.
+const TRACKS = 700;
+export class Tracks {
+  constructor(scene) {
+    const geo = new THREE.PlaneGeometry(0.13, 0.5);
+    geo.rotateX(-Math.PI / 2);
+    this.mat = new THREE.MeshLambertMaterial({ color: '#000000', transparent: true, opacity: 0.28, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    this.mesh = new THREE.InstancedMesh(geo, this.mat, TRACKS);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 1;
+    this.next = 0; this.last = null;
+    this.m4 = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.e = new THREE.Euler(); this.p = new THREE.Vector3(); this.one = new THREE.Vector3(1, 1, 1);
+    this.clear();
+    scene.add(this.mesh);
+  }
+  setColor(hex, opacity) { this.mat.color.set(hex); this.mat.opacity = opacity; }
+  clear() {
+    this.m4.makeScale(0, 0, 0);
+    for (let i = 0; i < TRACKS; i++) this.mesh.setMatrixAt(i, this.m4);
+    this.mesh.instanceMatrix.needsUpdate = true;
+    this.last = null;
+  }
+  // x, y, z = where the back wheel touches; psi = heading; on = leaving a mark right now
+  add(x, y, z, psi, on) {
+    if (!on) { this.last = null; return; }
+    if (this.last && Math.hypot(x - this.last.x, z - this.last.z) < 0.45) return;
+    this.last = { x, z };
+    this.q.setFromEuler(this.e.set(0, -psi, 0));
+    this.m4.compose(this.p.set(x, y + 0.03, z), this.q, this.one);
+    this.mesh.setMatrixAt(this.next, this.m4);
+    this.next = (this.next + 1) % TRACKS;
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}

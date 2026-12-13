@@ -13,7 +13,7 @@ import { platform } from './platform.js';
 import { audio } from './audio.js';
 import { Hub, whenFontsReady } from './hub.js';
 import { themeOf } from './themes.js';
-import { Spray, Snowfall } from './fx.js';
+import { Spray, Snowfall, Tracks } from './fx.js';
 import { Ghosts } from './ghost.js';
 import { STATS, MAX_LEVEL, PRICES, BIKES, OUTFITS, bikeById, outfitById, garageOf, effectiveLevels, applyStats } from './garage.js';
 
@@ -62,6 +62,7 @@ const rider = new Rider(scene);
 const coins = new Coins(scene);
 const spray = new Spray(scene);
 const snowfall = new Snowfall(scene);
+const tracks = new Tracks(scene);
 const ghosts = new Ghosts(scene);
 const ghostKey = (i) => Ghosts.key(ROUTE.id, CPS.join(','), i);
 // on-screen controls follow the device type the platform reports (touch detection only as a fallback)
@@ -201,6 +202,7 @@ function spawnAt(cp) {
   for (let i = cp; i < LAST; i++) G.runCoins[i] = 0;
   coins.reset();
   spray.clear();
+  tracks.clear();
   hud.setCoins(save.coins);
   rider.rag = null; model.rag = null;
   model.updateRiding(bike, 0);
@@ -318,6 +320,7 @@ function applyTheme(th) {
   sun.color.set(th.sun[0]); sun.intensity = th.sun[1];
   T.paintSky(sky, th);
   snowfall.on = !!th.snowfall;
+  tracks.clear();
   audio.setSong(th.song);
   FOG_RIDE = th.fog; FOG_SUMMIT = th.summitFog || [260, 1100];
   setFog(G.state === 'hub' ? FOG_SUMMIT : FOG_RIDE);
@@ -653,6 +656,10 @@ function frame(now) {
       hud.setTilt(bike.pitch, bike.groundPitch(), bike.airborne);
       audio.ride(dt, bike.speed, bike.airborne, bike.pedaling, bike.braking, bike.rough || 0, bike);
       surfaceFx(dt);
+      // tyre tracks behind the back wheel: everywhere in the snow, in mud and powder elsewhere
+      const th = themeOf(ROUTE), soft = !!th.tracks || bike.mud > 0;
+      if (soft) tracks.setColor(...(bike.mud > 0 && !th.tracks ? ['#1E140C', 0.4] : th.tracks));
+      tracks.add(bike.pos.x - bike.fwdX() * 0.55, T.groundH(bike.pos.x - bike.fwdX() * 0.55, bike.pos.z - bike.fwdZ() * 0.55), bike.pos.z - bike.fwdZ() * 0.55, bike.psi, soft && !bike.airborne && bike.speed > 0.5);
       ghosts.update(G.stretchStart === null ? null : G.t - G.stretchStart);
       // how far ahead of or behind your best you are, once the ghost has been riding a second
       const gt = G.stretchStart === null ? null : ghosts.timeAt(bike.s), rt = G.t - (G.stretchStart ?? G.t);
