@@ -351,6 +351,7 @@ export class Hud {
           <div class="small">This bill is a joke. Your coins are untouched and your bike is already fixed.</div>
           <div class="stamp">Not covered</div>
         </div>
+        ${report.tip ? `<div class="ctip"><b>Tip</b> ${report.tip}</div>` : ''}
         <div class="cont">
           <div class="clabel">Continue from</div>
           <div class="chips">${chips}</div>

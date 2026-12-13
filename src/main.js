@@ -286,7 +286,13 @@ function crashReport() {
   const th = themeOf(ROUTE);
   let cause = CAUSES[bike.crashed.kind] || 'physics';
   if (bike.crashed.kind === 'wall' && th.wallWord) cause = `${th.wallWord} vs. face`;
-  return { items, total: items.reduce((a, b) => a + b.cost, 0), cause, hospital: th.hospital, bill: String(1000 + Math.floor(Math.random() * 9000)).padStart(5, '0') };
+  const kind = bike.crashed.kind;
+  const tip = kind === 'wall' ? 'Brake before the chevron boards: the berm only holds you up to a point.'
+    : kind === 'rock' ? 'Boulders sit to one side: look ahead and pick the open line early.'
+    : kind === 'log' ? 'Logs flip you above about 30 km/h: slow down for them or jump them off a kicker.'
+    : kind === 'cliff' ? (th.song === 'cliffs' || th.song === 'snow' ? 'Steer against the gusts and keep to the middle of the ridge.' : 'No berm on a cliff edge: stay off the outside of the bend.')
+    : kind === 'lost' ? 'Way off the trail: follow the chevron boards back.' : 'Steer against the stagger as you land.';
+  return { items, total: items.reduce((a, b) => a + b.cost, 0), cause, tip, hospital: th.hospital, bill: String(1000 + Math.floor(Math.random() * 9000)).padStart(5, '0') };
 }
 
 function showCrashScreen() {
