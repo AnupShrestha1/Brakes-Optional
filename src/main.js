@@ -543,7 +543,7 @@ function stepRide(h) {
     save.coins += got.length;
     G.runCoins[G.stretch] = (G.runCoins[G.stretch] || 0) + got.length;
     hud.setCoins(save.coins);
-    for (const c of got) G.pops.push(c);
+    for (const c of got) { G.pops.push(c); spray.burst(c.x, c.y, c.z, bike.vel.x * 0.6, 1.5, bike.vel.z * 0.6, 7, '#FFD54A', 3, 0.35); }
     audio.coin(got.length);
   }
   for (const e of bike.events) {
