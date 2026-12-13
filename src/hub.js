@@ -145,7 +145,7 @@ export class Hub {
 
   // a ring of trees just below the rim, so the summit sits in a clearing (canopy trees or pines, as on the mountain)
   buildTrees(scene, theme) {
-    const rand = rng(57), T = HUB.top, list = [], tr = theme.trees, pine = tr.style === 'pine';
+    const rand = rng(57), T = HUB.top, list = [], tr = theme.trees, pine = tr.style === 'pine', round = tr.style === 'round';
     // the slope just below the plain (matches the first rings in buildGround)
     const yAt = (r) => (r < T + 3 ? -4 * (r - T) / 3 : r < T + 9 ? -4 - 8 * (r - T - 3) / 6 : -12 - 14 * Math.min(1, (r - T - 9) / 9));
     for (let i = 0; i < 70; i++) {
@@ -153,7 +153,7 @@ export class Hub {
       // keep the view through each gate open
       if (this.gates.some((g) => Math.abs(Math.atan2(Math.sin(a - g.a), Math.cos(a - g.a))) < 0.3)) continue;
       const r = T + 1.5 + rand() * 14;
-      list.push({ a, r, y: yAt(r), h: pine ? 5 + rand() * 5 : 9 + rand() * 8 });
+      list.push({ a, r, y: yAt(r), h: round ? 2.6 + rand() * 2.4 : pine ? 5 + rand() * 5 : 9 + rand() * 8 });
     }
     const green = tr.crowns.map((h) => new THREE.Color(h));
     const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18, 0.34, 1, 5), new THREE.MeshLambertMaterial({ color: tr.trunk, flatShading: true }), list.length);
@@ -165,6 +165,7 @@ export class Hub {
       m4.compose(p.set(x, y + t.h * 0.45, z), q, sc.set(1, t.h * 0.9, 1)); trunk.setMatrixAt(i, m4);
       const w = t.h * (0.33 + rand() * 0.1);
       if (pine) m4.compose(p.set(x, y + t.h * 0.6, z), q, sc.set(t.h * 0.3, t.h * 0.75, t.h * 0.3));
+      else if (round) m4.compose(p.set(x, y + t.h * 0.7, z), q, sc.set(t.h * 0.4, t.h * 0.36, t.h * 0.4));
       else m4.compose(p.set(x, y + t.h * 0.92, z), q, sc.set(w, t.h * 0.16, w));
       crown.setMatrixAt(i, m4);
       crown.setColorAt(i, green[i % green.length]);

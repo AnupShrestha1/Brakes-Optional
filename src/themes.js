@@ -32,7 +32,7 @@ export const THEMES = {
     rockCount: 520,
     trees: { count: 260, near: 6, spread: 34, h: [2.2, 4.4], style: 'round', trunk: '#6B5A4C', crowns: ['#6FA33F', '#8BBF4E', '#557F2E', '#4E7A2A'] },
     bushes: null,
-    hub: { top: ['#DCA06A', '#D3935D', '#E2AB76'], face: ['#C4743F', '#8E4524'], rim: ['#A85A33', '#B8693D', '#94502E', '#C27A49'] },
+    hub: { trees: true, top: ['#DCA06A', '#D3935D', '#E2AB76'], face: ['#C4743F', '#8E4524'], rim: ['#A85A33', '#B8693D', '#94502E', '#C27A49'] },
   },
 
   // jungle: dark earth trail under a tall canopy, mossy rock, mud, roots and streams, short sight lines
