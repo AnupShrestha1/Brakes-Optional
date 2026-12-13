@@ -310,3 +310,18 @@ body.touch .hubtag { top: 110px; font-size: 13px; padding: 7px 12px 9px; }
   body.touch .toastwrap { top: 288px; }
   body.touch .hubtag { top: 116px; }
 }
+/* narrow screens: a compact results table (stretch, medal, time, earned), and tighter crash and menu cards */
+@media (max-width: 560px) {
+  .crash, .results { width: 100%; padding: 14px 12px; }
+  .ctop h1, .crash h1, .results h1 { font-size: 46px; }
+  .rtable { width: 100%; padding: 14px 14px; }
+  .rrow { grid-template-columns: 58px minmax(0, 1fr) 84px 44px; gap: 8px; font-size: 15px; }
+  .rrow > :nth-child(4), .rrow > :nth-child(5) { display: none; }
+  .rrow .time { font-size: 16px; }
+  .rrow .earn { font-size: 18px; }
+  .rside { width: 100%; }
+  .report { width: calc(100vw - 32px); padding: 18px 16px 16px; transform: none; }
+  .ihead, .irow { grid-template-columns: 20px minmax(0, 1fr) 72px 62px; font-size: 14px; }
+  .menu { padding: 12px; }
+  .menu .card { padding: 18px 16px; max-width: calc(100vw - 24px); box-sizing: border-box; }
+}
