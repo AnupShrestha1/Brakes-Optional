@@ -14,6 +14,16 @@ Then open http://localhost:8080/.
 
 - **Desktop:** A / D steer, hold W to pedal, hold S to brake. There is no tilt control in the air. Every jump or drop lands with a front-wheel stagger, which you correct by steering against it. Only the Stability upgrade makes the stagger smaller. Esc pauses.
 - **Mobile:** steer with your thumbs using the buttons at mid-left and mid-right. Brake and pedal sit in the top corners, under your index fingers.
+- **Gamepad:** left stick or d-pad steers, right trigger (or A) pedals, left trigger (or B) brakes, Start pauses. In menus the d-pad moves, A presses, B goes back.
+
+## The game
+
+- **Four mountains, three routes each:** Rocky, Jungle, Cliffs and Snow, each harder than the last. Finishing a route opens the next one; finishing a mountain opens the next mountain. Each mountain has its own look, music, birds and trail surfaces: roots, mud and streams in the Jungle; wind gusts and scree on the Cliffs; ice, powder and snowfall on the Snow.
+- **Stretches and medals:** every route has five checkpoints. Each stretch between them earns gold, silver or bronze by time, which multiplies the coins picked up on it.
+- **Garage:** coins buy Speed, Control and Stability upgrades, a new bike per mountain, and rider outfits.
+- **Ghosts:** every stretch you ride faster than before saves a ghost that races you next time, with a live gap to your best on the timer.
+- **Daily challenge:** one stretch a day, beat its silver time for a 300 coin bonus.
+- **Options:** camera shake and low graphics (under Controls), ghost on or off (pause menu). The game lowers its resolution by itself if it can't hold about 45 fps.
 
 ## CrazyGames
 
@@ -21,7 +31,7 @@ The game uses the CrazyGames HTML5 SDK v3 through `src/platform.js`. Every call 
 
 - **Loading:** loading start and stop wrap the world build.
 - **Gameplay start / stop:** start when a ride begins or resumes; stop on pause, crash, finish and the menu.
-- **Midgame ads:** shown only at natural breaks: riding again after a crash, or starting a new run after the results. Never on the menu button. The first 5 rides are ad-free, and CrazyGames itself keeps midgame ads at least 3 minutes apart.
+- **Midgame ads:** switched off for now (`MIDGAME_ADS` in `src/main.js`). When on, shown only at natural breaks: riding again after a crash, or starting a new run after the results. Never on the menu button. The first 5 rides are ad-free, and CrazyGames itself keeps midgame ads at least 3 minutes apart.
 - **Happytime:** fired for a full run with gold on every stretch.
 - **Saves:** go through the SDK data module, falling back to localStorage. When submitting, choose "Yes, using the Data Module from the CrazyGames SDK" for progress saves.
 - **Mobile controls:** follow the device type the SDK reports.
