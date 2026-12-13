@@ -437,13 +437,19 @@ function dailyToday() {
   if (!opts.length) return null;
   let h = 0; for (const c of date) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   const pick = opts[h % opts.length], R = ROUTES[pick.id];
-  return { ...pick, route: R, target: R.medals[pick.k][1], done: save.daily.done };
+  // the streak: days in a row with the challenge done; each adds 50 to the bonus, up to 600
+  const st = save.dailyStreak || { n: 0, last: '' };
+  const y = new Date(d.getTime() - 864e5), yesterday = `${y.getFullYear()}-${y.getMonth() + 1}-${y.getDate()}`;
+  const streak = st.last === date ? st.n : st.last === yesterday ? st.n : 0;
+  const bonus = Math.min(600, DAILY_BONUS + 50 * (save.daily.done ? Math.max(0, streak - 1) : streak));
+  return { ...pick, route: R, target: R.medals[pick.k][1], done: save.daily.done, streak, bonus };
 }
 function checkDaily(i, time) {
   const d = dailyToday();
   if (!d || d.done || d.id !== ROUTE.id || d.k !== i || time > d.target || input.override) return;
-  save.daily.done = true; save.coins += DAILY_BONUS; hud.setCoins(save.coins);
-  hud.flash(`Daily challenge done! +${DAILY_BONUS}`, 2600);
+  save.daily.done = true; save.coins += d.bonus; hud.setCoins(save.coins);
+  save.dailyStreak = { n: d.streak + 1, last: save.daily.date };
+  hud.flash(`Daily challenge done! +${d.bonus}${d.streak ? ` · ${d.streak + 1} days in a row` : ''}`, 2800);
   audio.fanfare();
 }
 

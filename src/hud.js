@@ -272,8 +272,8 @@ export class Hud {
         <div class="mtop"><h2>Mountains</h2><div class="panel wallet">${COIN_SVG(26)}<span>${coins.toLocaleString()}</span></div></div>
         ${cbs.daily ? (() => {
           const d = cbs.daily, n = d.route.medals.length, lab = `${d.k === 0 ? 'Start' : 'CP ' + d.k} → ${d.k === n - 1 ? 'Finish' : d.k + 1}`;
-          return `<div class="daily panel${d.done ? ' done' : ''}"><div class="dtxt"><span class="kicker">Daily challenge${d.done ? ' · done' : ''}</span>
-            <b>${d.route.mountain} · ${d.route.name} · ${lab}</b><span class="small muted">Beat ${fmt(d.target)} for ${COIN_SVG(14)} +300</span></div>
+          return `<div class="daily panel${d.done ? ' done' : ''}"><div class="dtxt"><span class="kicker">Daily challenge${d.done ? ' · done' : ''}${d.streak ? ` · ${d.streak} day streak` : ''}</span>
+            <b>${d.route.mountain} · ${d.route.name} · ${lab}</b><span class="small muted">Beat ${fmt(d.target)} for ${COIN_SVG(14)} +${d.bonus}</span></div>
             ${d.done ? '<span class="dcheck">✓</span>' : '<button class="btn primary ride">Ride</button>'}</div>`;
         })() : ''}
         <div class="mgrid">${cards}</div>
