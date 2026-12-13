@@ -483,7 +483,8 @@ function showMenu() {
   // the title screen sits at the top of the trail
   if (bike.hub || bike.crashed || bike.s > 3) { setFog(FOG_RIDE); bike.spawn(1.5); model.rag = null; rider.rag = null; model.updateRiding(bike, 0); rider.poseFromBike(bike, model, 1); camState.init = false; camState.glide = false; }
   hud.showMain({
-    play: showMountains,
+    // until a second mountain opens there is nothing to pick: Play goes straight to the summit
+    play: () => (mountainOpen(1) ? showMountains() : hud.fadeThrough(enterHub)),
     garage: () => showGarage(showMenu),
     stats: showStats,
     controls: () => hud.showControls(showMenu, { shake: save.shake !== false, low: !!save.low, set: (k, on) => { save[k] = on; applyQuality(); persist(); } }),
