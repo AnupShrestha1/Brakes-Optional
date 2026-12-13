@@ -197,10 +197,10 @@ export class Hud {
       <div class="title">
         <h1 class="logo"><span>Brakes</span><span>Optional</span></h1>
         <nav class="steps">
-          <button class="btn primary big play">Play</button>
+          ${cbs.cont ? `<button class="btn primary big cont">Continue<small>${cbs.cont.label}</small></button>` : ''}
+          <button class="btn ${cbs.cont ? 'ghost' : 'primary'} big play">Play</button>
           <button class="btn ghost big garage">Garage</button>
-          <button class="btn ghost big controls">Controls</button>
-          <button class="btn ghost big stats">Stats</button>
+          <div class="minor"><button class="btn ghost controls">Controls</button><button class="btn ghost stats">Stats</button></div>
         </nav>
         <div class="switches">
           ${switchBtn('sound', 'Sound', audioState.sound)}
@@ -208,6 +208,7 @@ export class Hud {
         </div>
       </div>`, 'title-bg');
     $('.play', o).onclick = cbs.play;
+    const ct = $('.cont', o); if (ct) ct.onclick = cbs.cont.go;
     $('.controls', o).onclick = cbs.controls;
     $('.garage', o).onclick = cbs.garage;
     $('.stats', o).onclick = cbs.stats;
@@ -215,7 +216,7 @@ export class Hud {
       const b = $(`.sw-${k}`, o);
       b.onclick = () => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); cbs[k](on); };
     }
-    $('.play', o).focus({ preventScroll: true });
+    ($('.cont', o) || $('.play', o)).focus({ preventScroll: true });
   }
 
   // the garage: bikes along the top (ride one you own, buy one that's on sale), upgrades below.

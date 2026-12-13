@@ -233,7 +233,8 @@ function spawnAt(cp) {
   // work out the pace runs now, while you're standing still, so nothing hitches mid-ride
   if (!input.override) for (let k = cp; k < LAST; k++) paceRun(k);
   if (cp === 0) G.run = [];
-  G.fullRun = cp === 0; // a full run: from the start gate to the finish without a crash or restart
+  G.fullRun = cp === 0;
+  if (!input.override) save.last = { id: ROUTE.id, cp }; // a full run: from the start gate to the finish without a crash or restart
   for (let i = cp; i < LAST; i++) G.runCoins[i] = 0;
   coins.reset();
   spray.clear();
@@ -267,6 +268,7 @@ function reachCheckpoint() {
   if (isBest) RS.best[i] = { time, medal };
   ghosts.finish(time, isBest && !input.override); // the test bots never overwrite your ghosts
   G.stretch++;
+  if (!input.override && G.stretch < LAST) save.last = { id: ROUTE.id, cp: Math.min(G.stretch, RS.unlocked) };
   G.stretchStart = G.t;  // rolling through keeps your speed: the head start is yours
   if (G.stretch < LAST) ghosts.begin(ghostKey(G.stretch), () => paceRun(G.stretch)); else ghosts.stop();
   if (G.stretch < LAST) RS.unlocked = Math.max(RS.unlocked, G.stretch);
@@ -282,6 +284,7 @@ function reachCheckpoint() {
 function finish() {
   G.state = 'finished';
   G.finishT = 0;
+  delete save.last; // nothing to continue once the route is done
   // what a first finish opens: the next route on this mountain, or the next mountain
   G.unlock = null;
   if (!RS.done) {
@@ -564,6 +567,11 @@ function showMenu() {
     play: () => (mountainOpen(1) ? showMountains() : hud.fadeThrough(enterHub)),
     garage: () => showGarage(showMenu),
     stats: showStats,
+    // pick up where you left off last time: that route, from the last checkpoint you reached
+    cont: save.last && ROUTES[save.last.id] ? {
+      label: `${ROUTES[save.last.id].mountain} · ${ROUTES[save.last.id].name}${save.last.cp ? ` · CP ${save.last.cp}` : ''}`,
+      go: () => hud.fadeThrough(() => { selectRoute(save.last.id); spawnAt(Math.min(save.last.cp, RS.unlocked)); }),
+    } : null,
     controls: () => hud.showControls(showMenu, { shake: save.shake !== false, low: !!save.low, set: (k, on) => { save[k] = on; applyQuality(); persist(); } }),
     sound: (on) => { save.sound = on; audio.setSound(on); audio.toggle(on); persist(); },
     music: (on) => { save.music = on; audio.setMusic(on); audio.toggle(on); persist(); },
