@@ -341,7 +341,7 @@ function applyTheme(th) {
   hemi.color.set(th.hemi[0]); hemi.groundColor.set(th.hemi[1]); hemi.intensity = th.hemi[2];
   sun.color.set(th.sun[0]); sun.intensity = th.sun[1];
   T.paintSky(sky, th);
-  snowfall.on = !!th.snowfall;
+  snowfall.on = !!th.weather; if (th.weather) snowfall.mode = th.weather;
   birds.set(th.birds);
   tracks.clear();
   audio.setSong(th.song);

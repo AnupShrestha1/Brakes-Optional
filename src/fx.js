@@ -81,15 +81,22 @@ export class Snowfall {
   }
   set on(v) { this.points.visible = v; }
   get on() { return this.points.visible; }
+  // 'snow' (slow, drifting flakes) or 'rain' (fast, fine drops)
+  set mode(m) {
+    this.rain = m === 'rain';
+    this.points.material.size = this.rain ? 0.11 : 0.16;
+    this.points.material.color.set(this.rain ? '#D6E8F2' : '#FFFFFF');
+    this.points.material.opacity = this.rain ? 0.75 : 0.9;
+  }
   // flakes live in camera-relative space; the cloud moves with the camera
   update(dt, cam) {
     if (!this.points.visible) return;
     this.t += dt;
-    const drift = Math.sin(this.t * 0.4) * 0.8;
+    const drift = this.rain ? 0.6 : Math.sin(this.t * 0.4) * 0.8;
     for (let i = 0; i < FLAKES; i++) {
       const o = i * 3;
-      this.pos[o] += (drift + Math.sin(i * 1.7 + this.t) * 0.3) * dt;
-      this.pos[o + 1] -= (1.4 + (i % 7) * 0.12) * dt;
+      this.pos[o] += (drift + (this.rain ? 0 : Math.sin(i * 1.7 + this.t) * 0.3)) * dt;
+      this.pos[o + 1] -= (this.rain ? 13 + (i % 5) : 1.4 + (i % 7) * 0.12) * dt;
       if (this.pos[o + 1] < -8) this.pos[o + 1] += HIGH;
     }
     this.points.position.set(cam.x - (cam.x % BOX), cam.y, cam.z - (cam.z % BOX));

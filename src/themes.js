@@ -42,6 +42,7 @@ export const THEMES = {
     haze: '#A7BFA0', fog: [60, 250], summitFog: [170, 800], skyTop: '#D3E6D0', skyHor: '#A7BFA0',
     hemi: ['#EAF7DA', '#2F4A22', 1.7], sun: ['#FFF0C4', 2.0],
     hospital: 'Canopy Creek Clinic', wallWord: 'jungle bank',
+    weather: 'rain',
     pal: {
       sand: ['#8E5E3C', '#875839', '#956441'],
       loose: ['#4A3322', '#43301F', '#523927'],
@@ -109,7 +110,7 @@ export const THEMES = {
     hemi: ['#F2F7FF', '#7C8FA6', 1.75], sun: ['#FFF6EA', 2.2],
     hospital: 'Frostbite Mountain Hospital', wallWord: 'snowbank',
     tracks: ['#7C8FA6', 0.35], // tyre tracks everywhere in the snow
-    snowfall: true,
+    weather: 'snow',
     pal: {
       sand: ['#E8EEF4', '#E1E8EF', '#EEF3F8'],          // packed snow trail
       loose: ['#FFFFFF', '#F7FAFD', '#FBFDFF'],         // powder
