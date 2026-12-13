@@ -143,9 +143,9 @@ export class Hub {
     scene.add(mesh);
   }
 
-  // a ring of tall jungle trees just below the rim, so the summit sits in a clearing
+  // a ring of trees just below the rim, so the summit sits in a clearing (canopy trees or pines, as on the mountain)
   buildTrees(scene, theme) {
-    const rand = rng(57), T = HUB.top, list = [];
+    const rand = rng(57), T = HUB.top, list = [], tr = theme.trees, pine = tr.style === 'pine';
     // the slope just below the plain (matches the first rings in buildGround)
     const yAt = (r) => (r < T + 3 ? -4 * (r - T) / 3 : r < T + 9 ? -4 - 8 * (r - T - 3) / 6 : -12 - 14 * Math.min(1, (r - T - 9) / 9));
     for (let i = 0; i < 70; i++) {
@@ -153,18 +153,20 @@ export class Hub {
       // keep the view through each gate open
       if (this.gates.some((g) => Math.abs(Math.atan2(Math.sin(a - g.a), Math.cos(a - g.a))) < 0.3)) continue;
       const r = T + 1.5 + rand() * 14;
-      list.push({ a, r, y: yAt(r), h: 9 + rand() * 8 });
+      list.push({ a, r, y: yAt(r), h: pine ? 5 + rand() * 5 : 9 + rand() * 8 });
     }
-    const tr = theme.trees, green = tr.crowns.map((h) => new THREE.Color(h));
+    const green = tr.crowns.map((h) => new THREE.Color(h));
     const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18, 0.34, 1, 5), new THREE.MeshLambertMaterial({ color: tr.trunk, flatShading: true }), list.length);
-    const crown = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ flatShading: true }), list.length);
+    const crown = new THREE.InstancedMesh(pine ? new THREE.ConeGeometry(1, 1, 6) : new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ flatShading: true }), list.length);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3();
     list.forEach((t, i) => {
       const x = this.x + Math.sin(t.a) * t.r, z = this.z - Math.cos(t.a) * t.r, y = this.y + t.y;
       q.setFromEuler(e.set(0, rand() * 6, 0));
       m4.compose(p.set(x, y + t.h * 0.45, z), q, sc.set(1, t.h * 0.9, 1)); trunk.setMatrixAt(i, m4);
       const w = t.h * (0.33 + rand() * 0.1);
-      m4.compose(p.set(x, y + t.h * 0.92, z), q, sc.set(w, t.h * 0.16, w)); crown.setMatrixAt(i, m4);
+      if (pine) m4.compose(p.set(x, y + t.h * 0.6, z), q, sc.set(t.h * 0.3, t.h * 0.75, t.h * 0.3));
+      else m4.compose(p.set(x, y + t.h * 0.92, z), q, sc.set(w, t.h * 0.16, w));
+      crown.setMatrixAt(i, m4);
       crown.setColorAt(i, green[i % green.length]);
     });
     trunk.castShadow = true; crown.castShadow = true;

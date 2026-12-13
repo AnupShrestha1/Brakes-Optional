@@ -98,7 +98,7 @@ export const THEMES = {
     rockCount: 620,
     trees: { count: 420, near: 6, spread: 40, minUp: 0.55, h: [3, 7.5], style: 'pine', trunk: '#5B4A3E', crowns: ['#3E5E3A', '#4A6B44', '#355233', '#52744A'] },
     bushes: { count: 500, colors: ['#8DAA5A', '#7E9C4E', '#A3B86E', '#97A866'] },
-    hub: { top: ['#9DB07A', '#94A872', '#A5B882'], face: ['#8A8F94', '#5A5F64'], rim: ['#9A9FA3', '#8A8F94', '#A8ACAF', '#7C8186'] },
+    hub: { trees: true, top: ['#9DB07A', '#94A872', '#A5B882'], face: ['#8A8F94', '#5A5F64'], rim: ['#9A9FA3', '#8A8F94', '#A8ACAF', '#7C8186'] },
   },
 
   // snow: a white mountain under a cold sky, dark rock showing through, snow-tipped pines, ice and powder, snowfall
@@ -133,7 +133,7 @@ export const THEMES = {
     rockCount: 480,
     trees: { count: 700, near: 5, spread: 44, minUp: 0.55, h: [4, 9], style: 'pine', trunk: '#4E3F35', crowns: ['#2F4A3A', '#36533F', '#E9EFF4', '#2A4334'] },
     bushes: { count: 400, colors: ['#FFFFFF', '#F2F6FA', '#E6EDF3'] },
-    hub: { top: ['#F3F6F9', '#EBF0F5', '#F8FAFC'], face: ['#C9D4DE', '#5E6670'], rim: ['#69717A', '#5E6670', '#747C84', '#545B64'] },
+    hub: { trees: true, top: ['#F3F6F9', '#EBF0F5', '#F8FAFC'], face: ['#C9D4DE', '#5E6670'], rim: ['#69717A', '#5E6670', '#747C84', '#545B64'] },
   },
 };
 
