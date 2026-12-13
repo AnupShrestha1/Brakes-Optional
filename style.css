@@ -296,3 +296,4 @@ body.touch .hubtag { top: 110px; font-size: 13px; padding: 7px 12px 9px; }
 .opts { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 14px; }
 .gnudge { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(246, 235, 221, .14); font: 700 15px/1.2 Barlow, sans-serif; color: var(--gold); }
 .gnudge .btn { font-size: 20px; padding: 10px 20px 7px; }
+.toast .tb { background: var(--green); color: #fff; clip-path: var(--cut-s); padding: 8px 12px 6px; font: italic 800 18px/1 'Barlow Condensed', sans-serif; text-transform: uppercase; }

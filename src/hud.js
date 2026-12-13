@@ -161,13 +161,15 @@ export class Hud {
     setTimeout(() => p.remove(), 800);
   }
 
-  toast(cpIdx, medal, time, mult) {
+  // best (optional): '' | 'new' (beat your best time) | 'up' (and a better medal than before); gain = seconds saved
+  toast(cpIdx, medal, time, mult, best = '', gain = 0) {
     const t = document.createElement('div');
     t.className = 'toast';
     const name = CP_NAMES[cpIdx];
     const x = mult > 1 ? `<span class="mx">×${mult}</span>` : '';
     t.innerHTML = `<div class="tg"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>${name}</div>` +
-      (medal ? `<div class="tm" style="background:${MEDAL_COL[medal][1]}">${medalSvg(medal, 20)}${cap(medal)}${x}<span>${fmt(time)}</span></div>` : `<div class="tm none">${fmt(time)}</div>`);
+      (medal ? `<div class="tm" style="background:${MEDAL_COL[medal][1]}">${medalSvg(medal, 20)}${cap(medal)}${x}<span>${fmt(time)}</span></div>` : `<div class="tm none">${fmt(time)}</div>`) +
+      (best ? `<div class="tb">${best === 'up' ? 'Medal up!' : 'New best'}${gain > 0 ? ` −${gain.toFixed(1)} s` : ''}</div>` : '');
     this.toastWrap.innerHTML = '';
     this.toastWrap.appendChild(t);
     setTimeout(() => t.classList.add('out'), 2200);

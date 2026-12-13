@@ -247,7 +247,9 @@ function reachCheckpoint() {
   if (G.stretch < LAST) ghosts.begin(ghostKey(G.stretch)); else ghosts.stop();
   if (G.stretch < LAST) RS.unlocked = Math.max(RS.unlocked, G.stretch);
   persist();
-  hud.toast(G.stretch, medal, time, mult);
+  const RANK = { gold: 3, silver: 2, bronze: 1 };
+  const up = b && (RANK[medal] || 0) > (RANK[b.medal] || 0), beat = b && time < b.time;
+  hud.toast(G.stretch, medal, time, mult, up ? 'up' : beat ? 'new' : '', beat ? b.time - time : 0);
   if (G.stretch === LAST) finish();
   else audio.checkpoint(medal);
 }
