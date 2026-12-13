@@ -301,3 +301,12 @@ body.touch .hubtag { top: 110px; font-size: 13px; padding: 7px 12px 9px; }
 .runtime b { font: italic 800 26px/1 'Barlow Condensed', sans-serif; color: var(--bone); margin: 0 6px; }
 .runtime i { font-style: normal; color: var(--gold); }
 .runtime span { color: var(--muted); }
+/* phones held upright: brake and pedal own the top corners, so the route bar, timer and toasts sit below them
+   and the coin counter goes between the two pads */
+@media (orientation: portrait) and (max-width: 600px) {
+  body.touch .coins { left: 50%; right: auto; transform: translateX(-50%); top: 14px; }
+  body.touch .progress { top: 116px; left: 50%; transform: translateX(-50%); width: calc(100% - 28px); }
+  body.touch .timerbox { top: 198px; flex-wrap: wrap; justify-content: center; width: calc(100% - 28px); }
+  body.touch .toastwrap { top: 288px; }
+  body.touch .hubtag { top: 116px; }
+}
