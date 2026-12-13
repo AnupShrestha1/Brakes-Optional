@@ -52,7 +52,7 @@ export class Hub {
   setProgress(list) {
     list.forEach((p, i) => {
       const g = this.gates[i];
-      g.open = p.open; g.best = p.best;
+      g.open = p.open; g.best = p.best; g.run = p.run;
       for (const o of g.openParts) o.visible = g.open;
       for (const o of g.lockedParts) o.visible = !g.open;
     });
@@ -225,7 +225,8 @@ export class Hub {
     x.font = '700 30px "Barlow Condensed", "Arial Narrow", sans-serif';
     x.fillStyle = g.open ? '#F8B37A' : '#A8927E';
     const km = (R.length / 1000).toFixed(1);
-    x.fillText((g.open ? `Ride through to start · ${km} km` : `Locked · ${g.need}`).toUpperCase(), 34, g.open ? 132 : 150);
+    const fmtT = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
+    x.fillText((g.open ? `Ride through to start · ${km} km${g.run ? ` · best ${fmtT(g.run)}` : ''}` : `Locked · ${g.need}`).toUpperCase(), 34, g.open ? 132 : 150);
     if (g.open) {
       // a row of hexagons under the text, one per stretch, coloured by its best medal
       const n = R.medals.length, hw = 28, gap = 8, x0 = 34;

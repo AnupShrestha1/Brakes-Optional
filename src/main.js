@@ -148,7 +148,7 @@ if (platform.env !== 'crazygames' && new URLSearchParams(location.search).has('u
 }
 // a route's gate opens once the route before it on the mountain is finished
 const routeOpen = (m, i) => i === 0 || routeSave(m.routes[i - 1]).done;
-const hubProgress = () => hub.setProgress(MTN.routes.map((id, i) => ({ open: routeOpen(MTN, i), best: routeSave(id).best })));
+const hubProgress = () => hub.setProgress(MTN.routes.map((id, i) => ({ open: routeOpen(MTN, i), best: routeSave(id).best, run: routeSave(id).run })));
 // a mountain opens once every route on the one before it is finished
 const mountainOpen = (i) => !!MOUNTAINS[i].routes && (i === 0 || MOUNTAINS[i - 1].routes.every((id) => routeSave(id).done));
 
@@ -210,6 +210,7 @@ function spawnAt(cp) {
   ghosts.stop();
   hud.setGap(null);
   if (cp === 0) G.run = [];
+  G.fullRun = cp === 0; // a full run: from the start gate to the finish without a crash or restart
   for (let i = cp; i < LAST; i++) G.runCoins[i] = 0;
   coins.reset();
   spray.clear();
@@ -270,6 +271,13 @@ function finish() {
   const sum = G.run.reduce((a, r) => a + (r ? r.earned : 0), 0);
   G.finishBonus = Math.round(sum * (ROUTE.finishMult - 1));
   save.coins += G.finishBonus;
+  // full-run time: the whole descent in one go
+  G.runTime = null; G.runRecord = false;
+  if (G.fullRun && G.run.length === LAST && G.run.every(Boolean)) {
+    G.runTime = G.run.reduce((a, r) => a + r.time, 0);
+    G.runPrev = RS.run || null;
+    if (!input.override && (!RS.run || G.runTime < RS.run)) { RS.run = G.runTime; G.runRecord = true; }
+  }
   if (!input.override) { LIFE.finishes++; LIFE.coins += sum + G.finishBonus; }
   persist();
   platform.gameplayStop();
@@ -284,6 +292,7 @@ function finish() {
 
 function startCrash() {
   G.state = 'crashing'; G.crashT = 0; G.stats.crashes++;
+  G.fullRun = false;
   buzz([60, 40, 120]);
   if (!input.override) LIFE.crashes++;
   ghosts.stop();
@@ -742,6 +751,7 @@ function frame(now) {
     if (G.finishT > 1.6) { G.state = 'results'; if (G.unlock) audio.fanfare(); hud.showResults(G.run, RS.best, G.finishBonus, save.coins, {
       again: () => afterBreak(() => spawnAt(0)), summit: () => hud.fadeThrough(enterHub), menu: showMenu,
       unlock: G.unlock,
+      runTime: G.runTime, runPrev: G.runPrev, runRecord: G.runRecord,
       garage: !save.seenGarage && save.coins >= Math.min(...STATS.map((t) => PRICES[GAR.levels[t.key]] ?? Infinity)) ? () => showGarage(showMenu) : null,
       next: G.unlock && (G.unlock.route ? () => hud.fadeThrough(() => { selectRoute(G.unlock.route); spawnAt(0); })
         : G.unlock.mountain ? () => hud.fadeThrough(() => { selectRoute(G.unlock.mountain.routes[0]); enterHub(); }) : null),

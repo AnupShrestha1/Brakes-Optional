@@ -392,7 +392,8 @@ export class Hud {
     const o = this.open(`
       <div class="results">
         <div class="ctop"><div class="kicker">${ROUTE.mountain} · ${ROUTE.name}</div><h1>Route complete</h1>
-          ${cbs.unlock ? `<div class="unlock">${cbs.unlock.text}</div>` : ''}</div>
+          ${cbs.unlock ? `<div class="unlock">${cbs.unlock.text}</div>` : ''}
+          ${cbs.runTime ? `<div class="runtime">Full run <b>${fmt(cbs.runTime)}</b>${cbs.runRecord ? (cbs.runPrev ? ` <i>Record! −${(cbs.runPrev - cbs.runTime).toFixed(1)} s</i>` : ' <i>First full run</i>') : cbs.runPrev ? ` <span>best ${fmt(cbs.runPrev)}</span>` : ''}</div>` : ''}</div>
         <div class="rgrid">
           <div class="panel rtable"><div class="rrow head"><span>Stretch</span><span>Medal</span><span>Time</span><span>Coins</span><span>Medal ×</span><span class="earn">Earned</span></div>${rows}
             <div class="rsum"><span>Stretches</span><b>${sum}</b></div>
