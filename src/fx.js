@@ -60,9 +60,9 @@ export class Spray {
   clear() { this.life.fill(0); this.points.visible = false; }
 }
 
-// gentle snowfall in a box that follows the camera (flakes wrap round as you ride through them)
+// weather in a box that follows the camera: slow drifting snow or fast fine rain (drops wrap round as you ride through)
 const FLAKES = 1400, BOX = 60, HIGH = 30;
-export class Snowfall {
+export class Weather {
   constructor(scene) {
     this.pos = new Float32Array(FLAKES * 3);
     for (let i = 0; i < FLAKES; i++) {
