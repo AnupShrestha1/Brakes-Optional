@@ -637,6 +637,8 @@ input.onPause = () => {
   }
 };
 hud.pauseBtn.onclick = () => input.onPause();
+// instant retry: back to the checkpoint of the stretch you're on (from a ride or a wipeout)
+input.onRetry = () => { if (G.state === 'ride' || G.state === 'crashing' || G.state === 'crashed') spawnAt(Math.min(G.stretch, RS.unlocked)); };
 
 // ---------- simulation ----------
 function stepRide(h) {

@@ -12,7 +12,7 @@ Then open http://localhost:8080/.
 
 ## Controls
 
-- **Desktop:** A / D steer, hold W to pedal, hold S to brake. There is no tilt control in the air. Every jump or drop lands with a front-wheel stagger, which you correct by steering against it. Only the Stability upgrade makes the stagger smaller. Esc pauses.
+- **Desktop:** A / D steer, hold W to pedal, hold S to brake. There is no tilt control in the air. Every jump or drop lands with a front-wheel stagger, which you correct by steering against it. Only the Stability upgrade makes the stagger smaller. Esc pauses, R retries the stretch you're on.
 - **Mobile:** steer with your thumbs using the buttons at mid-left and mid-right. Brake and pedal sit in the top corners, under your index fingers.
 - **Gamepad:** left stick or d-pad steers, right trigger (or A) pedals, left trigger (or B) brakes, Start pauses. In menus the d-pad moves, A presses, B goes back.
 

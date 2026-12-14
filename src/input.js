@@ -10,8 +10,10 @@ export class Input {
     this.pad = { steer: 0, pedal: false, brake: false };
     this.padPrev = {};
     this.onPause = null;
+    this.onRetry = null; // R / gamepad Y: restart the stretch you're on
     addEventListener('keydown', (e) => {
       if (e.code === 'Escape' || e.code === 'KeyP') { this.onPause?.(); return; }
+      if (e.code === 'KeyR' && !e.repeat) { this.onRetry?.(); return; }
       this.keys.add(e.code);
       if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
     });
@@ -58,9 +60,10 @@ export class Input {
     p.pedal = b(7) || b(0);
     p.brake = b(6) || b(1);
     // buttons that act once per press
-    const now = { start: b(9), a: b(0), b: b(1), up: b(12) || (gp.axes[1] || 0) < -0.6, down: b(13) || (gp.axes[1] || 0) > 0.6, left: b(14) || x < -0.6, right: b(15) || x > 0.6 };
+    const now = { y: b(3), start: b(9), a: b(0), b: b(1), up: b(12) || (gp.axes[1] || 0) < -0.6, down: b(13) || (gp.axes[1] || 0) > 0.6, left: b(14) || x < -0.6, right: b(15) || x > 0.6 };
     const hit = (k) => now[k] && !this.padPrev[k];
     if (hit('start')) this.onPause?.();
+    if (hit('y') && !menu) this.onRetry?.();
     if (menu) {
       const btns = [...menu.querySelectorAll('button:not([disabled])')].filter((e) => e.offsetParent !== null);
       const i = btns.indexOf(document.activeElement);
