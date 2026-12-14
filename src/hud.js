@@ -47,7 +47,7 @@ export class Hud {
           <path d="M-7 -33 L4 -48" stroke="#2F62D6" stroke-width="7" stroke-linecap="round"/>
           <path d="M4 -47 L10 -40 L13 -36" fill="none" stroke="#2F62D6" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
           <circle cx="8" cy="-55" r="5.5" fill="#F6C9A0"/><path d="M2 -56 A6.5 6.5 0 0 1 15 -57 L16 -55 L2 -54 Z" fill="#F08A3C"/>
-        </g></svg></div>
+        </g></svg><div class="spd"><b>0</b> km/h</div></div>
       <div class="hubtag panel"><span class="kicker hname"></span><span>Ride through an open gate to start that route</span></div>
       <div class="pops"></div>
       <div class="timerbox"><div class="timer panel">${watch}<span class="tlabel"></span><span class="tval">0:00.0</span></div><div class="target panel"></div><div class="gap panel" hidden></div></div>
@@ -66,7 +66,7 @@ export class Hud {
     this.hint = $('.hint', this.el);
     this.pauseBtn = $('.pause', this.el);
     this.cval = $('.cval', this.el); this.pops = $('.pops', this.el);
-    this.tilt = $('.tilt', this.el); this.tbike = $('.tbike', this.el); this.tground = $('.tground', this.el);
+    this.tilt = $('.tilt', this.el); this.spd = $('.spd b', this.el); this.tbike = $('.tbike', this.el); this.tground = $('.tground', this.el);
     this.tiltKey = '';
     this.overlay = $('#overlay');
     this.lastStrip = '';
@@ -138,6 +138,11 @@ export class Hud {
   }
 
   // side-view rider: tilts with the bike's pitch over a line showing the ground's slope below
+  setSpeed(ms) {
+    const v = Math.round(ms * 3.6);
+    if (v !== this.lastSpd) { this.lastSpd = v; this.spd.textContent = v; }
+  }
+
   setTilt(pitch, groundPitch, airborne) {
     const a = (-pitch * 180) / Math.PI, g = (-groundPitch * 180) / Math.PI;
     const st = airborne ? 'air' : 'ground';

@@ -763,7 +763,7 @@ function surfaceFx(dt) {
     ['bend', ROUTE.turns.some((t) => t.tight && near(t.s)), 'Tight bend: brake before the chevrons'],
     ['jump', ROUTE.features.some((f) => f.type === 'kicker' && near(f.s)), 'Kicker ahead: steer against the stagger when you land'],
     ['line', ROUTE.platforms.some((p) => near(p.s)), 'Platform line on the right: lined with gold'],
-    ['jumpline', ROUTE.features.some((f) => f.type === 'kicker' && f.d0 !== undefined && ahead(20, 60)(f.s)), 'Jump line on the right: carry speed to fly the rough'],
+    ['jumpline', ROUTE.features.some((f) => f.type === 'kicker' && f.d0 !== undefined && ahead(20, 60)(f.s)), 'Jump line on the right: hit it at 70 km/h or more to fly the rough'],
   ]) {
     if (on && !hints[k]) { hints[k] = 1; hud.flash(text, 2800); persist(); break; }
   }
@@ -783,6 +783,7 @@ function frame(now) {
       hud.setProgress(G.stretch, Math.min(1, Math.max(0, (bike.s - a) / (b - a))), medalsOfRun());
       hud.setTimer(G.stretch, G.stretchStart === null ? 0 : G.t - G.stretchStart, ROUTE.medals[G.stretch]);
       hud.setTilt(bike.pitch, bike.groundPitch(), bike.airborne);
+      hud.setSpeed(bike.speed);
       audio.ride(dt, bike.speed, bike.airborne, bike.pedaling, bike.braking, bike.rough || 0, bike);
       surfaceFx(dt);
       // tyre tracks behind the back wheel: everywhere in the snow, in mud and powder elsewhere
