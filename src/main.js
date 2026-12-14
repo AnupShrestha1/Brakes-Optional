@@ -570,6 +570,7 @@ function showMenu() {
     play: () => (mountainOpen(1) ? showMountains() : hud.fadeThrough(enterHub)),
     garage: () => showGarage(showMenu),
     stats: showStats,
+    dailyReady: (() => { const d = dailyToday(); return !!d && !d.done && mountainOpen(1); })(),
     // pick up where you left off last time: that route, from the last checkpoint you reached
     cont: save.last && ROUTES[save.last.id] ? {
       label: `${ROUTES[save.last.id].mountain} · ${ROUTES[save.last.id].name}${save.last.cp ? ` · CP ${save.last.cp}` : ''}`,

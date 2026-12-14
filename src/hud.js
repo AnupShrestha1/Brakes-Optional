@@ -208,7 +208,7 @@ export class Hud {
         <h1 class="logo"><span>Brakes</span><span>Optional</span></h1>
         <nav class="steps">
           ${cbs.cont ? `<button class="btn primary big cont">Continue<small>${cbs.cont.label}</small></button>` : ''}
-          <button class="btn ${cbs.cont ? 'ghost' : 'primary'} big play">Play</button>
+          <button class="btn ${cbs.cont ? 'ghost' : 'primary'} big play">Play${cbs.dailyReady ? '<small class="dready">Daily challenge ready</small>' : ''}</button>
           <button class="btn ghost big garage">Garage</button>
           <div class="minor"><button class="btn ghost controls">Controls</button><button class="btn ghost stats">Stats</button></div>
         </nav>

@@ -344,3 +344,5 @@ body.touch .hubtag { top: 110px; font-size: 13px; padding: 7px 12px 9px; }
 .ncard b { font: italic 800 26px/1 'Barlow Condensed', sans-serif; text-transform: uppercase; color: var(--gold); }
 .ncard span { font: 500 15px/1.4 Barlow, sans-serif; }
 .ncard.out { opacity: 0; }
+.btn.play:has(.dready) { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.dready { font: 700 12px/1 Barlow, sans-serif; letter-spacing: .08em; font-style: normal; color: var(--gold); }
