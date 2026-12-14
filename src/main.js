@@ -892,7 +892,7 @@ function botInput(b = bike, cfg = null) {
   return { steer: bike.airborne ? Math.max(-1, Math.min(1, err * 2)) : steer, pedal, brake: sp > vmax + 0.5, pitch: 0 };
 }
 window.__bo = {
-  G, bike, rider, save, T, get ROUTE() { return ROUTE; }, renderer, scene, camera, coins, platform, spray, splashBurst, perf, ghosts, pace: (i) => paceRun(i), daily: { today: () => dailyToday(), check: (i, t) => checkDaily(i, t) },
+  G, bike, rider, save, T, get ROUTE() { return ROUTE; }, renderer, scene, camera, coins, platform, spray, splashBurst, perf, ghosts, pace: (i) => paceRun(i), botInput: (cfg) => botInput(bike, cfg), daily: { today: () => dailyToday(), check: (i, t) => checkDaily(i, t) },
   botTop: 14, botMax: 24,
   // the bots always ride the stock bike, so medal times are set for it
   bot(on = true) { input.override = on ? () => botInput() : null; if (on) applyStats(P, bike, { speed: 0, control: 0, stability: 0 }); else applyGarage(); },
