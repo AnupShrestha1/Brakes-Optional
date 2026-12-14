@@ -58,6 +58,7 @@ This writes `dist/crazygames/` (`index.html` at the root, Three.js bundled in) a
   - `snow1.js`, `snow2.js`, `snow3.js`: Snow's three routes, the hardest in the game, with ice and powder (described at the top of `snow1.js`)
   - `garage.js`: upgrades (Speed, Control, Stability) and bikes, their prices and what they change
   - `fx.js`: water, mud and snow spray, wind streaks, snowfall
+  - `badges.js`: the badges and what earns each
   - `ghost.js`: the ghost of your best run on each stretch (kept in this browser only)
   - `themes.js`: how each mountain looks (ground colours, trees, sky, light, fog)
   - `jungle1.js`, `jungle2.js`, `jungle3.js`: Jungle's three routes, each harder than the last and all harder than Rocky (the jungle surfaces, roots, mud and streams, are described at the top of `jungle1.js`)
