@@ -667,6 +667,8 @@ input.onPause = () => {
     hud.showPause({
       resume: () => { G.state = G.prevState; hud.showRide(false); if (G.state === 'ride') platform.gameplayStart(); },
       restart: () => spawnAt(Math.min(G.stretch, RS.unlocked)),
+      // from the start gate: the way to a full-run time
+      fromStart: G.stretch > 0 ? () => spawnAt(0) : null,
       menu: showMenu,
       ghostOn: ghosts.enabled,
       ghost: (on) => { ghosts.enabled = on; save.ghost = on; persist(); },

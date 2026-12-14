@@ -355,10 +355,12 @@ export class Hud {
     const o = this.open(`<div class="pausebox panel"><h2>Paused</h2>
       <button class="btn primary resume">Resume</button>
       <button class="btn ghost restart">${cbs.restartLabel || 'Restart from checkpoint'}</button>
+      ${cbs.fromStart ? '<button class="btn ghost fromstart">Restart the route</button>' : ''}
       ${cbs.garage ? '<button class="btn ghost garage">Garage</button>' : ''}
       <button class="btn ghost menu">Main menu</button>
       ${cbs.ghost ? `<div class="pswitch">${switchBtn('ghost', 'Ghost of your best', cbs.ghostOn)}</div>` : ''}</div>`);
     $('.resume', o).onclick = cbs.resume; $('.restart', o).onclick = cbs.restart; $('.menu', o).onclick = cbs.menu;
+    const fs = $('.fromstart', o); if (fs) fs.onclick = cbs.fromStart;
     const gb = $('.garage', o); if (gb) gb.onclick = cbs.garage;
     const g = $('.sw-ghost', o);
     if (g) g.onclick = () => { const on = g.getAttribute('aria-pressed') !== 'true'; g.setAttribute('aria-pressed', on); cbs.ghost(on); };
