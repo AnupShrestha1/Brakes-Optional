@@ -31,7 +31,7 @@ export class Hub {
     // the rest fan out to either side of it
     this.gates = mountain.routes.map((id, i) => ({
       id, route: ROUTES[id], open: i === 0, best: [], half: GATE_W / 2,
-      need: i > 0 ? `Finish ${ROUTES[mountain.routes[i - 1]].name}` : '',
+      need: ROUTES[id].bonus ? `${ROUTES[id].bonus.medals} silver or gold on ${mountain.name}` : i > 0 ? `Finish ${ROUTES[mountain.routes[i - 1]].name}` : '',
       a: i === 0 ? 0 : (i % 2 ? -1 : 1) * SPREAD * Math.ceil(i / 2),
     }));
     this.banners = [];

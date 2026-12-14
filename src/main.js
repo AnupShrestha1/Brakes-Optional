@@ -179,14 +179,23 @@ let RS = routeSave(ROUTE.id);   // the current route's progress
 // testing shortcut, never on the live site: open the game with ?unlock to open every route's gate
 if (platform.env !== 'crazygames' && new URLSearchParams(location.search).has('unlock')) {
   for (const m of MOUNTAINS) for (const id of m.routes || []) routeSave(id).done = true;
+  save.unlockAll = true; // bonus routes too, without their medals
   persist();
   history.replaceState(null, '', location.pathname);
 }
 // a route's gate opens once the route before it on the mountain is finished
-const routeOpen = (m, i) => i === 0 || routeSave(m.routes[i - 1]).done;
+// a mountain's main routes (its bonus route, if any, sits outside the unlock chain)
+const mainRoutes = (m) => m.routes.filter((id) => !ROUTES[id].bonus);
+// silver-or-better medals held on a mountain's main routes (what opens its bonus route)
+const goodMedals = (m) => mainRoutes(m).reduce((a, id) => a + routeSave(id).best.filter((b) => b && (b.medal === 'gold' || b.medal === 'silver')).length, 0);
+const routeOpen = (m, i) => {
+  const R = ROUTES[m.routes[i]];
+  if (R.bonus) return mainRoutes(m).every((id) => routeSave(id).done) && (goodMedals(m) >= R.bonus.medals || !!save.unlockAll);
+  return i === 0 || routeSave(m.routes[i - 1]).done;
+};
 const hubProgress = () => hub.setProgress(MTN.routes.map((id, i) => ({ open: routeOpen(MTN, i), best: routeSave(id).best, run: routeSave(id).run })));
 // a mountain opens once every route on the one before it is finished
-const mountainOpen = (i) => !!MOUNTAINS[i].routes && (i === 0 || MOUNTAINS[i - 1].routes.every((id) => routeSave(id).done));
+const mountainOpen = (i) => !!MOUNTAINS[i].routes && (i === 0 || mainRoutes(MOUNTAINS[i - 1]).every((id) => routeSave(id).done));
 
 // switch the world to another route (rebuilds the trail, its props and coins)
 function selectRoute(id) {
@@ -294,6 +303,21 @@ function reachCheckpoint() {
   if (G.stretch === LAST) finish();
   else audio.checkpoint(medal);
   checkBadges();
+  checkBonus();
+}
+// a bonus route opens on medals: say so the moment it does
+function checkBonus() {
+  if (input.override) return;
+  const seen = save.bonusSeen || (save.bonusSeen = []);
+  for (const m of MOUNTAINS) {
+    if (!m.routes) continue;
+    m.routes.forEach((id, i) => {
+      if (!ROUTES[id].bonus || seen.includes(id) || !routeOpen(m, i)) return;
+      seen.push(id); persist();
+      hud.card(`Bonus route unlocked`, `${m.name} · ${ROUTES[id].name}: ${ROUTES[id].blurb} Find its gate on the ${m.name} summit.`, 7000);
+      audio.fanfare();
+    });
+  }
 }
 
 function finish() {
@@ -304,10 +328,11 @@ function finish() {
   G.unlock = null;
   if (!RS.done) {
     RS.done = true;
-    const i = MTN.routes.indexOf(ROUTE.id), mi = MOUNTAINS.indexOf(MTN);
-    if (i < MTN.routes.length - 1) G.unlock = { text: `${ROUTES[MTN.routes[i + 1]].name} unlocked`, label: `Ride ${ROUTES[MTN.routes[i + 1]].name}`, route: MTN.routes[i + 1] };
+    const main = mainRoutes(MTN), i = main.indexOf(ROUTE.id), mi = MOUNTAINS.indexOf(MTN);
+    if (i < 0) { /* a bonus route: nothing further to open */ } else
+    if (i < main.length - 1) G.unlock = { text: `${ROUTES[main[i + 1]].name} unlocked`, label: `Ride ${ROUTES[main[i + 1]].name}`, route: main[i + 1] };
     else if (mi < MOUNTAINS.length - 1 && mountainOpen(mi + 1)) G.unlock = { text: `${MOUNTAINS[mi + 1].name} unlocked`, label: `To ${MOUNTAINS[mi + 1].name}`, mountain: MOUNTAINS[mi + 1] };
-    else if (mi === MOUNTAINS.length - 1 && MTN.routes.every((id) => routeSave(id).done)) G.unlock = { text: 'Every mountain conquered' };
+    else if (mi === MOUNTAINS.length - 1 && main.every((id) => routeSave(id).done)) G.unlock = { text: 'Every mountain conquered' };
   }
   // finishing the route multiplies what the ridden stretches earned
   const sum = G.run.reduce((a, r) => a + (r ? r.earned : 0), 0);
@@ -527,7 +552,7 @@ function badgeCtx() {
     routesDone: ids.filter((id) => routeSave(id).done).length,
     golds: ids.reduce((a, id) => a + routeSave(id).best.filter((b) => b && b.medal === 'gold').length, 0),
     goldRoute: ids.some((id) => ROUTES[id].medals.every((_, i) => (routeSave(id).best[i] || {}).medal === 'gold')),
-    mtnDone: MOUNTAINS.map((m) => !!m.routes && m.routes.every((id) => routeSave(id).done)),
+    mtnDone: MOUNTAINS.map((m) => !!m.routes && mainRoutes(m).every((id) => routeSave(id).done)),
     maxedStat: Object.values(GAR.levels).some((l) => l >= MAX_LEVEL),
     streak: (save.dailyStreak || {}).n || 0,
     flewLine: !!save.flewLine,
@@ -585,7 +610,7 @@ function showMountains() {
     daily: dailyToday(),
     rideDaily: (d) => hud.fadeThrough(() => { selectRoute(d.id); spawnAt(d.k); }),
   }, MOUNTAINS.map((m, i) => mountainOpen(i)), MOUNTAINS.map((m) => m.routes && {
-    done: m.routes.filter((id) => routeSave(id).done).length,
+    done: mainRoutes(m).filter((id) => routeSave(id).done).length, total: mainRoutes(m).length,
     golds: m.routes.reduce((a, id) => a + routeSave(id).best.filter((b) => b && b.medal === 'gold').length, 0),
     stretches: m.routes.reduce((a, id) => a + ROUTES[id].medals.length, 0),
   }));
