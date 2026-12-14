@@ -1,6 +1,6 @@
 // Jungle · Canopy Flow — the Jungle's bonus route: a fast, flowing ride under the canopy, 2.4 km.
 // Opens once every Jungle route is finished and you hold six silver-or-better medals on the Jungle.
-// Same format as jungle1.js (it shares the Speedway's line, dressed for the jungle).
+// Same format as jungle1.js (the Speedway's line mirrored left for right, dressed for the jungle).
 //
 //   0-380      Into the trees     sweepers, a kicker, rollers
 //   380-715    Stream run         a stream crossing, sweepers and a big kicker
@@ -24,17 +24,17 @@ export default {
 
   turns: [
     // launch
-    { s: 30, len: 60, to: 30 }, { s: 110, len: 70, to: -30 }, { s: 200, len: 60, to: 0 },
+    { s: 30, len: 60, to: -30 }, { s: 110, len: 70, to: 30 }, { s: 200, len: 60, to: 0 },
     // flow field
-    { s: 400, len: 70, to: 35 }, { s: 490, len: 70, to: -30 }, { s: 580, len: 40, to: 0 },
-    { s: 790, len: 70, to: -40 }, { s: 880, len: 70, to: 35 }, { s: 970, len: 40, to: 0 },
+    { s: 400, len: 70, to: -35 }, { s: 490, len: 70, to: 30 }, { s: 580, len: 40, to: 0 },
+    { s: 790, len: 70, to: 40 }, { s: 880, len: 70, to: -35 }, { s: 970, len: 40, to: 0 },
     // sand split, then the rollercoaster
-    { s: 1185, len: 60, to: 30 }, { s: 1265, len: 60, to: -30 }, { s: 1345, len: 40, to: 0 },
-    { s: 1530, len: 70, to: -35 }, { s: 1620, len: 70, to: 35 }, { s: 1710, len: 40, to: 0 },
+    { s: 1185, len: 60, to: -30 }, { s: 1265, len: 60, to: 30 }, { s: 1345, len: 40, to: 0 },
+    { s: 1530, len: 70, to: 35 }, { s: 1620, len: 70, to: -35 }, { s: 1710, len: 40, to: 0 },
     // big air
-    { s: 1820, len: 60, to: 30 }, { s: 1900, len: 60, to: -30 }, { s: 1980, len: 40, to: 0 },
+    { s: 1820, len: 60, to: -30 }, { s: 1900, len: 60, to: 30 }, { s: 1980, len: 40, to: 0 },
     // home straight
-    { s: 2100, len: 60, to: -25 }, { s: 2180, len: 60, to: 25 }, { s: 2260, len: 40, to: 0 },
+    { s: 2100, len: 60, to: 25 }, { s: 2180, len: 60, to: -25 }, { s: 2260, len: 40, to: 0 },
   ],
   wiggles: [],
   sections: [
@@ -71,9 +71,9 @@ export default {
   medals: [
     [18.4, 21.1, 22.1],
     [13.5, 16.2, 17.2],
-    [16.9, 21.4, 22.4],
-    [13.9, 17.2, 18.2],
-    [20.4, 25.4, 26.4],
-    [14.0, 17.5, 18.5],
+    [17.1, 21.5, 22.5],
+    [14.0, 17.2, 18.2],
+    [20.3, 25.3, 26.3],
+    [13.9, 17.5, 18.5],
   ],
 };
