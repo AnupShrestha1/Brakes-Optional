@@ -77,22 +77,29 @@ const ghostKey = (i) => Ghosts.key(ROUTE.id, CPS.join(','), i);
 // a gold 'pace' run for stretch i: the stock bike ridden by the fast test bot, simulated once and kept
 // for this session (about a tenth of a second of work, done while the stretch starts)
 const paceCache = new Map();
-function paceRun(i) {
-  const key = ghostKey(i);
-  if (paceCache.has(key)) return paceCache.get(key);
+// one continuous pace run from checkpoint `from` (a standing start) to the finish: the first stretch is kept
+// as its standing-start pace, the later ones as rolling paces, the way you ride them after a spawn
+function paceFrom(from) {
+  if (paceCache.has(`${ghostKey(from)}|stand`)) return;
   const b = new Bike();
-  b.spawn(CPS[i] + 1.5);
+  b.spawn(CPS[from] + 1.5);
   applyStats(P, b, { speed: 0, control: 0, stability: 0 });
-  const cfg = { corner: 3, top: 30, max: 40, alt: false }, out = [];
-  let t = 0, next = 0;
-  for (let n = 0; n < 120 * 150 && !b.crashed && b.s < CPS[i + 1]; n++) {
+  const cfg = { corner: 3, top: 30, max: 40, alt: false };
+  let k = from, out = [], t = 0, next = 0;
+  const close = () => { const key = `${ghostKey(k)}|${k === from ? 'stand' : 'roll'}`; if (!paceCache.has(key)) paceCache.set(key, out); };
+  for (let n = 0; n < 120 * 600 && !b.crashed && k < LAST; n++) {
     if (t >= next) { out.push([b.pos.x, b.pos.y, b.pos.z, b.psi, b.pitch, b.lean]); next += 0.1; }
     b.step(STEP, botInput(b, cfg)); b.events.length = 0; t += STEP;
+    if (b.s >= CPS[k + 1]) { close(); k++; out = []; t = 0; next = 0; }
   }
+  if (b.crashed) for (let j = k; j < LAST; j++) paceCache.set(`${ghostKey(j)}|${j === from ? 'stand' : 'roll'}`, null);
   applyGarage();
-  const res = b.crashed ? null : out;
-  paceCache.set(key, res);
-  return res;
+}
+// the pace run for stretch i, from a standing start or rolling in from the stretch before
+function paceRun(i, rolling = false) {
+  const key = `${ghostKey(i)}|${rolling ? 'roll' : 'stand'}`;
+  if (!paceCache.has(key)) paceFrom(rolling ? Math.max(0, i - 1) : i);
+  return paceCache.get(key) || null;
 }
 // on-screen controls follow the device type the platform reports (touch detection only as a fallback)
 const touchDevice = platform.device ? platform.device !== 'desktop' : matchMedia('(pointer: coarse)').matches;
@@ -255,7 +262,7 @@ function spawnAt(cp) {
   ghosts.stop();
   hud.setGap(null);
   // work out the pace runs now, while you're standing still, so nothing hitches mid-ride
-  if (!input.override) for (let k = cp; k < LAST; k++) paceRun(k);
+  if (!input.override) paceFrom(cp);
   if (cp === 0) G.run = [];
   G.fullRun = cp === 0;
   if (!input.override) { save.last = { id: ROUTE.id, cp }; save.lastRoute = ROUTE.id; } // a full run: from the start gate to the finish without a crash or restart
@@ -294,7 +301,7 @@ function reachCheckpoint() {
   G.stretch++;
   if (!input.override && G.stretch < LAST) save.last = { id: ROUTE.id, cp: Math.min(G.stretch, RS.unlocked) };
   G.stretchStart = G.t;  // rolling through keeps your speed: the head start is yours
-  if (G.stretch < LAST) ghosts.begin(ghostKey(G.stretch), () => paceRun(G.stretch)); else ghosts.stop();
+  if (G.stretch < LAST) ghosts.begin(ghostKey(G.stretch), () => paceRun(G.stretch, true)); else ghosts.stop(); // rolled in: the rolling pace
   if (G.stretch < LAST) RS.unlocked = Math.max(RS.unlocked, G.stretch);
   persist();
   const RANK = { gold: 3, silver: 2, bronze: 1 };
@@ -976,7 +983,7 @@ function botInput(b = bike, cfg = null) {
   return { steer: bike.airborne ? Math.max(-1, Math.min(1, err * 2)) : steer, pedal, brake: sp > vmax + 0.5, pitch: 0 };
 }
 window.__bo = {
-  G, bike, rider, save, T, get ROUTE() { return ROUTE; }, renderer, scene, camera, coins, platform, spray, splashBurst, perf, ghosts, pace: (i) => paceRun(i), botInput: (cfg) => botInput(bike, cfg), daily: { today: () => dailyToday(), check: (i, t) => checkDaily(i, t) },
+  G, bike, rider, save, T, get ROUTE() { return ROUTE; }, renderer, scene, camera, coins, platform, spray, splashBurst, perf, ghosts, pace: (i, rolling) => paceRun(i, rolling), botInput: (cfg) => botInput(bike, cfg), daily: { today: () => dailyToday(), check: (i, t) => checkDaily(i, t) },
   botTop: 14, botMax: 24,
   // the bots always ride the stock bike, so medal times are set for it
   bot(on = true) { input.override = on ? () => botInput() : null; if (on) applyStats(P, bike, { speed: 0, control: 0, stability: 0 }); else applyGarage(); },
