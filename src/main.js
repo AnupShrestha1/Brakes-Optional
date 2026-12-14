@@ -235,7 +235,7 @@ function spawnAt(cp) {
   if (!input.override) for (let k = cp; k < LAST; k++) paceRun(k);
   if (cp === 0) G.run = [];
   G.fullRun = cp === 0;
-  if (!input.override) save.last = { id: ROUTE.id, cp }; // a full run: from the start gate to the finish without a crash or restart
+  if (!input.override) { save.last = { id: ROUTE.id, cp }; save.lastRoute = ROUTE.id; } // a full run: from the start gate to the finish without a crash or restart
   for (let i = cp; i < LAST; i++) G.runCoins[i] = 0;
   coins.reset();
   spray.clear();
@@ -870,6 +870,11 @@ rider.poseFromBike(bike, model, 1);
 platform.loadingStop();
 // badges already earned before badges existed are filed quietly; only new ones get announced
 if (!save.badges) save.badges = earned(badgeCtx());
+// the title screen opens on the mountain you last rode
+if (save.lastRoute && ROUTES[save.lastRoute] && save.lastRoute !== ROUTE.id) {
+  const mi = MOUNTAINS.findIndex((m) => m.routes && m.routes.includes(save.lastRoute));
+  if (mi >= 0 && mountainOpen(mi)) { selectRoute(save.lastRoute); bike.spawn(1.5); }
+}
 showMenu();
 requestAnimationFrame(frame);
 
