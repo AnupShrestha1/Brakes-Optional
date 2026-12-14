@@ -763,6 +763,7 @@ function surfaceFx(dt) {
     ['bend', ROUTE.turns.some((t) => t.tight && near(t.s)), 'Tight bend: brake before the chevrons'],
     ['jump', ROUTE.features.some((f) => f.type === 'kicker' && near(f.s)), 'Kicker ahead: steer against the stagger when you land'],
     ['line', ROUTE.platforms.some((p) => near(p.s)), 'Platform line on the right: lined with gold'],
+    ['jumpline', ROUTE.features.some((f) => f.type === 'kicker' && f.d0 !== undefined && ahead(20, 60)(f.s)), 'Jump line on the right: carry speed to fly the rough'],
   ]) {
     if (on && !hints[k]) { hints[k] = 1; hud.flash(text, 2800); persist(); break; }
   }
