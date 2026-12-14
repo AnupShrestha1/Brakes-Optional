@@ -116,6 +116,7 @@ function applyQuality() {
   renderer.shadowMap.enabled = !save.low;
   scene.traverse((o) => { if (o.material && !Array.isArray(o.material)) o.material.needsUpdate = true; });
   perf.pr = Math.min(save.low ? 1 : PR_MAX, perf.pr); renderer.setPixelRatio(perf.pr); resize();
+  setFog(G.state === 'hub' ? FOG_SUMMIT : FOG_RIDE);
 }
 // adaptive resolution: if the game can't hold about 45 fps, render at a lower pixel ratio (and climb back
 // up when there is headroom). Checked every 2 s of riding; slow machines settle within a few seconds.
@@ -154,7 +155,6 @@ function applyGarage() {
 }
 applyGarage();
 ghosts.enabled = save.ghost !== false; // the pause menu can switch the ghost off
-if (save.low) applyQuality();
 // lifetime records for the Stats screen
 const LIFE = save.life = Object.assign({ dist: 0, top: 0, air: 0, jumps: 0, crashes: 0, finishes: 0, coins: 0 }, save.life);
 // best times are kept per stretch: when the checkpoints move, the old ones no longer fit (coins stay)
@@ -389,6 +389,8 @@ let FOG_RIDE = [scene.fog.near, scene.fog.far], FOG_SUMMIT = [260, 1100];
 
 // nothing past the fog can be seen, so the camera stops drawing there too (the sky dome shrinks to fit)
 const setFog = ([n, f]) => {
+  // Low graphics pulls the fog (and with it the draw distance) in by a quarter
+  if (save.low) { n *= 0.75; f *= 0.75; }
   scene.fog.near = n; scene.fog.far = f;
   camera.far = Math.min(1600, f * 1.2 + 40); camera.updateProjectionMatrix();
   sky.scale.setScalar(Math.min(1, (camera.far * 0.92) / 800));
@@ -885,6 +887,7 @@ rider.poseFromBike(bike, model, 1);
 platform.loadingStop();
 // badges already earned before badges existed are filed quietly; only new ones get announced
 if (!save.badges) save.badges = earned(badgeCtx());
+if (save.low) applyQuality(); // Low graphics, saved from last time
 // the world was built on the route you last rode: give it its mountain's light, sky and music
 if (themeOf(ROUTE) !== themeOf(ROUTES['rocky-1'])) applyTheme(themeOf(ROUTE));
 showMenu();
