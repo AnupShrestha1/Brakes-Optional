@@ -51,6 +51,12 @@ sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04;
 scene.add(sun, sun.target);
 const SUN_DIR = new THREE.Vector3(-0.55, 0.75, 0.35).normalize();
 
+// start on the route you last rode (the title screen sits at its top), so the world is only built once
+{
+  let last = null;
+  try { last = JSON.parse(platform.load('bo-slice-v1') || '{}').lastRoute; } catch { /* no save yet */ }
+  if (last && ROUTES[last] && last !== ROUTE.id) { setRoute(last); T.loadRoute(ROUTE); CPS = ROUTE.checkpoints; LAST = CPS.length - 1; }
+}
 const sky = T.buildSky(scene);
 T.buildWorld(scene);
 // the mountain being played: the one the current route is on
@@ -870,11 +876,8 @@ rider.poseFromBike(bike, model, 1);
 platform.loadingStop();
 // badges already earned before badges existed are filed quietly; only new ones get announced
 if (!save.badges) save.badges = earned(badgeCtx());
-// the title screen opens on the mountain you last rode
-if (save.lastRoute && ROUTES[save.lastRoute] && save.lastRoute !== ROUTE.id) {
-  const mi = MOUNTAINS.findIndex((m) => m.routes && m.routes.includes(save.lastRoute));
-  if (mi >= 0 && mountainOpen(mi)) { selectRoute(save.lastRoute); bike.spawn(1.5); }
-}
+// the world was built on the route you last rode: give it its mountain's light, sky and music
+if (themeOf(ROUTE) !== themeOf(ROUTES['rocky-1'])) applyTheme(themeOf(ROUTE));
 showMenu();
 requestAnimationFrame(frame);
 
