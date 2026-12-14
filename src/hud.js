@@ -406,8 +406,11 @@ export class Hud {
       if (!r) return `<div class="rrow dim"><span>${lab}</span><span class="muted">Not ridden this run</span><span></span><span></span><span></span><span></span></div>`;
       sum += r.earned;
       const nb = best[i] && best[i].time === r.time ? '<span class="nb">Best</span>' : '';
+      // how far off the next medal up this stretch was
+      const M = ROUTE.medals[i], nextI = r.medal === 'silver' ? 0 : r.medal === 'bronze' ? 1 : r.medal ? -1 : 2;
+      const off = nextI >= 0 ? `<span class="off">−${(r.time - M[nextI]).toFixed(1)} to ${['gold', 'silver', 'bronze'][nextI]}</span>` : '';
       return `<div class="rrow"><span>${lab}</span><span class="med">${r.medal ? medalSvg(r.medal, 22) + `<b style="color:${MEDAL_COL[r.medal][0]}">${cap(r.medal)}</b>` : '<span class="muted">No medal</span>'}</span>` +
-        `<span class="time">${fmt(r.time)}${nb}</span><span class="cn">${COIN_SVG(16)}${r.coins}</span><span class="mx">×${r.mult}</span><span class="earn">${r.earned}</span></div>`;
+        `<span class="time">${fmt(r.time)}${nb}${off}</span><span class="cn">${COIN_SVG(16)}${r.coins}</span><span class="mx">×${r.mult}</span><span class="earn">${r.earned}</span></div>`;
     }).join('');
     const total = sum + finishBonus;
     const o = this.open(`
