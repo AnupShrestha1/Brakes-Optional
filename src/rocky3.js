@@ -4,7 +4,7 @@
 //   0-500      Cliff top          starts along a cliff edge, a kicker, a big drop, a high platform line, a fast S
 //   500-1100   Mega chute         very steep: rollers, three huge kickers, a 3 m drop, then a sweeper through a rock garden
 //   1100-1700  Double knife ridge cliffs on both sides with three bridges, then bends along a cliff edge and a drop
-//   1700-2350  Switchback wall    ten hard bends back to back, a 3 m drop, the second platform line
+//   1700-2350  Switchback wall    ten hard bends back to back, a 3 m drop, a split with a jump line over sand
 //   2350-2950  Boulder maze       very wide and full of boulders, then a long narrow slot with four logs, a drop, a garden
 //   2950-3600  The plunge         steep sweepers, a huge kicker over a log, the biggest drop, a cliff edge, a last big jump, a final S
 
@@ -63,7 +63,6 @@ export default {
   ],
   platforms: [
     { s: 337, d: 6.5, width: 3.8, h: 4.6, ramp: 18, step: 0.6, decks: [[14, 6], [14, 6], [14, 0]] },
-    { s: 2147, d: 6.5, width: 3.8, h: 4.6, ramp: 18, step: 0.6, decks: [[14, 6], [14, 6], [14, 0]] },
   ],
   bridges: [{ s: 1150, len: 16, width: 3.0 }, { s: 1250, len: 18, width: 3.0 }, { s: 1330, len: 14, width: 3.0 }],
   arches: [{ s: 1545 }, { s: 3420 }],
@@ -97,7 +96,10 @@ export default {
     // obstacles
     { type: 'garden', s: 940, len: 30 },
     { type: 'sand', s: 1010, len: 25 },
-    { type: 'garden', s: 2162, len: 28, d0: -11, d1: -2, line: -6 },
+    // the second split: a rock garden on the main line, or a jump line on the right that kicks over a band of sand
+    { type: 'garden', s: 2150, len: 40, d0: -11, d1: -2, line: -6 },
+    { type: 'kicker', s: 2164, len: 10, h: 1.6, d0: 3, d1: 9 },
+    { type: 'sand', s: 2166, len: 16, d0: 2.5, d1: 10 },
     { type: 'boulder', s: 2355, d: 4, r: 1.6 },
     { type: 'boulder', s: 2368, d: -5, r: 1.5 },
     { type: 'boulder', s: 2436, d: -2, r: 1.8 },
@@ -116,11 +118,11 @@ export default {
   // [gold, silver, bronze] per stretch, from the test bots riding each stretch from a standing start at its
   // checkpoint (rolling in at speed from the stretch before is the head start that makes them easier)
   medals: [
-    [23.3, 27.5, 29.9],
+    [23.4, 27.5, 29.9],
     [24.9, 30.3, 32.0],
     [25.2, 29.8, 30.8],
     [36.3, 37.4, 47.0],
-    [34.3, 39.3, 45.7],
-    [36.8, 40.8, 46.7],
+    [34.5, 39.2, 45.7],
+    [36.8, 40.8, 46.8],
   ],
 };
