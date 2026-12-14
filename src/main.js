@@ -330,7 +330,7 @@ function startCrash() {
   }
   ghosts.stop();
   platform.gameplayStop();
-  audio.crash(); audio.setRiding(false);
+  audio.crash(bike.crashed && bike.crashed.kind); audio.setRiding(false);
   persist();
   const kind = bike.crashed.kind;
   model.startRagdoll(bike, kind, STEP);

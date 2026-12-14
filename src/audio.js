@@ -227,12 +227,30 @@ export const audio = {
   splash(speed) { const v = Math.min(1, speed / 20); noise({ dur: 0.5, vol: 0.1 + 0.12 * v, type: 'bandpass', f: 2400, f2: 900, q: 0.8 }); noise({ dur: 0.25, vol: 0.08 * v, f: 500 }); },
   scrape() { if (scrapeT > 0) return; scrapeT = 0.12; noise({ dur: 0.14, vol: 0.12, type: 'bandpass', f: 1500 + Math.random() * 800, q: 2 }); },
   rail() { if (railT > 0) return; railT = 0.18; tone({ type: 'square', f: 300, f2: 240, dur: 0.12, vol: 0.05 }); noise({ dur: 0.08, vol: 0.08, type: 'bandpass', f: 900, q: 3 }); },
-  crash() {
+  crash(kind) {
     this.quiet();
     noise({ dur: 0.45, vol: 0.45, f: 1200, f2: 200 });
     tone({ type: 'sine', f: 120, f2: 35, dur: 0.4, vol: 0.5 });
     for (let i = 0; i < 6; i++) tone({ type: 'square', f: 900 + Math.random() * 2200, dur: 0.04, vol: 0.03, at: 0.05 + i * 0.05 + Math.random() * 0.03 });
     noise({ dur: 0.25, vol: 0.2, f: 500, at: 0.35 });
+    if (!ctx || !wantSfx) return;
+    const t = now();
+    if (kind === 'cliff' || kind === 'lost') {
+      // over the edge: a cartoon slide whistle all the way down
+      tone({ type: 'sine', f: 1500, f2: 260, dur: 1.1, vol: 0.09, at: 0.1 });
+    } else if (Math.random() < 0.5) {
+      // an 'oof': a buzzy voice through a falling vowel filter
+      const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(190, t + 0.08); o.frequency.exponentialRampToValueAtTime(120, t + 0.32);
+      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 3; f.frequency.setValueAtTime(800, t + 0.08); f.frequency.exponentialRampToValueAtTime(350, t + 0.32);
+      const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t + 0.08); g.gain.exponentialRampToValueAtTime(0.22, t + 0.11); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.36);
+      o.connect(f).connect(g).connect(sfx); o.start(t + 0.08); o.stop(t + 0.4);
+    } else {
+      // a wobbly 'boing'
+      const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(220, t + 0.12); o.frequency.exponentialRampToValueAtTime(440, t + 0.5);
+      const lfo = ctx.createOscillator(); lfo.frequency.value = 18; const lg = ctx.createGain(); lg.gain.value = 30; lfo.connect(lg).connect(o.frequency);
+      const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t + 0.12); g.gain.exponentialRampToValueAtTime(0.12, t + 0.15); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+      o.connect(g).connect(sfx); o.start(t + 0.12); lfo.start(t + 0.12); o.stop(t + 0.65); lfo.stop(t + 0.65);
+    }
   },
   checkpoint(medal) {
     const up = medal === 'gold' ? [784, 988, 1175, 1568] : medal === 'silver' ? [784, 988, 1175] : medal === 'bronze' ? [784, 988] : [659];
