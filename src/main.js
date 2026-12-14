@@ -322,7 +322,12 @@ function startCrash() {
   G.state = 'crashing'; G.crashT = 0; G.stats.crashes++;
   G.fullRun = false;
   buzz([60, 40, 120]);
-  if (!input.override) LIFE.crashes++;
+  if (!input.override) {
+    LIFE.crashes++;
+    // where you crash, to the nearest 50 m: the Stats screen names your nemesis
+    const spots = save.crashSpots || (save.crashSpots = {}), k = `${ROUTE.id}|${Math.round(bike.s / 50) * 50}`;
+    spots[k] = (spots[k] || 0) + 1;
+  }
   ghosts.stop();
   platform.gameplayStop();
   audio.crash(); audio.setRiding(false);
@@ -538,6 +543,12 @@ function showStats() {
       ['Routes finished', `${routesDone} of ${Object.keys(ROUTES).length} · ${LIFE.finishes} full descents`],
       ['Medals', `${medals.gold} gold · ${medals.silver} silver · ${medals.bronze} bronze (of ${total} stretches)`],
       ['Crashes', LIFE.crashes.toLocaleString()],
+      ...(() => {
+        const e = Object.entries(save.crashSpots || {}).sort((a, b) => b[1] - a[1])[0];
+        if (!e || e[1] < 2) return [];
+        const [id, at] = e[0].split('|'), R = ROUTES[id];
+        return R ? [['Nemesis', `${R.mountain} ${R.name} at ${(at / 1000).toFixed(2)} km · ${e[1]} crashes`]] : [];
+      })(),
       ['Coins earned on descents', LIFE.coins.toLocaleString()],
     ],
     badges: BADGES.map((b) => ({ ...b, got: (save.badges || []).includes(b.id) })),
