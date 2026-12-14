@@ -280,7 +280,7 @@ export class Hud {
     const cards = mountains.map((m, i) => {
       const open = openList ? openList[i] : !m.need;
       const pr = progress && progress[i];
-      const tag = !open ? `Locked · ${m.need}` : pr ? `${pr.done}/${pr.total} routes · ${pr.golds}/${pr.stretches} gold` : `Open · ${m.routes.length} routes`;
+      const tag = !open ? `Locked · ${m.need}` : pr ? `${pr.done}/${pr.total} routes${pr.bonus ? ' + bonus' : ''} · ${pr.golds}/${pr.stretches} gold` : `Open · ${m.routes.length} routes`;
       return `<button class="mcard${open ? '' : ' locked'}" data-i="${i}"${open ? '' : ' disabled'}><span class="mcin">${peaks(m.colors)}<span class="mtxt"><span class="mtag">${open ? '' : lock}${tag}</span><span class="mname">${m.name}</span></span></span></button>`;
     }).join('');
     const o = this.open(`

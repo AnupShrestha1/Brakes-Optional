@@ -611,6 +611,7 @@ function showMountains() {
     rideDaily: (d) => hud.fadeThrough(() => { selectRoute(d.id); spawnAt(d.k); }),
   }, MOUNTAINS.map((m, i) => mountainOpen(i)), MOUNTAINS.map((m) => m.routes && {
     done: mainRoutes(m).filter((id) => routeSave(id).done).length, total: mainRoutes(m).length,
+    bonus: m.routes.some((id, i) => ROUTES[id].bonus && routeOpen(m, i)),
     golds: m.routes.reduce((a, id) => a + routeSave(id).best.filter((b) => b && b.medal === 'gold').length, 0),
     stretches: m.routes.reduce((a, id) => a + ROUTES[id].medals.length, 0),
   }));
