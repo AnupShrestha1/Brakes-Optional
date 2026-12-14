@@ -135,7 +135,13 @@ function watchFrameRate(dt) {
 
 // ---------- save ----------
 const SAVE_KEY = 'bo-slice-v1';
-const save = Object.assign({ best: [], unlocked: 0, rides: 0, coins: 0 }, JSON.parse(platform.load(SAVE_KEY) || '{}'));
+// a damaged save (cut off mid-write, edited by hand) must never stop the game from starting: start fresh instead
+let loaded = {};
+try { loaded = JSON.parse(platform.load(SAVE_KEY) || '{}') || {}; } catch { loaded = {}; }
+if (typeof loaded !== 'object' || Array.isArray(loaded)) loaded = {};
+const save = Object.assign({ best: [], unlocked: 0, rides: 0, coins: 0 }, loaded);
+if (typeof save.coins !== 'number' || !isFinite(save.coins)) save.coins = 0;
+if (save.routes && typeof save.routes !== 'object') delete save.routes;
 const persist = () => platform.store(SAVE_KEY, JSON.stringify(save));
 // the garage: upgrades and the bike you ride set the physics and the paint
 const GAR = garageOf(save);
