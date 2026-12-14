@@ -62,7 +62,7 @@ This writes `dist/crazygames/` (`index.html` at the root, Three.js bundled in) a
   - `ghost.js`: the ghost of your best run on each stretch (kept in this browser only), or the gold pace ghost until you have one
   - `themes.js`: how each mountain looks (ground colours, trees, sky, light, fog)
   - `jungle1.js`, `jungle2.js`, `jungle3.js`: Jungle's three routes, each harder than the last and all harder than Rocky (the jungle surfaces, roots, mud and streams, are described at the top of `jungle1.js`)
-  - `rocky4.js`: Rocky's bonus route, the Speedway (opens with six silver-or-better medals on Rocky)
+  - `rocky4.js`, `jungle4.js`, `cliffs4.js`, `snow4.js`: each mountain's bonus route (Speedway, Canopy Flow, Skyline, Powder Run), opened by six silver-or-better medals on that mountain
   - `rocky1.js`, `rocky2.js`, `rocky3.js`: Rocky's three routes, each harder than the last (the route format is described in `rocky1.js`): corners, splits with a platform line (always lined with coins), ridgelines and cliff edges, bridges, rock arches, jumps, obstacles (logs, boulders, rock gardens, sand), medal times
   - `terrain.js`: route profile, height field, trail surfaces and the low-poly world, rebuilt for each route
   - `coins.js`: coin lines, pickup and the spinning hexagon coins
