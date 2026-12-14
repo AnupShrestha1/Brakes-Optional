@@ -147,12 +147,26 @@ function build(ROUTE) {
   function trailOffset(s) {
     let o = 0;
     for (const f of ROUTE.features) {
-      if (f.type === 'kicker') {
+      if (f.type === 'kicker' && f.d0 === undefined) {
         if (s >= f.s - f.len && s <= f.s) { const t = (s - (f.s - f.len)) / f.len; o += f.h * t * t; }
         else if (s > f.s && s < f.s + 0.5) o += f.h * (1 - (s - f.s) / 0.5);
       } else if (f.type === 'rollers') {
         if (s >= f.s && s <= f.s + f.len) { const k = Math.sin(Math.PI * f.n * (s - f.s) / f.len); o += f.h * k * k; }
       }
+    }
+    return o;
+  }
+
+  // kickers that cover one lane only ({ d0, d1 } across the trail): the jump line beside a slower main line
+  const LANE_KICKS = ROUTE.features.filter((f) => f.type === 'kicker' && f.d0 !== undefined);
+  function laneKick(s, d) {
+    let o = 0;
+    for (const f of LANE_KICKS) {
+      if (s < f.s - f.len || s > f.s + 0.5) continue;
+      const m = smooth((d - f.d0) / 0.7) * smooth((f.d1 - d) / 0.7);
+      if (m <= 0) continue;
+      const h = s <= f.s ? f.h * ((s - (f.s - f.len)) / f.len) ** 2 : f.h * (1 - (s - f.s) / 0.5);
+      o = Math.max(o, h * m);
     }
     return o;
   }
@@ -264,6 +278,7 @@ function build(ROUTE) {
     const m = ad < hw + 0.6 ? 1 : ad < hw + 3 ? 1 - smooth((ad - hw - 0.6) / 2.4) : 0;
     if (m > 0) {
       y += sample(TO, sf) * m;
+      if (LANE_KICKS.length) y += laneKick(sf, d) * m;
       // corners are banked: the outside rises like a real berm, more for tighter turns
       // the bank tilts the whole width and eases off smoothly at the edges (no kink to launch off)
       const bank = sample(BK, sf), dc = hw * Math.tanh(d / hw);
@@ -447,7 +462,7 @@ function build(ROUTE) {
     const pick = (arr) => arr[Math.floor(r * arr.length) % arr.length];
     if (sample(SPN, s) > 0.4 && ad < 1.8) return out.copy(pick(PAL.green)); // the spine between the two lines
     if (ad < hw - 0.15) {
-      const off = sample(TO, s);
+      const off = sample(TO, s) + (LANE_KICKS.length ? laneKick(s, lateral(cx, cz)) : 0);
       if (ny < 0.8 && off > 0.05) return out.copy(PAL.lip);
       const k = surfaceKind(s, lateral(cx, cz));
       if (k === 'sand') return out.copy(pick(PAL.loose));

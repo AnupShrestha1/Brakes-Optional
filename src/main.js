@@ -855,6 +855,9 @@ function botLine(s, la, alt = window.__bo && window.__bo.botAlt) {
   if (alt) {
     const p = ROUTE.platforms.find((q) => sa > q.s - 30 && s < q.s + q.ramp + q.decks.reduce((a, [l, g]) => a + l + g, 0) + 12);
     if (p) return p.d;
+    // a jump line: the lane kicker and on over the rough band after it
+    const k = ROUTE.features.find((f) => f.type === 'kicker' && f.d0 !== undefined && sa > f.s - f.len - 30 && s < f.s + 30);
+    if (k) return (k.d0 + k.d1) / 2;
   }
   for (const f of ROUTE.features) {
     if ((f.type === 'garden' || f.type === 'roots') && s + la >= f.s - 3 && s <= f.s + f.len) return T.gardenLine(f, Math.min(f.s + f.len, Math.max(f.s, s + la * 0.4)));

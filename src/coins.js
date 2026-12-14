@@ -82,10 +82,12 @@ export class Coins {
       if (f.s < cps[i] + (cps[i + 1] - cps[i]) * ROUTE.coinStart) continue;
       const grade = (trailBase(f.s - 2) - trailBase(f.s + 2)) / 4;
       const phi = Math.atan((2 * f.h) / f.len) - Math.atan(grade);
-      const y0 = trailY(f.s) + 0.9, vx = ARC_V * Math.cos(phi), vy = ARC_V * Math.sin(phi);
+      // (a lane kicker's height isn't in trailY)
+      const y0 = trailY(f.s) + (f.d0 !== undefined ? f.h : 0) + 0.9, vx = ARC_V * Math.cos(phi), vy = ARC_V * Math.sin(phi);
       for (const t of [0.16, 0.32, 0.48, 0.64]) {
         const ss = f.s + vx * t, y = y0 + vy * t - 0.5 * G_AIR * t * t;
-        const x = pathX(ss), z = -ss;
+        const dl = f.d0 !== undefined ? (f.d0 + f.d1) / 2 : 0, sl = pathSlope(ss);
+        const x = pathX(ss) + dl * Math.sqrt(1 + sl * sl), z = -ss;
         if (y < groundH(x, z) + 0.6) break; // the arc is back on the ground
         this.list.push({ x, y, z, s: ss, stretch: i, taken: false });
       }

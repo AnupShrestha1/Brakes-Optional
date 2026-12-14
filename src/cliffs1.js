@@ -8,7 +8,7 @@
 //                                 then a ridge with two bridges and a tight S
 //   1300-1860  Knife edge         300 m of ridge with cliffs on both sides and the wind at its worst, an arch, a drop
 //   1860-2170  Cliff ladder       loose scree, eight hard bends
-//   2170-2970  Boulder garden     a big drop, a ridge along a cliff, a kicker, a split with a platform line, boulders
+//   2170-2970  Boulder garden     a big drop, a ridge along a cliff, a kicker, a split with a jump line over loose rock, boulders
 //   2970-3800  Sea stack run      a drop, scree, then steep along a cliff edge: a kicker, the biggest drop,
 //                                 a last jump, a final S
 
@@ -71,9 +71,7 @@ export default {
     { type: 'wide', s: 2835, len: 130, hw: 10 },
     { type: 'ridge', s: 3230, len: 220, hw: 3.4, sides: 'left', depth: 55 },
   ],
-  platforms: [
-    { s: 2640, d: 6.5, width: 2.6, h: 4.4, ramp: 24, step: 0.6, decks: [[14, 6], [14, 6], [14, 0]] },
-  ],
+  platforms: [],
   bridges: [{ s: 1050, len: 16, width: 2.8 }, { s: 1150, len: 18, width: 2.8 }],
   arches: [{ s: 1500 }, { s: 3600 }],
 
@@ -97,7 +95,11 @@ export default {
     { type: 'scree', s: 2055, len: 16, d0: 0.5, d1: 6 },
     { type: 'drop', s: 2240, h: 3.4 },
     { type: 'kicker', s: 2480, len: 10, h: 1.6 },
-    // boulder garden
+    // boulder garden: a split where the main line rattles through a rock garden and the jump line on the right
+    // kicks over a band of loose rock (carry speed and you fly it; come in slow and you land in it)
+    { type: 'garden', s: 2640, len: 40, d0: -10, d1: -2, line: -6 },
+    { type: 'kicker', s: 2654, len: 10, h: 1.6, d0: 3, d1: 9 },
+    { type: 'garden', s: 2656, len: 16, d0: 2.5, d1: 10, line: 30 },
     { type: 'boulder', s: 2862, d: 3, r: 1.5 },
     { type: 'boulder', s: 2884, d: -4, r: 1.6 },
     { type: 'boulder', s: 2906, d: 2, r: 1.7 },
@@ -115,10 +117,10 @@ export default {
   // [gold, silver, bronze] per stretch, from the test bots
   medals: [
     [25.8, 30.3, 33.3],
-    [25.6, 34.4, 37.5],
+    [25.8, 34.4, 37.5],
     [20.0, 26.1, 28.2],
     [26.9, 28.4, 36.1],
-    [29.4, 37.3, 39.8],
-    [30.3, 39.8, 45.7],
+    [30.1, 37.4, 39.8],
+    [30.5, 39.8, 45.7],
   ],
 };
