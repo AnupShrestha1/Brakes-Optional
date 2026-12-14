@@ -348,3 +348,5 @@ body.touch .hubtag { top: 110px; font-size: 13px; padding: 7px 12px 9px; }
 .dready { font: 700 12px/1 Barlow, sans-serif; letter-spacing: .08em; font-style: normal; color: var(--gold); }
 .tilt .spd { text-align: center; font: 700 12px/1 Barlow, sans-serif; letter-spacing: .08em; color: var(--muted); margin-top: -2px; }
 .tilt .spd b { font: italic 800 20px/1 'Barlow Condensed', sans-serif; color: var(--bone); font-variant-numeric: tabular-nums; }
+.gval { font: 700 13px/1.2 Barlow, sans-serif; color: var(--bone); }
+.gval i { font-style: normal; color: var(--gold); }

@@ -16,7 +16,7 @@ import { themeOf } from './themes.js';
 import { Spray, Weather, Tracks, Birds } from './fx.js';
 import { Ghosts } from './ghost.js';
 import { BADGES, earned } from './badges.js';
-import { STATS, MAX_LEVEL, PRICES, BIKES, OUTFITS, bikeById, outfitById, garageOf, effectiveLevels, applyStats } from './garage.js';
+import { STATS, MAX_LEVEL, PRICES, BIKES, OUTFITS, bikeById, outfitById, garageOf, effectiveLevels, applyStats, statValue } from './garage.js';
 
 // CrazyGames: wait for the SDK (it preloads cloud saves), then report loading while the world builds
 await platform.init();
@@ -133,6 +133,7 @@ const save = Object.assign({ best: [], unlocked: 0, rides: 0, coins: 0 }, JSON.p
 const persist = () => platform.store(SAVE_KEY, JSON.stringify(save));
 // the garage: upgrades and the bike you ride set the physics and the paint
 const GAR = garageOf(save);
+const P0 = { ...P }; // the stock bike's physics, for the garage's numbers
 function applyGarage() {
   applyStats(P, bike, effectiveLevels(GAR));
   setPaint(...bikeById(GAR.bike).paint);
@@ -429,7 +430,11 @@ function showGarage(back = showMenu) {
       const state = GAR.bike === b.id ? 'riding' : GAR.bikes.includes(b.id) ? 'owned' : (!b.mountain || mountainOpen(mi)) ? 'sale' : 'locked';
       return { ...b, state, need: `Open ${b.mountain}` };
     }),
-    stats: STATS.map((t) => ({ ...t, level: GAR.levels[t.key], base: ridden.base, max: MAX_LEVEL, price: PRICES[GAR.levels[t.key]] })),
+    stats: STATS.map((t) => {
+      const eff = GAR.levels[t.key] + ridden.base, maxed = GAR.levels[t.key] >= MAX_LEVEL;
+      return { ...t, level: GAR.levels[t.key], base: ridden.base, max: MAX_LEVEL, price: PRICES[GAR.levels[t.key]],
+        now: statValue(t.key, eff, P0), next: maxed ? null : statValue(t.key, eff + 1, P0) };
+    }),
     outfits: OUTFITS.map((f) => ({ ...f, state: GAR.outfit === f.id ? 'worn' : GAR.outfits.includes(f.id) ? 'owned' : 'sale' })),
   }, {
     outfit: (id) => {

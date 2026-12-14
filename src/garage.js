@@ -47,6 +47,14 @@ export function effectiveLevels(g) {
   return { speed: g.levels.speed + b, control: g.levels.control + b, stability: g.levels.stability + b };
 }
 
+// what a stat does at an effective level, in numbers a player can read (base = the stock bike's values)
+export function statValue(key, level, base) {
+  if (key === 'speed') return `${Math.round((base.pedalTop + 0.9 * level) * 3.6)} km/h pedalling`;
+  if (key === 'control') return `+${4 * level}% steering`;
+  const deg = Math.max(10, 25 * (1 - 0.15 * level));
+  return `${Math.round(deg)}° landing stagger`;
+}
+
 // set the physics for these levels (levels of 0 = the stock bike). P0 holds the stock values.
 let P0 = null;
 export function applyStats(P, bike, lv) {

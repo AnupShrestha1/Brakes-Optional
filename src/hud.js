@@ -249,7 +249,7 @@ export class Hud {
     const stats = d.stats.map((t) => {
       const pips = Array.from({ length: t.max }, (_, i) => `<i class="pip${i < t.level ? ' on' : ''}"></i>`).join('');
       const maxed = t.level >= t.max, can = !maxed && d.coins >= t.price;
-      return `<div class="gstat panel"><div class="gsname"><b>${t.name}${t.base ? ` <span class="gbase">+${t.base} bike</span>` : ''}</b><span class="small muted">${t.desc}</span></div>
+      return `<div class="gstat panel"><div class="gsname"><b>${t.name}${t.base ? ` <span class="gbase">+${t.base} bike</span>` : ''}</b><span class="small muted">${t.desc}</span>${t.now ? `<span class="gval">${t.now}${t.next ? ` → <i>${t.next}</i>` : ''}</span>` : ''}</div>
         <div class="pips" aria-label="level ${t.level} of ${t.max}">${pips}</div>
         <button class="btn ${can ? 'primary' : 'ghost'} gup" data-k="${t.key}"${can ? '' : ' disabled'}>${maxed ? 'Maxed' : `${COIN_SVG(18)} ${t.price.toLocaleString()}`}</button></div>`;
     }).join('');
