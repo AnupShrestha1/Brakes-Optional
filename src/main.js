@@ -776,6 +776,7 @@ function surfaceFx(dt) {
   if (bike.water) spray.burst(rx, bike.pos.y + 0.15, rz, fx * sp * 0.2, 1.5 + sp * 0.12, fz * sp * 0.2, 6, '#D4ECF0', 1.6, 0.5);
   else if (bike.powder && sp > 4) spray.burst(rx, bike.pos.y + 0.3, rz, -fx * sp * 0.1, 2.5 + sp * 0.12, -fz * sp * 0.1, 6, '#FFFFFF', 2.2, 0.6);
   else if (bike.mud && sp > 6) spray.burst(rx, bike.pos.y + 0.3, rz, -fx * sp * 0.15, 2 + sp * 0.1, -fz * sp * 0.15, 3, '#3E2A1C', 1.2, 0.55);
+  else if (sp > 11 && themeOf(ROUTE).dust && Math.random() < 0.6) spray.burst(rx, bike.pos.y + 0.1, rz, -fx * sp * 0.08, 0.7, -fz * sp * 0.08, 1, themeOf(ROUTE).dust, 1.2, 0.5);
   // wind: pale streaks blowing across the trail ahead
   if (Math.abs(bike.gust) > 1) {
     const g = bike.gust, ax = bike.pos.x + fx * 6 - fz * -Math.sign(g) * 5, az = bike.pos.z + fz * 6 + fx * -Math.sign(g) * 5;

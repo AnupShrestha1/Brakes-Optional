@@ -5,6 +5,7 @@ export const THEMES = {
   // red-rock canyon: warm sand trail, orange rock, a few small trees
   rocky: {
     song: 'rocky',
+    dust: '#F8E2C2', // kicked up by the back wheel at speed (lighter than the sand so it reads)
     birds: { color: '#3A2418', count: 4 },
     haze: '#EBC29C', fog: [110, 380], summitFog: [260, 1100], skyTop: '#F2D7B6', skyHor: '#EBC29C',
     hemi: ['#FFE9CF', '#A3552E', 1.55], sun: ['#FFD9AE', 2.35],
@@ -73,6 +74,7 @@ export const THEMES = {
   // cliffs: pale granite high above the sea mist, wind-bent pines, exposed ridges with gusts, loose scree
   cliffs: {
     song: 'cliffs',
+    dust: '#D8D2C6', // kicked up by the back wheel at speed
     intro: 'Wind gusts push you around on exposed ridges and cliff edges: steer against them. Scree slides like sand. The Ridgeback is on sale in the garage.',
     birds: { color: '#F4F6F8', count: 8 },
     haze: '#CAD7DF', fog: [100, 420], summitFog: [260, 1100], skyTop: '#B9D3E6', skyHor: '#DCE5EB',
@@ -107,6 +109,7 @@ export const THEMES = {
   // snow: a white mountain under a cold sky, dark rock showing through, snow-tipped pines, ice and powder, snowfall
   snow: {
     song: 'snow',
+    dust: '#F4F8FC', // kicked up by the back wheel at speed
     intro: 'Ice barely grips, so you slide wide; deep powder bogs you down. The Glacier fat bike is on sale in the garage.',
     birds: { color: '#1E2126', count: 3 },
     haze: '#DCE6EF', fog: [90, 360], summitFog: [240, 1000], skyTop: '#AFC8E0', skyHor: '#E3EBF2',
