@@ -339,7 +339,7 @@ export class Hud {
           <h2>Controls</h2>
           ${this.touchDevice ? touch : kb}
           <p class="ctl-tip">Every jump lands with a stagger. Steer against it to straighten out. Hit the canyon wall too hard and you go down.</p>
-          ${opts ? `<div class="opts">${switchBtn('shake', 'Camera shake', opts.shake)}${switchBtn('low', 'Low graphics', opts.low)}</div>` : ''}
+          ${opts ? `<div class="opts">${switchBtn('shake', 'Camera motion', opts.shake)}${switchBtn('low', 'Low graphics', opts.low)}</div>` : ''}
           <button class="btn primary back">Back</button>
         </div>
       </div>`);

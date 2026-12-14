@@ -700,7 +700,7 @@ const CAM_LOOK_UP = 1.9; // the camera looks this far above the rider, tilting t
 const _tgt = new THREE.Vector3(), _look = new THREE.Vector3();
 function updateCamera(dt) {
   // the view widens a little with speed, so going fast feels fast
-  const kick = G.state === 'ride' ? Math.min(6, Math.max(0, bike.speed - 12) * 0.3) : 0;
+  const kick = G.state === 'ride' && save.shake !== false ? Math.min(6, Math.max(0, bike.speed - 12) * 0.3) : 0; // off with Camera shake
   fovKick += (kick - fovKick) * Math.min(1, dt * 2.5);
   if (Math.abs(camera.fov - (baseFov + fovKick)) > 0.01) { camera.fov = baseFov + fovKick; camera.updateProjectionMatrix(); }
   if (G.state === 'crashing' || G.state === 'crashed') _tgt.copy(rider.pts[J.pelvis]);

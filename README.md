@@ -25,7 +25,7 @@ Then open http://localhost:8080/.
 - **Ghosts:** every stretch you ride faster than before saves a ghost that races you next time, with a live gap to your best on the timer. Until you have one, a gold 'pace' ghost (the stock bike ridden by the fast test bot) shows the line.
 - **Daily challenge:** one stretch a day, beat its silver time for a 300 coin bonus.
 - **Badges:** thirteen achievements on the Stats screen (finishing each mountain, gold on a whole route, 50 km ridden, 120 km/h, a 5-day daily streak ...), announced as you earn them.
-- **Options:** camera shake and low graphics (under Controls), ghost on or off (pause menu). The game lowers its resolution by itself if it can't hold about 45 fps.
+- **Options:** camera motion (shake and the widening view at speed) and low graphics (under Controls), ghost on or off (pause menu). The game lowers its resolution by itself if it can't hold about 45 fps.
 
 ## CrazyGames
 
