@@ -556,6 +556,7 @@ function badgeCtx() {
     maxedStat: Object.values(GAR.levels).some((l) => l >= MAX_LEVEL),
     streak: (save.dailyStreak || {}).n || 0,
     flewLine: !!save.flewLine,
+    bonusDone: ids.some((id) => ROUTES[id].bonus && routeSave(id).done),
   };
 }
 // announce any badge reached since the last check
