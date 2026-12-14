@@ -40,7 +40,7 @@ export default {
     { s: 2113, len: 24, to: -55, tight: true },
     { s: 2141, len: 12, to: 0 },
     { s: 2170, len: 25, to: 30 }, { s: 2205, len: 25, to: -20 }, { s: 2235, len: 10, to: 0 },
-    { s: 2350, len: 15, to: 50, tight: true }, { s: 2369, len: 24, to: -50, tight: true }, { s: 2397, len: 12, to: 0 },
+    { s: 2345, len: 20, to: 42, tight: true }, { s: 2369, len: 28, to: -42, tight: true }, { s: 2401, len: 12, to: 0 },
     { s: 2480, len: 25, to: 30 }, { s: 2515, len: 25, to: -25 }, { s: 2550, len: 15, to: 0 },
     // log ride, then the slot
     { s: 2770, len: 20, to: -30 }, { s: 2800, len: 20, to: 30 }, { s: 2830, len: 15, to: 0 },
@@ -124,10 +124,10 @@ export default {
   // after the big drop at 2260: you have to scrub speed there.
   medals: [
     [29.0, 31.2, 38.9],
-    [26.0, 31.7, 35.2],
+    [25.9, 31.7, 35.1],
     [23.5, 27.8, 29.6],
-    [32.8, 34.3, 43.6],
-    [31.7, 36.8, 41.1],
-    [29.1, 36.4, 41.5],
+    [32.7, 34.3, 43.6],
+    [28.8, 35.4, 39.9],
+    [29.2, 36.4, 41.5],
   ],
 };
