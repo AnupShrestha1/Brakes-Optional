@@ -113,14 +113,14 @@ export default {
     { type: 'sand', s: 3040, len: 25 },
   ],
 
-  // [gold, silver, bronze] per stretch, from the test bots (same method as Route 1). Riders who never
-  // brake crash at the switchback wall: on this route you have to scrub speed for it.
+  // [gold, silver, bronze] per stretch, from the test bots riding each stretch from a standing start at its
+  // checkpoint (rolling in at speed from the stretch before is the head start that makes them easier)
   medals: [
-    [23.4, 27.5, 29.9],
-    [21.3, 28.3, 30.4],
-    [21.1, 27.6, 28.6],
-    [33.0, 35.2, 45.3],
-    [31.7, 37.1, 43.7],
-    [34.2, 38.8, 45.2],
+    [23.3, 27.5, 29.9],
+    [24.9, 30.3, 32.0],
+    [25.2, 29.8, 30.8],
+    [36.3, 37.4, 47.0],
+    [34.3, 39.3, 45.7],
+    [36.8, 40.8, 46.7],
   ],
 };

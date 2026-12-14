@@ -113,13 +113,14 @@ export default {
     { type: 'sand', s: 3000, len: 30 },
   ],
 
-  // [gold, silver, bronze] per stretch, from the test bots (same method as Route 1)
+  // [gold, silver, bronze] per stretch, from the test bots riding each stretch from a standing start at its
+  // checkpoint (rolling in at speed from the stretch before is the head start that makes them easier)
   medals: [
     [26.8, 28.8, 37.6],
-    [24.7, 31.3, 32.8],
-    [21.1, 25.5, 29.6],
-    [37.5, 40.2, 51.3],
-    [21.3, 26.0, 30.5],
-    [26.1, 31.0, 38.3],
+    [27.6, 33.6, 35.0],
+    [25.4, 27.9, 32.0],
+    [40.3, 42.1, 52.6],
+    [24.2, 28.2, 32.1],
+    [29.5, 33.3, 40.4],
   ],
 };

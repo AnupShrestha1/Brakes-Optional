@@ -63,3 +63,34 @@ export function checkpoints(id) {
   B.bot(false);
   return { state: B.G.state, total: +t.toFixed(1), at: [1, 2, 3, 4, 5].map((i) => ts.findIndex((x) => x >= (t * i) / 6) * 10) };
 }
+
+// Medal targets from standing starts: each bot rides every stretch on its own from that stretch's checkpoint,
+// so a medal never depends on the head start of rolling in (that head start is the reward for not crashing).
+export function standing(id, configs) {
+  B.route(id);
+  const R = B.ROUTE, n = R.checkpoints.length - 1;
+  const best = [], cf2 = [], cf1 = [], out = {};
+  for (const [cf, top, alt] of configs) {
+    B.botCorner = cf; B.botTop = top; B.botMax = top + 10; B.botAlt = !!alt; B.bot(true);
+    const times = [];
+    for (let k = 0; k < n; k++) {
+      B.start(k);
+      for (let i = 0; i < 300 * 120 && B.G.state === 'ride' && B.G.stretch === k; i++) B.sim(1 / 120, true);
+      const r = B.G.run[k];
+      times.push(r ? +r.time.toFixed(1) : null);
+      if (r) {
+        best[k] = Math.min(best[k] ?? 1e9, r.time);
+        if (cf === 2) cf2[k] = Math.min(cf2[k] ?? 1e9, r.time);
+        if (cf === 1) cf1[k] = Math.min(cf1[k] ?? 1e9, r.time);
+      }
+    }
+    out[`${cf}/${top}${alt ? 'a' : ''}`] = times.join(' ');
+  }
+  B.bot(false);
+  const medals = best.map((b, i) => {
+    const g = +(b + 0.5).toFixed(1), br = +((cf1[i] ?? b) + 1.5).toFixed(1);
+    const sv = +Math.min(Math.max((cf2[i] ?? b) + 0.5, g), br - 1).toFixed(1);
+    return [g, sv, br];
+  });
+  return { out, medals };
+}

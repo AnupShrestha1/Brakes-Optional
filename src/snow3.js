@@ -119,13 +119,14 @@ export default {
     { type: 'powder', s: 4080, len: 30 },
   ],
 
-  // [gold, silver, bronze] per stretch, from the test bots
+  // [gold, silver, bronze] per stretch, from the test bots riding each stretch from a standing start at its
+  // checkpoint (rolling in at speed from the stretch before is the head start that makes them easier)
   medals: [
-    [30.7, 37.7, 40.2],
-    [24.4, 30.9, 34.1],
-    [23.6, 32.5, 33.6],
-    [35.9, 40.4, 45.8],
-    [28.0, 38.0, 46.0],
-    [34.2, 45.3, 50.2],
+    [30.8, 37.7, 40.2],
+    [27.5, 33.0, 36.0],
+    [26.6, 34.5, 35.5],
+    [41.1, 44.3, 49.5],
+    [36.5, 42.8, 44.9],
+    [38.0, 47.5, 52.3],
   ],
 };

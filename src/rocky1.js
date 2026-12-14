@@ -152,14 +152,14 @@ export default {
     { type: 'log', s: 2876, full: true },
   ],
 
-  // Medal targets per stretch, seconds: [gold, silver, bronze]. Tuned against the test bot:
-  // a careful clean ride earns bronze, gold needs flat-out lines.
+  // [gold, silver, bronze] per stretch, from the test bots riding each stretch from a standing start at its
+  // checkpoint (rolling in at speed from the stretch before is the head start that makes them easier)
   medals: [
-    [23.7, 27.2, 35.0],
-    [26.5, 33.2, 37.0],
-    [23.2, 30.0, 38.1],
-    [30.2, 33.7, 44.9],
-    [23.1, 28.1, 32.4],
-    [23.9, 29.2, 35.7],
+    [23.7, 27.1, 34.8],
+    [29.8, 35.2, 37.8],
+    [27.8, 32.8, 40.9],
+    [32.7, 35.0, 45.4],
+    [25.7, 30.0, 33.8],
+    [28.0, 32.0, 37.5],
   ],
 };

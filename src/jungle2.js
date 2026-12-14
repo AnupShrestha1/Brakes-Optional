@@ -120,14 +120,14 @@ export default {
     { type: 'river', s: 3770, len: 12 },
   ],
 
-  // [gold, silver, bronze] per stretch, from the test bots. Riders who never brake can crash in the S
-  // after the big drop at 2260: you have to scrub speed there.
+  // [gold, silver, bronze] per stretch, from the test bots riding each stretch from a standing start at its
+  // checkpoint (rolling in at speed from the stretch before is the head start that makes them easier)
   medals: [
-    [29.0, 31.2, 38.9],
-    [25.9, 31.7, 35.1],
-    [23.5, 27.8, 29.6],
-    [32.7, 34.3, 43.6],
-    [28.8, 35.4, 39.9],
-    [29.2, 36.4, 41.5],
+    [28.9, 31.2, 38.9],
+    [29.6, 34.0, 37.4],
+    [26.9, 30.4, 31.8],
+    [36.4, 37.3, 46.2],
+    [31.9, 37.5, 42.0],
+    [33.3, 38.5, 43.4],
   ],
 };
