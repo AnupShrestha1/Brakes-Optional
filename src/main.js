@@ -880,6 +880,8 @@ if (!save.badges) save.badges = earned(badgeCtx());
 if (themeOf(ROUTE) !== themeOf(ROUTES['rocky-1'])) applyTheme(themeOf(ROUTE));
 showMenu();
 requestAnimationFrame(frame);
+// the loading splash fades away now the title screen is up
+{ const b = document.getElementById('boot'); if (b) { b.classList.add('gone'); setTimeout(() => b.remove(), 600); } }
 
 // ---------- test harness ----------
 // the line the bot aims for: around boulders, through log gaps, along a rock garden's clean line
