@@ -514,6 +514,7 @@ function badgeCtx() {
     mtnDone: MOUNTAINS.map((m) => !!m.routes && m.routes.every((id) => routeSave(id).done)),
     maxedStat: Object.values(GAR.levels).some((l) => l >= MAX_LEVEL),
     streak: (save.dailyStreak || {}).n || 0,
+    flewLine: !!save.flewLine,
   };
 }
 // announce any badge reached since the last check
@@ -659,7 +660,12 @@ function stepRide(h) {
   for (const e of bike.events) {
     if (e.type === 'land' || e.type === 'twist') { if (!input.override) LIFE.jumps++; G.stats.landings.push(bike.lastLanding); audio.land(bike.lastLanding.impact, e.type === 'twist'); }
     if (e.type === 'twist') { G.stats.twists++; hud.flash('Stagger!'); buzz(35); }
-    if (e.type === 'launch') audio.launch();
+    if (e.type === 'launch') { audio.launch(); G.launchS = bike.s; }
+    // landed well past a jump line's rough band after taking off from its kicker: you flew it
+    if ((e.type === 'land' || e.type === 'twist') && !input.override && !save.flewLine
+      && ROUTE.features.some((f) => f.type === 'kicker' && f.d0 !== undefined && Math.abs((G.launchS ?? -99) - f.s) < 3 && bike.s > f.s + 19)) {
+      save.flewLine = true; checkBadges();
+    }
     else if (e.type === 'bump') audio.bump();
     else if (e.type === 'rail') audio.rail();
     else if (e.type === 'scrape') audio.scrape();

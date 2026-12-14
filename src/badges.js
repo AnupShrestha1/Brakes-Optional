@@ -1,4 +1,4 @@
-// Achievements: twelve badges worked out from the save (nothing extra to track), shown on the Stats screen.
+// Achievements: thirteen badges worked out from the save (nothing extra to track), shown on the Stats screen.
 // Earned ones are remembered so a toast can announce each the first time it's reached.
 
 export const BADGES = [
@@ -14,6 +14,7 @@ export const BADGES = [
   { id: 'speed', name: 'Terminal velocity', desc: 'Hit 120 km/h', test: (c) => c.life.top * 3.6 >= 120 },
   { id: 'garage', name: 'Fully loaded', desc: 'Max out one upgrade', test: (c) => c.maxedStat },
   { id: 'streak', name: 'Daily rider', desc: 'A 5-day daily challenge streak', test: (c) => c.streak >= 5 },
+  { id: 'flyer', name: 'Fly the rough', desc: 'Clear a jump line without touching the rough', test: (c) => c.flewLine },
 ];
 
 // which badges are earned now; ctx is built in main.js from the save
