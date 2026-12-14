@@ -169,6 +169,8 @@ function routeSave(id) {
   const r = ROUTES[id], layout = r.checkpoints.join(',');
   let rs = save.routes[id];
   if (!rs) rs = save.routes[id] = { best: [], unlocked: 0, layout, done: false };
+  if (!Array.isArray(rs.best)) rs.best = [];
+  if (typeof rs.unlocked !== 'number') rs.unlocked = 0;
   // best times are kept per stretch: when the checkpoints move, the old ones no longer fit (coins stay)
   if (rs.layout !== layout) { rs.best = []; rs.unlocked = 0; rs.layout = layout; }
   return rs;

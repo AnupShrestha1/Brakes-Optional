@@ -56,7 +56,7 @@ export class Ghosts {
   begin(key, pace) {
     this.rec = []; this.recT = 0; this.key = key;
     const g = this.all[key];
-    this.play = g ? decode(g) : null;
+    try { this.play = g ? decode(g) : null; } catch { this.play = null; delete this.all[key]; } // a damaged ghost is dropped
     this.pace = false;
     if (!this.play && pace) {
       const p = pace();
