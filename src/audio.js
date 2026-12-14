@@ -194,8 +194,10 @@ export const audio = {
     rollGain.gain.setTargetAtTime(ground * Math.min(1, speed / 6) * vol, now(), 0.05);
     rollFilter.frequency.setTargetAtTime(freq, now(), 0.05);
     if (mud && ground && speed > 3 && Math.random() < dt * 5) noise({ dur: 0.09, vol: 0.06, type: 'bandpass', f: 380, f2: 180, q: 3 });
-    windGain.gain.setTargetAtTime(s2 * 0.14, now(), 0.15);
-    windFilter.frequency.setTargetAtTime(380 + s01 * 1000, now(), 0.15);
+    // a gust on an exposed edge howls over the rush of speed
+    const gust = surf && surf.gust ? Math.min(1, Math.abs(surf.gust) / 4) : 0;
+    windGain.gain.setTargetAtTime(s2 * 0.14 + gust * 0.12, now(), gust ? 0.3 : 0.15);
+    windFilter.frequency.setTargetAtTime(380 + s01 * 1000 + gust * 500, now(), 0.3);
     const b = braking && !airborne && speed > 2 ? Math.min(1, speed / 10) : 0;
     squealGain.gain.setTargetAtTime(b * 0.03, now(), b ? 0.03 : 0.06);
     if (!pedaling && !airborne && speed > 1.5) {
