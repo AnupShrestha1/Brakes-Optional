@@ -7,7 +7,7 @@
 //   680-1315   Ice chute          steep: ice patches, a big kicker, a 3.2 m drop, an icy sweeper, a tight S, powder
 //   1315-1748  Glacier bridges    a knife ridge with three skinny bridges, a drop, a flat powder bog
 //   1748-2450  Avalanche ladder   six hard bends with ice on one side, a big drop, a ridge along a cliff, a kicker
-//   2450-3235  Rock garden        boulders through a wide bowl, a big kicker, a split with a platform line,
+//   2450-3235  Rock garden        boulders through a wide bowl, a big kicker, a split with a jump line over powder,
 //                                 a narrow slot of powder, a drop
 //   3235-4000  Final descent      steep along a cliff: the biggest drop, a huge kicker, ice, a drop, a final S, powder
 
@@ -71,9 +71,7 @@ export default {
     { type: 'narrow', s: 2950, len: 140, hw: 3.0 },
     { type: 'ridge', s: 3190, len: 220, hw: 3.2, sides: 'left', depth: 60 },
   ],
-  platforms: [
-    { s: 2737, d: 6.5, width: 2.4, h: 4.4, ramp: 28, step: 0.6, decks: [[14, 6], [14, 6], [14, 0]] },
-  ],
+  platforms: [],
   bridges: [{ s: 1360, len: 16, width: 2.6 }, { s: 1450, len: 18, width: 2.6 }, { s: 1530, len: 14, width: 2.6 }],
   arches: [{ s: 1640 }, { s: 3500 }],
 
@@ -106,6 +104,10 @@ export default {
     { type: 'boulder', s: 2575, d: -3, r: 1.6 },
     { type: 'boulder', s: 2615, d: 4, r: 1.5 },
     { type: 'kicker', s: 2680, len: 12, h: 2.0 },
+    // a split: the main line ploughs through powder, the jump line on the right kicks over a band of it
+    { type: 'powder', s: 2732, len: 34, d0: -10, d1: -2 },
+    { type: 'kicker', s: 2750, len: 10, h: 1.6, d0: 3, d1: 9 },
+    { type: 'powder', s: 2752, len: 16, d0: 2.5, d1: 10 },
     { type: 'powder', s: 2970, len: 40, d0: -3, d1: 0.5 },
     { type: 'drop', s: 3120, h: 3.2 },
     // final descent
@@ -119,11 +121,11 @@ export default {
 
   // [gold, silver, bronze] per stretch, from the test bots
   medals: [
-    [28.6, 34.5, 37.3],
-    [23.8, 30.5, 33.5],
+    [28.8, 34.5, 37.3],
+    [23.8, 30.5, 33.6],
     [15.1, 20.7, 21.7],
     [38.6, 44.4, 50.3],
-    [27.5, 37.0, 40.4],
-    [31.1, 36.9, 40.9],
+    [27.9, 37.1, 40.4],
+    [31.1, 36.8, 40.9],
   ],
 };
