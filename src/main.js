@@ -400,6 +400,9 @@ function enterHub() {
   hud.setCoins(save.coins);
   audio.setRiding(false);
   hud.showHub(ROUTE.mountain, save.rides < 2);
+  // the first time you reach a new mountain, what's different here
+  const seen = save.seenMtn || (save.seenMtn = []), th = themeOf(ROUTE);
+  if (!seen.includes(MTN.name)) { seen.push(MTN.name); persist(); if (th.intro) hud.card(`Welcome to ${MTN.name}`, th.intro, 7000); }
   platform.gameplayStart();
 }
 function stepHub(h) {

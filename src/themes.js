@@ -38,6 +38,7 @@ export const THEMES = {
   // jungle: dark earth trail under a tall canopy, mossy rock, mud, roots and streams, short sight lines
   jungle: {
     song: 'jungle',
+    intro: 'Roots knock your front wheel off the clean line, mud slows you down, streams splash speed off. The Vine Viper is on sale in the garage.',
     birds: { color: '#D8432E', count: 9 },
     haze: '#A7BFA0', fog: [60, 250], summitFog: [170, 800], skyTop: '#D3E6D0', skyHor: '#A7BFA0',
     hemi: ['#EAF7DA', '#2F4A22', 1.7], sun: ['#FFF0C4', 2.0],
@@ -72,6 +73,7 @@ export const THEMES = {
   // cliffs: pale granite high above the sea mist, wind-bent pines, exposed ridges with gusts, loose scree
   cliffs: {
     song: 'cliffs',
+    intro: 'Wind gusts push you around on exposed ridges and cliff edges: steer against them. Scree slides like sand. The Ridgeback is on sale in the garage.',
     birds: { color: '#F4F6F8', count: 8 },
     haze: '#CAD7DF', fog: [100, 420], summitFog: [260, 1100], skyTop: '#B9D3E6', skyHor: '#DCE5EB',
     hemi: ['#F4F8FF', '#5C6670', 1.6], sun: ['#FFF4E0', 2.3],
@@ -105,6 +107,7 @@ export const THEMES = {
   // snow: a white mountain under a cold sky, dark rock showing through, snow-tipped pines, ice and powder, snowfall
   snow: {
     song: 'snow',
+    intro: 'Ice barely grips, so you slide wide; deep powder bogs you down. The Glacier fat bike is on sale in the garage.',
     birds: { color: '#1E2126', count: 3 },
     haze: '#DCE6EF', fog: [90, 360], summitFog: [240, 1000], skyTop: '#AFC8E0', skyHor: '#E3EBF2',
     hemi: ['#F2F7FF', '#7C8FA6', 1.75], sun: ['#FFF6EA', 2.2],

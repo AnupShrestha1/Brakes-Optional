@@ -176,6 +176,16 @@ export class Hud {
     setTimeout(() => t.remove(), 2700);
   }
 
+  // a bigger card for news: a title and a line or two, a few seconds long
+  card(title, text, ms = 6000) {
+    const t = document.createElement('div');
+    t.className = 'ncard panel';
+    t.innerHTML = `<b>${title}</b><span>${text}</span>`;
+    this.toastWrap.appendChild(t);
+    setTimeout(() => t.classList.add('out'), ms - 400);
+    setTimeout(() => t.remove(), ms);
+  }
+
   flash(text, ms = 1300) {
     const t = document.createElement('div');
     t.className = 'flash'; t.textContent = text;
