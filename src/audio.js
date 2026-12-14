@@ -145,8 +145,11 @@ function scheduleStep(i, t) {
   const bar = Math.floor(i / 16), s = i % 16, S = SONG;
   const ch = S.chords[Math.floor(bar / 2) % S.chords.length];
   const note = (k) => hz(ch[1 + k]) * S.oct;
+  // every other time round the loop the arpeggio runs backwards and climbs an octave, so it doesn't drone
+  const loop = Math.floor(bar / (S.chords.length * 2)), alt = loop % 2 === 1;
+  const step = alt ? S.arp[15 - s] : S.arp[s];
   // arpeggio on every other sixteenth, with a little lift on the second bar of each chord
-  if (s % 2 === 0) pluck(note(S.arp[s]) * (bar % 2 && s >= 12 ? 2 : 1), t, S.voice === 'bell' ? 0.05 : 0.07, 0.35, S.voice);
+  if (s % 2 === 0) pluck(note(step) * (bar % 2 && s >= 12 ? 2 : 1) * (alt && bar % 2 ? 2 : 1), t, S.voice === 'bell' ? 0.05 : 0.07, 0.35, S.voice);
   if (s === 0) bass(hz(ch[0]), t, STEP16 * 6);
   if (s === 6) bass(hz(ch[0]), t, STEP16 * 2);
   if (s === 10) bass(hz(ch[0]) * 1.5, t, STEP16 * 4);
@@ -155,6 +158,9 @@ function scheduleStep(i, t) {
     const v = drums;
     if (S.kicks.includes(s)) kick(t, v);
     if (s === 4 || s === 12) snare(t, v * (S.voice === 'bell' ? 0.6 : 1));
+    // a snare fill rolls into the top of the loop
+    const lastBar = bar % (S.chords.length * 2) === S.chords.length * 2 - 1;
+    if (lastBar && s >= 13) snare(t, v * (0.5 + 0.15 * (s - 13)));
     if (S.shaker) shaker(t, v);
     else if (s % 2 === 0) hat(t, v, s === 14);
   }
