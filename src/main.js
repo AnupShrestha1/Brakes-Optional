@@ -927,7 +927,7 @@ function frame(now) {
   }
   coins.update(dt);
   spray.update(dt);
-  rivals.update();
+  rivals.update(camera.position);
   updateCamera(dt);
   weather.update(dt, camera.position);
   birds.update(dt, bike.pos.x + bike.fwdX() * 35, bike.pos.y - 6, bike.pos.z + bike.fwdZ() * 35);
@@ -989,7 +989,8 @@ function botInput(b = bike, cfg = null) {
   const corner = cfg ? cfg.corner : H.botCorner ?? 0.85, top = cfg ? cfg.top : H.botTop ?? 14, max = cfg ? cfg.max : H.botMax ?? 24;
   const bike = b;
   const s = bike.s, la = 8 + bike.speed * 0.5;
-  const sl = T.pathSlope(s + la), d = botLine(s, la, cfg ? cfg.alt : H.botAlt);
+  const lim = T.hwAt(s + la) - 1.2;
+  const sl = T.pathSlope(s + la), d = Math.max(-lim, Math.min(lim, botLine(s, la, cfg ? cfg.alt : H.botAlt) + (cfg && cfg.lane || 0)));
   const tx = T.pathX(s + la) + d * Math.sqrt(1 + sl * sl), tz = -(s + la);
   const want = Math.atan2(tx - bike.pos.x, -(tz - bike.pos.z));
   // steer from where the bike is actually going, not where it points, and lead the slow bars

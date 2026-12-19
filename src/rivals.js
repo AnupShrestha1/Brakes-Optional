@@ -8,8 +8,8 @@ import { Bike } from './bike.js';
 import { bikeMatrix } from './bikeModel.js';
 
 export const RIVALS = [
-  { name: 'Pip', color: '#5FA83A', helmet: '#FFC83D', cfg: { corner: 1, top: 13, max: 22, alt: false } },
-  { name: 'Rex', color: '#C8372B', helmet: '#F6EBDD', cfg: { corner: 1.8, top: 16, max: 26, alt: true } },
+  { name: 'Pip', color: '#5FA83A', helmet: '#FFC83D', cfg: { corner: 1, top: 13, max: 22, alt: false, lane: -1.3 } },
+  { name: 'Rex', color: '#C8372B', helmet: '#F6EBDD', cfg: { corner: 1.8, top: 16, max: 26, alt: true, lane: 1.3 } },
   { name: 'Juno', color: '#8A4FD8', helmet: '#2B1A12', cfg: { corner: 2.6, top: 20, max: 32, alt: false } },
 ];
 
@@ -34,12 +34,26 @@ function riderMesh(color, helmet) {
   return g;
 }
 
+// a little name board that floats over a rival
+function nameTag(name, color) {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 40;
+  const x = c.getContext('2d');
+  x.fillStyle = 'rgba(43, 26, 18, 0.8)'; x.fillRect(0, 0, 128, 40);
+  x.fillStyle = color; x.fillRect(0, 34, 128, 6);
+  x.fillStyle = '#F6EBDD'; x.font = 'italic 800 26px "Barlow Condensed", "Arial Narrow", sans-serif';
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(name.toUpperCase(), 64, 18);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, transparent: true }));
+  sp.scale.set(1.3, 0.4, 1);
+  return sp;
+}
+
 export class Rivals {
   // input(bike, cfg) gives the bot's controls for a bike
   constructor(scene, input) {
     this.input = input;
     this.list = RIVALS.map((r) => ({ ...r, bike: new Bike(), mesh: riderMesh(r.color, r.helmet), cp: 0, down: 0, done: null }));
-    for (const r of this.list) { r.mesh.visible = false; scene.add(r.mesh); }
+    for (const r of this.list) { r.mesh.visible = false; scene.add(r.mesh); r.tag = nameTag(r.name, r.color); r.tag.visible = false; scene.add(r.tag); }
     this.active = false;
     this._m = new THREE.Matrix4();
   }
@@ -52,7 +66,7 @@ export class Rivals {
       r.cp = 0; r.down = 0; r.done = null; r.mesh.visible = true;
     });
   }
-  stop() { this.active = false; for (const r of this.list) r.mesh.visible = false; }
+  stop() { this.active = false; for (const r of this.list) { r.mesh.visible = false; r.tag.visible = false; } }
 
   // one physics step of the race (t = race clock)
   step(t) {
@@ -75,11 +89,13 @@ export class Rivals {
   }
 
   // move the rider meshes to their bikes (every frame); a finished rival coasts to a stop and stays put
-  update() {
+  update(cam) {
     if (!this.active) return;
     for (const r of this.list) {
       bikeMatrix(r.bike, this._m);
       r.mesh.matrix.copy(this._m);
+      r.tag.position.set(r.bike.pos.x, r.bike.pos.y + 2.3, r.bike.pos.z);
+      r.tag.visible = !r.bike.crashed && (!cam || cam.distanceToSquared(r.tag.position) > 36); // not right in your face
     }
   }
 
