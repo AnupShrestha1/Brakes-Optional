@@ -471,6 +471,11 @@ function enterHub() {
   // the first time you reach a new mountain, what's different here
   const seen = save.seenMtn || (save.seenMtn = []), th = themeOf(ROUTE);
   if (!seen.includes(MTN.name)) { seen.push(MTN.name); persist(); if (th.intro) hud.card(`Welcome to ${MTN.name}`, th.intro, 7000); }
+  // once you've finished a route, tell them about racing the rivals (once)
+  else if (!save.rivalsHint && !save.rivals && Object.keys(ROUTES).some((id) => routeSave(id).done)) {
+    save.rivalsHint = true; persist();
+    hud.card('Race rivals', 'Pip, Rex and Juno want a race. Switch on Race rivals in the pause menu and every run from the start gate is a race, with coins for a podium.', 7000);
+  }
   platform.gameplayStart();
 }
 function stepHub(h) {
