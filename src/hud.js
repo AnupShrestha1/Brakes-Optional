@@ -18,6 +18,7 @@ const SW_ICON = {
   music: '<path d="M9 17V5l11-2v12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><circle cx="6.5" cy="17.5" r="3" fill="currentColor"/><circle cx="17.5" cy="15" r="3" fill="currentColor"/>',
   shake: '<path d="M4 8l3 4-3 4M20 8l-3 4 3 4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><rect x="9" y="7" width="6" height="10" rx="1" fill="currentColor"/>',
   low: '<rect x="3" y="5" width="18" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M9 21h6M12 17v4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+  rivals: '<path d="M4 20l3-9 4 3 3-8 3 6 3-2v10z" fill="currentColor"/>',
   ghost: '<path d="M5 20V11a7 7 0 0 1 14 0v9l-2.3-1.6L14.3 20 12 18.4 9.7 20l-2.4-1.6z" fill="currentColor"/><circle cx="9.5" cy="11" r="1.4" fill="#2B1A12"/><circle cx="14.5" cy="11" r="1.4" fill="#2B1A12"/>',
 };
 function switchBtn(k, label, on) {
@@ -50,7 +51,7 @@ export class Hud {
         </g></svg><div class="spd"><b>0</b> km/h</div></div>
       <div class="hubtag panel"><span class="kicker hname"></span><span>Ride through an open gate to start that route</span></div>
       <div class="pops"></div>
-      <div class="timerbox"><div class="timer panel">${watch}<span class="tlabel"></span><span class="tval">0:00.0</span></div><div class="target panel"></div><div class="gap panel" hidden></div></div>
+      <div class="timerbox"><div class="timer panel">${watch}<span class="tlabel"></span><span class="tval">0:00.0</span></div><div class="target panel"></div><div class="gap panel" hidden></div><div class="place panel" hidden></div></div>
       <div class="toastwrap"></div>
       <div class="hint panel"><div><b>A</b><b>D</b> steer</div><div><b>W</b> hold to pedal</div><div><b>S</b> hold to brake</div><div class="sub">Every jump lands with a stagger: steer against it</div></div>
       <div class="touchpad">
@@ -61,7 +62,7 @@ export class Hud {
       </div>`;
     this.strip = $('.strip', this.el);
     this.pcp = $('.pcp', this.el);
-    this.tlabel = $('.tlabel', this.el); this.tval = $('.tval', this.el); this.target = $('.target', this.el); this.gapEl = $('.gap', this.el);
+    this.tlabel = $('.tlabel', this.el); this.tval = $('.tval', this.el); this.target = $('.target', this.el); this.gapEl = $('.gap', this.el); this.placeEl = $('.place', this.el);
     this.toastWrap = $('.toastwrap', this.el);
     this.hint = $('.hint', this.el);
     this.pauseBtn = $('.pause', this.el);
@@ -126,6 +127,14 @@ export class Hud {
     const lim = m === 'gold' ? targets[0] : m === 'silver' ? targets[1] : m === 'bronze' ? targets[2] : null;
     const html = m ? `${medalSvg(m, 14)}<span style="color:${MEDAL_COL[m][0]}">${cap(m)} under ${fmt(lim)}</span>` : `<span class="muted">No medal this stretch</span>`;
     if (html !== this.lastTarget) { this.target.innerHTML = html; this.lastTarget = html; }
+  }
+
+  // race position against the rivals ("2nd / 4"); null hides it
+  setPlace(p, n) {
+    const txt = p ? `${p}${['st', 'nd', 'rd'][p - 1] || 'th'} / ${n}` : '';
+    if (txt === this.lastPlace) return;
+    this.lastPlace = txt; this.placeEl.hidden = !p; this.placeEl.textContent = txt;
+    this.placeEl.classList.toggle('lead', p === 1);
   }
 
   // seconds ahead of (green, -) or behind (red, +) the ghost of your best run; null hides it
@@ -358,10 +367,12 @@ export class Hud {
       ${cbs.fromStart ? '<button class="btn ghost fromstart">Restart the route</button>' : ''}
       ${cbs.garage ? '<button class="btn ghost garage">Garage</button>' : ''}
       <button class="btn ghost menu">Main menu</button>
-      ${cbs.ghost ? `<div class="pswitch">${switchBtn('ghost', 'Ghost of your best', cbs.ghostOn)}</div>` : ''}</div>`);
+      ${cbs.ghost || cbs.rivals ? `<div class="pswitch">${cbs.ghost ? switchBtn('ghost', 'Ghost', cbs.ghostOn) : ''}${cbs.rivals ? switchBtn('rivals', 'Race rivals', cbs.rivalsOn) : ''}</div>` : ''}</div>`);
     $('.resume', o).onclick = cbs.resume; $('.restart', o).onclick = cbs.restart; $('.menu', o).onclick = cbs.menu;
     const fs = $('.fromstart', o); if (fs) fs.onclick = cbs.fromStart;
     const gb = $('.garage', o); if (gb) gb.onclick = cbs.garage;
+    const rv = $('.sw-rivals', o);
+    if (rv) rv.onclick = () => { const on = rv.getAttribute('aria-pressed') !== 'true'; rv.setAttribute('aria-pressed', on); cbs.rivals(on); };
     const g = $('.sw-ghost', o);
     if (g) g.onclick = () => { const on = g.getAttribute('aria-pressed') !== 'true'; g.setAttribute('aria-pressed', on); cbs.ghost(on); };
   }
@@ -417,6 +428,7 @@ export class Hud {
       <div class="results">
         <div class="ctop"><div class="kicker">${ROUTE.mountain} · ${ROUTE.name}</div><h1>Route complete</h1>
           ${cbs.unlock ? `<div class="unlock">${cbs.unlock.text}</div>` : ''}
+          ${cbs.race ? `<div class="runtime">Race: <b>${cbs.race.place}${['st', 'nd', 'rd'][cbs.race.place - 1] || 'th'} of ${cbs.race.of}</b>${cbs.race.bonus ? ` <i>+${cbs.race.bonus} coins</i>` : ''}</div>` : ''}
           ${cbs.runTime ? `<div class="runtime">Full run <b>${fmt(cbs.runTime)}</b>${cbs.runRecord ? (cbs.runPrev ? ` <i>Record! −${(cbs.runPrev - cbs.runTime).toFixed(1)} s</i>` : ' <i>First full run</i>') : cbs.runPrev ? ` <span>best ${fmt(cbs.runPrev)}</span>` : ''}</div>` : ''}</div>
         <div class="rgrid">
           <div class="panel rtable"><div class="rrow head"><span>Stretch</span><span>Medal</span><span>Time</span><span>Coins</span><span>Medal ×</span><span class="earn">Earned</span></div>${rows}
@@ -426,12 +438,13 @@ export class Hud {
             <div class="panel rtotal"><div class="clabel">Coins this descent</div><div class="big">${COIN_SVG(44)}<span>+${total}</span></div>
               <div class="small muted">Wallet: ${wallet.toLocaleString()} coins</div>
               ${cbs.garage ? '<div class="gnudge">You can afford an upgrade! <button class="btn primary gtog">Garage</button></div>' : ''}</div>
-            <div class="rbtns">${cbs.next ? `<button class="btn primary next">${cbs.unlock.label}</button>` : ''}<button class="btn ${cbs.next ? 'ghost' : 'primary'} again">Ride again</button><button class="btn ghost summit">To the summit</button><button class="btn ghost menu">Main menu</button></div>
+            <div class="rbtns">${cbs.next ? `<button class="btn primary next">${cbs.unlock.label}</button>` : ''}<button class="btn ${cbs.next ? 'ghost' : 'primary'} again">Ride again</button>${cbs.raceRivals ? '<button class="btn ghost raceit">Race rivals</button>' : ''}<button class="btn ghost summit">To the summit</button><button class="btn ghost menu">Main menu</button></div>
           </div>
         </div>
       </div>`);
     $('.again', o).onclick = cbs.again; $('.summit', o).onclick = cbs.summit; $('.menu', o).onclick = cbs.menu;
     const nx = $('.next', o); if (nx) { nx.onclick = cbs.next; nx.focus({ preventScroll: true }); }
     const gt = $('.gtog', o); if (gt) gt.onclick = cbs.garage;
+    const ri = $('.raceit', o); if (ri) ri.onclick = cbs.raceRivals;
   }
 }

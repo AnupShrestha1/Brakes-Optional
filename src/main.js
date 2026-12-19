@@ -16,6 +16,7 @@ import { themeOf } from './themes.js';
 import { Spray, Weather, Tracks, Birds } from './fx.js';
 import { Ghosts } from './ghost.js';
 import { BADGES, earned } from './badges.js';
+import { Rivals, RIVALS } from './rivals.js';
 import { STATS, MAX_LEVEL, PRICES, BIKES, OUTFITS, bikeById, outfitById, garageOf, effectiveLevels, applyStats, statValue } from './garage.js';
 
 // CrazyGames: wait for the SDK (it preloads cloud saves), then report loading while the world builds
@@ -71,6 +72,8 @@ const spray = new Spray(scene);
 const weather = new Weather(scene);
 const tracks = new Tracks(scene);
 const birds = new Birds(scene);
+const rivals = new Rivals(scene, (b, cfg) => botInput(b, cfg));
+const RACE_BONUS = [150, 75, 30, 0]; // coins for 1st, 2nd, 3rd, last
 birds.set(themeOf(ROUTE).birds);
 const ghosts = new Ghosts(scene);
 const ghostKey = (i) => Ghosts.key(ROUTE.id, CPS.join(','), i);
@@ -261,6 +264,8 @@ function spawnAt(cp) {
   G.stretch = cp; G.stretchStart = null; G.state = 'ride';
   ghosts.stop();
   hud.setGap(null);
+  // a race: rivals line up behind you at the start gate (respawning at a checkpoint keeps the race going)
+  if (cp === 0) { if (save.rivals && !input.override) { rivals.start(CPS); G.raceClock = 0; } else rivals.stop(); }
   // work out the pace runs now, while you're standing still, so nothing hitches mid-ride
   if (!input.override) paceFrom(cp);
   if (cp === 0) G.run = [];
@@ -345,6 +350,14 @@ function finish() {
   const sum = G.run.reduce((a, r) => a + (r ? r.earned : 0), 0);
   G.finishBonus = Math.round(sum * (ROUTE.finishMult - 1));
   save.coins += G.finishBonus;
+  // a race: your place against the rivals, and coins for it
+  G.racePlace = null; G.raceBonus = 0;
+  if (rivals.active) {
+    G.racePlace = rivals.place(bike.s, G.raceClock);
+    G.raceBonus = RACE_BONUS[G.racePlace - 1] || 0;
+    save.coins += G.raceBonus;
+    if (G.racePlace === 1 && !input.override) save.raceWins = (save.raceWins || 0) + 1;
+  }
   // full-run time: the whole descent in one go
   G.runTime = null; G.runRecord = false;
   if (G.fullRun && G.run.length === LAST && G.run.every(Boolean)) {
@@ -444,6 +457,7 @@ setFog(FOG_RIDE);
 function enterHub() {
   G.state = 'hub';
   ghosts.stop();
+  rivals.stop();
   setFog(FOG_SUMMIT);
   hubProgress();           // open gates first: you start facing the newest one
   bike.spawnHub(hub);
@@ -563,6 +577,7 @@ function badgeCtx() {
     maxedStat: Object.values(GAR.levels).some((l) => l >= MAX_LEVEL),
     streak: (save.dailyStreak || {}).n || 0,
     flewLine: !!save.flewLine,
+    raceWins: save.raceWins || 0,
     bonusDone: ids.some((id) => ROUTES[id].bonus && routeSave(id).done),
   };
 }
@@ -628,6 +643,7 @@ function showMountains() {
 function showMenu() {
   G.state = 'menu';
   ghosts.stop();
+  rivals.stop();
   platform.gameplayStop();
   audio.quiet(); audio.setRiding(false);
   // the title screen sits at the top of the trail
@@ -666,6 +682,8 @@ input.onPause = () => {
       restartLabel: 'Mountains', restart: showMountains,
       garage: () => showGarage(() => hud.fadeThrough(enterHub)),
       menu: showMenu,
+      rivalsOn: !!save.rivals,
+      rivals: (on) => { save.rivals = on; persist(); },
     });
   } else if (G.state === 'ride' || G.state === 'crashing') {
     G.prevState = G.state; G.state = 'paused';
@@ -679,6 +697,8 @@ input.onPause = () => {
       menu: showMenu,
       ghostOn: ghosts.enabled,
       ghost: (on) => { ghosts.enabled = on; save.ghost = on; persist(); },
+      rivalsOn: !!save.rivals,
+      rivals: (on) => { save.rivals = on; persist(); },
     });
   } else if (G.state === 'paused') {
     G.state = G.prevState;
@@ -701,6 +721,7 @@ function stepRide(h) {
   G.t += h;
   if (!input.override) { LIFE.dist += bike.speed * h; if (bike.speed > LIFE.top) LIFE.top = bike.speed; if (bike.airborne) LIFE.air += h; }
   if (G.stretchStart !== null) ghosts.record(G.t - G.stretchStart, bike);
+  if (rivals.active && G.stretchStart !== null) { G.raceClock += h; rivals.step(G.raceClock); }
   const got = coins.collect(bike);
   if (got.length) {
     save.coins += got.length;
@@ -868,6 +889,7 @@ function frame(now) {
       if (soft) tracks.setColor(...(bike.mud > 0 && !th.tracks ? ['#1E140C', 0.4] : th.tracks));
       tracks.add(bike.pos.x - bike.fwdX() * 0.55, T.groundH(bike.pos.x - bike.fwdX() * 0.55, bike.pos.z - bike.fwdZ() * 0.55), bike.pos.z - bike.fwdZ() * 0.55, bike.psi, soft && !bike.airborne && bike.speed > 0.5);
       ghosts.update(G.stretchStart === null ? null : G.t - G.stretchStart);
+      hud.setPlace(rivals.active ? rivals.place(bike.s, null) : null, RIVALS.length + 1);
       // how far ahead of or behind your best you are, once the ghost has been riding a second
       const gt = G.stretchStart === null ? null : ghosts.timeAt(bike.s), rt = G.t - (G.stretchStart ?? G.t);
       hud.setGap(gt === null || rt < 1 ? null : rt - gt, ghosts.pace ? 'pace' : 'best');
@@ -896,6 +918,8 @@ function frame(now) {
       again: () => afterBreak(() => spawnAt(0)), summit: () => hud.fadeThrough(enterHub), menu: showMenu,
       unlock: G.unlock,
       runTime: G.runTime, runPrev: G.runPrev, runRecord: G.runRecord,
+      race: G.racePlace ? { place: G.racePlace, of: RIVALS.length + 1, bonus: G.raceBonus } : null,
+      raceRivals: !save.rivals ? () => { save.rivals = true; persist(); afterBreak(() => spawnAt(0)); } : null,
       garage: !save.seenGarage && save.coins >= Math.min(...STATS.map((t) => PRICES[GAR.levels[t.key]] ?? Infinity)) ? () => showGarage(showMenu) : null,
       next: G.unlock && (G.unlock.route ? () => hud.fadeThrough(() => { selectRoute(G.unlock.route); spawnAt(0); })
         : G.unlock.mountain ? () => hud.fadeThrough(() => { selectRoute(G.unlock.mountain.routes[0]); enterHub(); }) : null),
@@ -903,6 +927,7 @@ function frame(now) {
   }
   coins.update(dt);
   spray.update(dt);
+  rivals.update();
   updateCamera(dt);
   weather.update(dt, camera.position);
   birds.update(dt, bike.pos.x + bike.fwdX() * 35, bike.pos.y - 6, bike.pos.z + bike.fwdZ() * 35);
@@ -983,7 +1008,7 @@ function botInput(b = bike, cfg = null) {
   return { steer: bike.airborne ? Math.max(-1, Math.min(1, err * 2)) : steer, pedal, brake: sp > vmax + 0.5, pitch: 0 };
 }
 window.__bo = {
-  G, bike, rider, save, T, get ROUTE() { return ROUTE; }, renderer, scene, camera, coins, platform, spray, splashBurst, perf, ghosts, pace: (i, rolling) => paceRun(i, rolling), botInput: (cfg) => botInput(bike, cfg), daily: { today: () => dailyToday(), check: (i, t) => checkDaily(i, t) },
+  G, bike, rider, save, T, get ROUTE() { return ROUTE; }, renderer, scene, camera, coins, platform, spray, splashBurst, perf, ghosts, rivals, pace: (i, rolling) => paceRun(i, rolling), botInput: (cfg) => botInput(bike, cfg), daily: { today: () => dailyToday(), check: (i, t) => checkDaily(i, t) },
   botTop: 14, botMax: 24,
   // the bots always ride the stock bike, so medal times are set for it
   bot(on = true) { input.override = on ? () => botInput() : null; if (on) applyStats(P, bike, { speed: 0, control: 0, stability: 0 }); else applyGarage(); },

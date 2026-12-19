@@ -361,3 +361,6 @@ body.touch .hubtag { top: 110px; font-size: 13px; padding: 7px 12px 9px; }
 @keyframes bootbar { from { transform: translateX(-60%); } to { transform: translateX(210%); } }
 .rrow .time { flex-wrap: wrap; }
 .rrow .off { flex-basis: 100%; font: 600 11px/1 Barlow, sans-serif; letter-spacing: .04em; color: var(--muted); text-transform: none; }
+.place { padding: 5px 10px; font: italic 800 20px/1 'Barlow Condensed', sans-serif; text-transform: uppercase; color: var(--bone); }
+.place.lead { color: var(--gold); }
+.pswitch { gap: 8px; flex-wrap: wrap; }

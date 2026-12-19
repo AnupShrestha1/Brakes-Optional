@@ -1,0 +1,95 @@
+// Rivals: three riders who race you down the route, driven by the same bot that tunes the medals.
+// Each has a skill level (Pip careful, Rex steady, Juno quick) and a jersey colour. They don't collide with you.
+// They ride while you ride (frozen on the crash screen), and one who crashes is back at its last checkpoint
+// after a moment, just like you.
+
+import * as THREE from '../vendor/three.module.min.js';
+import { Bike } from './bike.js';
+import { bikeMatrix } from './bikeModel.js';
+
+export const RIVALS = [
+  { name: 'Pip', color: '#5FA83A', helmet: '#FFC83D', cfg: { corner: 1, top: 13, max: 22, alt: false } },
+  { name: 'Rex', color: '#C8372B', helmet: '#F6EBDD', cfg: { corner: 1.8, top: 16, max: 26, alt: true } },
+  { name: 'Juno', color: '#8A4FD8', helmet: '#2B1A12', cfg: { corner: 2.6, top: 20, max: 32, alt: false } },
+];
+
+const STEP = 1 / 120;
+
+function riderMesh(color, helmet) {
+  const g = new THREE.Group();
+  g.matrixAutoUpdate = false;
+  const m = (c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true });
+  const dark = m('#1A100B'), jersey = m(color), skin = m('#E0A27A'), hat = m(helmet), frame = m('#5A4638');
+  const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.castShadow = true; g.add(o); return o; };
+  const wheel = new THREE.TorusGeometry(0.3, 0.055, 4, 12);
+  add(wheel, dark, 0, 0.34, -0.55, 0, Math.PI / 2, 0);
+  add(wheel, dark, 0, 0.34, 0.56, 0, Math.PI / 2, 0);
+  add(new THREE.BoxGeometry(0.08, 0.08, 0.95), frame, 0, 0.62, 0, -0.35, 0, 0);
+  add(new THREE.BoxGeometry(0.66, 0.05, 0.05), dark, 0, 1.0, 0.36);
+  add(new THREE.CapsuleGeometry(0.2, 0.46, 3, 6), jersey, 0, 1.28, -0.02, 0.55, 0, 0);
+  add(new THREE.SphereGeometry(0.14, 8, 6), skin, 0, 1.66, 0.2);
+  add(new THREE.SphereGeometry(0.16, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), hat, 0, 1.7, 0.2);
+  add(new THREE.CapsuleGeometry(0.07, 0.52, 2, 5), dark, 0.14, 0.7, -0.1, -0.3, 0, 0);
+  add(new THREE.CapsuleGeometry(0.07, 0.52, 2, 5), dark, -0.14, 0.7, -0.1, -0.3, 0, 0);
+  return g;
+}
+
+export class Rivals {
+  // input(bike, cfg) gives the bot's controls for a bike
+  constructor(scene, input) {
+    this.input = input;
+    this.list = RIVALS.map((r) => ({ ...r, bike: new Bike(), mesh: riderMesh(r.color, r.helmet), cp: 0, down: 0, done: null }));
+    for (const r of this.list) { r.mesh.visible = false; scene.add(r.mesh); }
+    this.active = false;
+    this._m = new THREE.Matrix4();
+  }
+
+  // a race starts at the start gate of the route with checkpoints cps; offsets keep the start line tidy
+  start(cps) {
+    this.cps = cps; this.active = true; this.t = 0;
+    this.list.forEach((r, i) => {
+      r.bike.spawn(cps[0] + 1.5 - (i + 1) * 3.5); // lined up behind you
+      r.cp = 0; r.down = 0; r.done = null; r.mesh.visible = true;
+    });
+  }
+  stop() { this.active = false; for (const r of this.list) r.mesh.visible = false; }
+
+  // one physics step of the race (t = race clock)
+  step(t) {
+    if (!this.active) return;
+    this.t = t;
+    const last = this.cps.length - 1;
+    for (const r of this.list) {
+      if (r.done !== null) continue;
+      const b = r.bike;
+      if (b.crashed) {
+        r.down += STEP;
+        if (r.down > 1.5) { b.spawn(this.cps[r.cp] + 1.5); r.down = 0; }
+        continue;
+      }
+      b.step(STEP, this.input(b, r.cfg));
+      b.events.length = 0;
+      while (r.cp < last && b.s >= this.cps[r.cp + 1]) r.cp++;
+      if (r.cp >= last) r.done = t;
+    }
+  }
+
+  // move the rider meshes to their bikes (every frame); a finished rival coasts to a stop and stays put
+  update() {
+    if (!this.active) return;
+    for (const r of this.list) {
+      bikeMatrix(r.bike, this._m);
+      r.mesh.matrix.copy(this._m);
+    }
+  }
+
+  // your place (1 = first) by distance down the route, counting finished rivals ahead
+  place(playerS, playerDone) {
+    let p = 1;
+    for (const r of this.list) {
+      if (r.done !== null && (playerDone === null || r.done < playerDone)) p++;
+      else if (r.done === null && playerDone === null && r.bike.s > playerS) p++;
+    }
+    return p;
+  }
+}

@@ -23,8 +23,9 @@ Then open http://localhost:8080/.
 - **Stretches and medals:** every route has five checkpoints. Each stretch between them earns gold, silver or bronze by time, which multiplies the coins picked up on it.
 - **Garage:** coins buy Speed, Control and Stability upgrades, a new bike per mountain, and rider outfits.
 - **Ghosts:** every stretch you ride faster than before saves a ghost that races you next time, with a live gap to your best on the timer. Until you have one, a gold 'pace' ghost (the stock bike ridden by the fast test bot) shows the line.
+- **Race rivals:** switch on Race rivals in the pause menu and every run from the start gate becomes a race against Pip, Rex and Juno (careful, steady and quick bots). Your place shows live; 1st, 2nd and 3rd pay 150, 75 and 30 coins.
 - **Daily challenge:** one stretch a day, beat its silver time for a 300 coin bonus.
-- **Badges:** fourteen achievements on the Stats screen (finishing each mountain, gold on a whole route, 50 km ridden, 120 km/h, a 5-day daily streak ...), announced as you earn them.
+- **Badges:** fifteen achievements on the Stats screen (finishing each mountain, gold on a whole route, 50 km ridden, 120 km/h, a 5-day daily streak ...), announced as you earn them.
 - **Options:** camera motion (shake and the widening view at speed) and low graphics (under Controls), ghost on or off (pause menu). The game lowers its resolution by itself if it can't hold about 45 fps.
 
 ## CrazyGames
@@ -59,6 +60,7 @@ This writes `dist/crazygames/` (`index.html` at the root, Three.js bundled in) a
   - `garage.js`: upgrades (Speed, Control, Stability) and bikes, their prices and what they change
   - `fx.js`: spray (water, mud, powder, coin sparks, confetti), wind streaks, weather (rain and snow), tyre tracks, birds
   - `badges.js`: the badges and what earns each
+  - `rivals.js`: the three rival riders for races
   - `ghost.js`: the ghost of your best run on each stretch (kept in this browser only), or the gold pace ghost until you have one
   - `themes.js`: how each mountain looks (ground colours, trees, sky, light, fog)
   - `jungle1.js`, `jungle2.js`, `jungle3.js`: Jungle's three routes, each harder than the last and all harder than Rocky (the jungle surfaces, roots, mud and streams, are described at the top of `jungle1.js`)
