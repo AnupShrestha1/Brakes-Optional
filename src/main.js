@@ -266,7 +266,7 @@ function spawnAt(cp) {
   ghosts.stop();
   hud.setGap(null);
   // a race: rivals line up behind you at the start gate (respawning at a checkpoint keeps the race going)
-  if (cp === 0) { if (save.rivals && !input.override) { rivals.start(CPS); G.raceClock = 0; } else rivals.stop(); }
+  if (cp === 0) { if (save.rivals && !input.override) { rivals.start(CPS, 0.8 + 0.05 * Math.max(0, MOUNTAINS.indexOf(mountainOf(ROUTE)))); G.raceClock = 0; } else rivals.stop(); }
   // work out the pace runs now, while you're standing still, so nothing hitches mid-ride
   if (!input.override) paceFrom(cp);
   if (cp === 0) G.run = [];

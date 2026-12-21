@@ -6,6 +6,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { Bike } from './bike.js';
 import { bikeMatrix } from './bikeModel.js';
+import { ROUTE } from './route.js';
 
 export const RIVALS = [
   { name: 'Pip', color: '#5FA83A', helmet: '#FFC83D', cfg: { corner: 1, top: 13, max: 22, alt: false, lane: -1.3 } },
@@ -52,15 +53,22 @@ export class Rivals {
   // input(bike, cfg) gives the bot's controls for a bike
   constructor(scene, input) {
     this.input = input;
-    this.list = RIVALS.map((r) => ({ ...r, bike: new Bike(), mesh: riderMesh(r.color, r.helmet), cp: 0, down: 0, done: null }));
+    this.list = RIVALS.map((r) => ({ ...r, base: r.cfg, bike: new Bike(), mesh: riderMesh(r.color, r.helmet), cp: 0, down: 0, done: null }));
     for (const r of this.list) { r.mesh.visible = false; scene.add(r.mesh); r.tag = nameTag(r.name, r.color); r.tag.visible = false; scene.add(r.tag); }
     this.active = false;
     this._m = new THREE.Matrix4();
   }
 
   // a race starts at the start gate of the route with checkpoints cps; offsets keep the start line tidy
-  start(cps) {
+  // skill: 0.8 on the first mountain up to 1 on the last; it scales how hard each rival corners and how fast they pedal
+  start(cps, skill = 1) {
     this.cps = cps; this.active = true; this.t = 0;
+    for (const r of this.list) { r.cfg = { ...r.base, corner: r.base.corner * skill, top: r.base.top * skill, max: r.base.max * skill }; r.fails = 0; }
+    // stretches where everyone keeps to the racing line: around obstacles, part-width features and narrow ground
+    const OB = ['log', 'boulder', 'garden', 'roots', 'river', 'drop'];
+    this.tight = ROUTE.features.filter((f) => OB.includes(f.type) || f.d0 !== undefined).map((f) => [f.s - 30, f.s + (f.len || 0) + 12])
+      .concat(ROUTE.sections.filter((q) => q.type !== 'wide').map((q) => [q.s - 20, q.s + q.len + 10]))
+      .concat(ROUTE.platforms.map((q) => [q.s - 30, q.s + 160]));
     this.list.forEach((r, i) => {
       r.bike.spawn(cps[0] + 1.5 - (i + 1) * 3.5); // lined up behind you
       r.cp = 0; r.down = 0; r.done = null; r.mesh.visible = true;
@@ -78,9 +86,15 @@ export class Rivals {
       const b = r.bike;
       if (b.crashed) {
         r.down += STEP;
-        if (r.down > 1.5) { b.spawn(this.cps[r.cp] + 1.5); r.down = 0; }
+        if (r.down > 1.5) {
+          b.spawn(this.cps[r.cp] + 1.5); r.down = 0;
+          // a rival who keeps going down rides more carefully from then on
+          if (++r.fails >= 2) { r.cfg.corner = Math.max(0.8, r.cfg.corner * 0.8); r.cfg.top = Math.max(11, r.cfg.top * 0.9); r.cfg.max = Math.max(18, r.cfg.max * 0.9); r.cfg.alt = false; r.fails = 0; }
+        }
         continue;
       }
+      const lane = r.base.lane || 0;
+      if (lane) { const s = b.s + 15; r.cfg.lane = this.tight.some(([a, z]) => s > a && s < z) ? 0 : lane; }
       b.step(STEP, this.input(b, r.cfg));
       b.events.length = 0;
       while (r.cp < last && b.s >= this.cps[r.cp + 1]) r.cp++;
