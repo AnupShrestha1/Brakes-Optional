@@ -428,7 +428,8 @@ export class Hud {
       <div class="results">
         <div class="ctop"><div class="kicker">${ROUTE.mountain} · ${ROUTE.name}</div><h1>Route complete</h1>
           ${cbs.unlock ? `<div class="unlock">${cbs.unlock.text}</div>` : ''}
-          ${cbs.race ? `<div class="runtime">Race: <b>${cbs.race.place}${['st', 'nd', 'rd'][cbs.race.place - 1] || 'th'} of ${cbs.race.of}</b>${cbs.race.bonus ? ` <i>+${cbs.race.bonus} coins</i>` : ''}</div>` : ''}
+          ${cbs.race ? `<div class="runtime">Race: <b>${cbs.race.place}${['st', 'nd', 'rd'][cbs.race.place - 1] || 'th'} of ${cbs.race.of}</b>${cbs.race.bonus ? ` <i>+${cbs.race.bonus} coins</i>` : ''}</div>
+          ${cbs.race.table ? `<ol class="racetab">${cbs.race.table.map((r) => `<li class="${r.you ? 'you' : ''}"><i style="background:${r.color}"></i><span>${r.name}</span><b>${r.time !== null ? fmt(r.time) : 'still riding'}</b></li>`).join('')}</ol>` : ''}` : ''}
           ${cbs.runTime ? `<div class="runtime">Full run <b>${fmt(cbs.runTime)}</b>${cbs.runRecord ? (cbs.runPrev ? ` <i>Record! −${(cbs.runPrev - cbs.runTime).toFixed(1)} s</i>` : ' <i>First full run</i>') : cbs.runPrev ? ` <span>best ${fmt(cbs.runPrev)}</span>` : ''}</div>` : ''}</div>
         <div class="rgrid">
           <div class="panel rtable"><div class="rrow head"><span>Stretch</span><span>Medal</span><span>Time</span><span>Coins</span><span>Medal ×</span><span class="earn">Earned</span></div>${rows}

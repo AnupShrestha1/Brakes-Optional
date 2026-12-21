@@ -377,6 +377,13 @@ function finish() {
   if (G.run.length === LAST && G.run.every((r) => r && r.medal === 'gold')) platform.happytime();
 }
 
+// the race result: everyone in finishing order, with their race time (a rival still riding has none)
+function raceTable() {
+  const rows = rivals.list.map((r) => ({ name: r.name, color: r.color, time: r.done, s: r.bike.s }));
+  rows.push({ name: 'You', you: true, color: '#F08A3C', time: G.raceClock, s: bike.s });
+  return rows.sort((a, b) => (a.time ?? 1e9) - (b.time ?? 1e9) || b.s - a.s);
+}
+
 function startCrash() {
   G.state = 'crashing'; G.crashT = 0; G.stats.crashes++;
   G.fullRun = false;
@@ -923,7 +930,7 @@ function frame(now) {
       again: () => afterBreak(() => spawnAt(0)), summit: () => hud.fadeThrough(enterHub), menu: showMenu,
       unlock: G.unlock,
       runTime: G.runTime, runPrev: G.runPrev, runRecord: G.runRecord,
-      race: G.racePlace ? { place: G.racePlace, of: RIVALS.length + 1, bonus: G.raceBonus } : null,
+      race: G.racePlace ? { place: G.racePlace, of: RIVALS.length + 1, bonus: G.raceBonus, table: raceTable() } : null,
       raceRivals: !save.rivals ? () => { save.rivals = true; persist(); afterBreak(() => spawnAt(0)); } : null,
       garage: !save.seenGarage && save.coins >= Math.min(...STATS.map((t) => PRICES[GAR.levels[t.key]] ?? Infinity)) ? () => showGarage(showMenu) : null,
       next: G.unlock && (G.unlock.route ? () => hud.fadeThrough(() => { selectRoute(G.unlock.route); spawnAt(0); })

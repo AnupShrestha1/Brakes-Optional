@@ -365,3 +365,9 @@ body.touch .hubtag { top: 110px; font-size: 13px; padding: 7px 12px 9px; }
 .place.lead { color: var(--gold); }
 .pswitch { gap: 8px; flex-wrap: wrap; }
 .mtn .mgrid { grid-template-columns: repeat(auto-fit, minmax(168px, 1fr)); }
+.racetab { list-style: none; margin: 4px 0 8px; padding: 0; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-start; counter-reset: rt; }
+.racetab li { counter-increment: rt; display: flex; align-items: center; gap: 6px; padding: 4px 10px; background: rgba(43, 26, 18, .55); font: 700 14px/1.2 'Barlow Condensed', sans-serif; }
+.racetab li::before { content: counter(rt); color: var(--gold); font-weight: 800; }
+.racetab li i { width: 10px; height: 10px; display: inline-block; }
+.racetab li b { font-weight: 600; opacity: .85; }
+.racetab li.you { outline: 2px solid var(--orange); }
