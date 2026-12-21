@@ -72,8 +72,10 @@ export class Weather {
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
+    this.col = new Float32Array(FLAKES * 3).fill(1);
+    g.setAttribute('color', new THREE.BufferAttribute(this.col, 3));
     this.geo = g;
-    this.points = new THREE.Points(g, new THREE.PointsMaterial({ color: '#FFFFFF', size: 0.16, sizeAttenuation: true, transparent: true, opacity: 0.9, depthWrite: false }));
+    this.points = new THREE.Points(g, new THREE.PointsMaterial({ color: '#FFFFFF', vertexColors: true, size: 0.16, sizeAttenuation: true, transparent: true, opacity: 0.9, depthWrite: false }));
     this.points.frustumCulled = false;
     this.points.visible = false;
     this.t = 0;
@@ -85,7 +87,11 @@ export class Weather {
   set mode(m) {
     this.rain = m === 'rain';
     this.points.material.size = this.rain ? 0.11 : m === 'ash' ? 0.12 : 0.16;
-    this.points.material.color.set(this.rain ? '#D6E8F2' : m === 'ash' ? '#A89E98' : '#FFFFFF');
+    this.ash = m === 'ash';
+    // in the ash, one speck in twelve is a glowing ember that floats up instead
+    const base = new THREE.Color(this.rain ? '#D6E8F2' : this.ash ? '#A89E98' : '#FFFFFF'), ember = new THREE.Color('#FFB24A');
+    for (let i = 0; i < FLAKES; i++) (this.ash && i % 12 === 0 ? ember : base).toArray(this.col, i * 3);
+    this.geo.attributes.color.needsUpdate = true;
     this.points.material.opacity = this.rain ? 0.75 : 0.9;
   }
   // flakes live in camera-relative space; the cloud moves with the camera
@@ -96,6 +102,7 @@ export class Weather {
     for (let i = 0; i < FLAKES; i++) {
       const o = i * 3;
       this.pos[o] += (drift + (this.rain ? 0 : Math.sin(i * 1.7 + this.t) * 0.3)) * dt;
+      if (this.ash && i % 12 === 0) { this.pos[o + 1] += (1.2 + (i % 5) * 0.2) * dt; if (this.pos[o + 1] > HIGH - 8) this.pos[o + 1] -= HIGH; continue; }
       this.pos[o + 1] -= (this.rain ? 13 + (i % 5) : 1.4 + (i % 7) * 0.12) * dt;
       if (this.pos[o + 1] < -8) this.pos[o + 1] += HIGH;
     }
