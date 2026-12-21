@@ -50,10 +50,10 @@ powershell -ExecutionPolicy Bypass -File tools/package-crazygames.ps1
 
 This writes `dist/crazygames/` (`index.html` at the root, Three.js bundled in) and `dist/brakes-optional-crazygames.zip` to upload. You can test the packaged build at http://localhost:8080/dist/crazygames/.
 
-**Play online:** https://anupshrestha1.com.np/Brakes-Optional/ (GitHub Pages, the `gh-pages` branch). To publish the latest version there:
+**Play online:** hosted as a Claude artifact, https://claude.ai/artifact/Hsw4TLyBGncgbGGqPcAb2D (it uses Three.js from jsDelivr instead of `vendor/`, and no CrazyGames SDK). To update it, build the web copy and ask Claude to update the artifact from `dist/artifact/`:
 
 ```
-powershell -ExecutionPolicy Bypass -File tools/publish-pages.ps1
+powershell -ExecutionPolicy Bypass -File tools/build-web.ps1
 ```
 
 ## Layout
