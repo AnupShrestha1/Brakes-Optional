@@ -48,13 +48,13 @@ On localhost the SDK runs in local mode: it logs its events in the console and s
 powershell -ExecutionPolicy Bypass -File tools/package-crazygames.ps1
 ```
 
+This writes `dist/crazygames/` (`index.html` at the root, Three.js bundled in) and `dist/brakes-optional-crazygames.zip` to upload. You can test the packaged build at http://localhost:8080/dist/crazygames/.
+
 **Play online:** https://anupshrestha1.com.np/Brakes-Optional/ (GitHub Pages, the `gh-pages` branch). To publish the latest version there:
 
 ```
 powershell -ExecutionPolicy Bypass -File tools/publish-pages.ps1
 ```
-
-This writes `dist/crazygames/` (`index.html` at the root, Three.js bundled in) and `dist/brakes-optional-crazygames.zip` to upload. You can test the packaged build at http://localhost:8080/dist/crazygames/.
 
 ## Layout
 
