@@ -364,3 +364,4 @@ body.touch .hubtag { top: 110px; font-size: 13px; padding: 7px 12px 9px; }
 .place { padding: 5px 10px; font: italic 800 20px/1 'Barlow Condensed', sans-serif; text-transform: uppercase; color: var(--bone); }
 .place.lead { color: var(--gold); }
 .pswitch { gap: 8px; flex-wrap: wrap; }
+.mtn .mgrid { grid-template-columns: repeat(auto-fit, minmax(168px, 1fr)); }

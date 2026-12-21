@@ -390,7 +390,7 @@ function build(ROUTE) {
   }
 
   // ---------- trail surfaces ----------
-  const SURF_TYPES = ['sand', 'garden', 'mud', 'roots', 'river', 'scree', 'ice', 'powder'];
+  const SURF_TYPES = ['sand', 'garden', 'mud', 'roots', 'river', 'scree', 'ice', 'powder', 'ash'];
   const SURF = ROUTE.features.filter((f) => SURF_TYPES.includes(f.type));
   const lined = (f) => f.type === 'garden' || f.type === 'roots'; // these have a clean line through them
   // the clean line through a rock garden, as a lateral offset from the trail centre
@@ -411,6 +411,7 @@ function build(ROUTE) {
       if (f.type === 'sand') out.grip = 0.3; // still slides wide even with grippy tyres
       else if (f.type === 'scree') { out.grip = Math.min(out.grip, 0.4); out.rough = Math.max(out.rough, 0.3); }
       else if (f.type === 'ice') out.grip = Math.min(out.grip, 0.12); // barely any grip: you slide wide
+      else if (f.type === 'ash') { out.grip = Math.min(out.grip, 0.4); out.mud = Math.max(out.mud, 0.6); } // slides and drags
       else if (f.type === 'powder') { out.grip = Math.min(out.grip, 0.7); out.mud = 1.35; out.powder = 1; }
       else if (f.type === 'mud') { out.grip = Math.min(out.grip, 0.55); out.mud = 1; }
       else if (f.type === 'river') out.water = 1;
@@ -425,6 +426,7 @@ function build(ROUTE) {
       if (!inPatch(f, s, d)) continue;
       if (f.type === 'sand' || f.type === 'scree') return 'sand';
       if (f.type === 'ice') return 'river';
+      if (f.type === 'ash') return 'sand';
       if (f.type === 'powder') return 'mud';
       if (f.type === 'mud' || f.type === 'river') return f.type;
       return Math.abs(d - gardenLine(f, s)) > GARDEN_CLEAR ? f.type : null;
@@ -781,7 +783,7 @@ function build(ROUTE) {
 
     // streams: water across the valley floor at each crossing, and at the bottom of each bridge gap
     const waterMat = new THREE.MeshLambertMaterial({ color: TH.water, transparent: true, opacity: 0.82, flatShading: true });
-    const strip = (s0, s1, dMax, yAt) => {
+    const strip = (s0, s1, dMax, yAt, mat = waterMat) => {
       const pos = [], ss = [], ds = [];
       for (let s = s0; s <= s1 + 0.01; s += Math.max(0.5, (s1 - s0) / 8)) ss.push(s);
       for (let d = -dMax; d <= dMax + 0.01; d += 1.5) ds.push(d);
@@ -793,15 +795,16 @@ function build(ROUTE) {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       g.computeVertexNormals();
-      const m = new THREE.Mesh(g, waterMat); m.receiveShadow = true; m.renderOrder = 1;
+      const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.renderOrder = 1;
       scene.add(m);
     };
     for (const f of ROUTE.features.filter((q) => q.type === 'river')) {
       const depth = f.depth ?? 0.4;
       strip(f.s + f.len * 0.22, f.s + f.len * 0.78, hwAt(f.s) + 26, (s, d, pt) => pt.y + sample(RV, footS(s, d)) - depth * 0.55);
     }
-    if (TH.water && ROUTE.theme === 'jungle') for (const br of ROUTE.bridges) {
-      strip(br.s - 1, br.s + br.len + 1, hwAt(br.s) + 22, (s, d, pt) => trailBase(br.s + br.len / 2) - sample(DEP, br.s + br.len / 2) + 1.2);
+    const bridgeMat = TH.bridgeWater ? new THREE.MeshBasicMaterial({ color: TH.bridgeWater }) : null; // lava glows: unlit
+    if (TH.water && (ROUTE.theme === 'jungle' || TH.bridgeWater)) for (const br of ROUTE.bridges) {
+      strip(br.s - 1, br.s + br.len + 1, hwAt(br.s) + 22, (s, d, pt) => trailBase(br.s + br.len / 2) - sample(DEP, br.s + br.len / 2) + 1.2, bridgeMat || waterMat);
     }
   }
 

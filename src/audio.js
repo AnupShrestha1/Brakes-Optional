@@ -75,6 +75,8 @@ function noise({ dur = 0.2, vol = 0.3, type = 'lowpass', f = 1000, f2 = null, q 
 // chords are MIDI notes: [bass root, four arpeggio notes]; each chord lasts two bars
 const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const SONGS = {
+  // volcano: D phrygian - E flat - D - C, a heavy low saw riff driven hard
+  volcano: { bpm: 128, chords: [[38, 50, 53, 57, 62], [39, 51, 55, 58, 63], [38, 50, 53, 57, 62], [36, 48, 52, 55, 60]], voice: 'saw', oct: 1, arp: [0, 0, 1, 0, 2, 0, 1, 0, 0, 0, 3, 0, 2, 1, 0, 1], kicks: [0, 3, 6, 8, 11, 14], shaker: false },
   // sunny desert: A minor - F - C - G, plucked
   rocky: { bpm: 112, chords: [[45, 57, 60, 64, 69], [41, 53, 57, 60, 65], [48, 55, 60, 64, 67], [43, 55, 59, 62, 67]], voice: 'pluck', oct: 1, arp: [0, 1, 2, 3, 2, 1, 2, 3, 0, 1, 2, 3, 2, 3, 1, 2], kicks: [0, 8, 11], shaker: false },
   // jungle: D minor - C - B flat - A, marimba with shakers and a rolling kick

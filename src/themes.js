@@ -142,6 +142,43 @@ export const THEMES = {
     bushes: { count: 400, colors: ['#FFFFFF', '#F2F6FA', '#E6EDF3'] },
     hub: { trees: true, top: ['#F3F6F9', '#EBF0F5', '#F8FAFC'], face: ['#C9D4DE', '#5E6670'], rim: ['#69717A', '#5E6670', '#747C84', '#545B64'] },
   },
+
+  // volcano: black basalt under a dusky red sky, falling ash, charred trees, lava glowing under the bridges
+  volcano: {
+    song: 'volcano',
+    dust: '#9A908A',
+    birds: { color: '#141010', count: 2 },
+    intro: 'Loose ash slides like sand and drags at your wheels; the gorges run with lava. The Magma bike is on sale in the garage.',
+    haze: '#7A4A3E', fog: [80, 330], summitFog: [220, 900], skyTop: '#3A2430', skyHor: '#8A4A3A',
+    hemi: ['#FFE2CC', '#6A3A2A', 1.9], sun: ['#FFB070', 2.5],
+    hospital: 'Ember Ridge Burns Unit', wallWord: 'basalt',
+    weather: 'ash',
+    bridgeWater: '#FF6A1A', // lava under the bridges
+    pal: {
+      sand: ['#7A706A', '#736963', '#827770'],
+      loose: ['#8C8480', '#847C78', '#948C88'],
+      mud: ['#8C8480', '#847C78', '#948C88'],
+      gravel: ['#5A504A', '#534A44', '#625750'],
+      bed: ['#FF6A1A', '#F05A14'],
+      sandEdge: ['#625852', '#5A514B'],
+      ramp: ['#8A7E76', '#82776F'],
+      lip: '#4E4440',
+      rock: ['#5A4C46', '#4E423D', '#64544D', '#544741', '#5E4F48', '#4A3F3A'],
+      cliff: ['#46393A', '#503F3C', '#5A4642', '#3E3334', '#4C3D3A'],
+      green: ['#C8461E', '#D85A24', '#B83C18'],
+    },
+    greenAmount: 0.82,
+    rocks: ['#4E423D', '#5A4C46', '#443A36', '#64544D', '#544741', '#3E3431'],
+    boulders: ['#5A4C46', '#4E423D', '#64544D'],
+    pebbles: ['#2E2A2A', '#3A3432', '#241F1E'],
+    arches: ['#2E2A2A', '#3A3432', '#241F1E', '#443D3A'],
+    roots: ['#2A2424', '#1E1A1A'],
+    water: '#FF6A1A',
+    rockCount: 560,
+    trees: { count: 260, near: 6, spread: 40, minUp: 0.55, h: [3, 7], style: 'pine', trunk: '#1E1A18', crowns: ['#2E2826', '#3A3230', '#241E1C'] },
+    bushes: null,
+    hub: { trees: true, top: ['#4A4442', '#433E3C', '#524B49'], face: ['#3A3432', '#1E1A1A'], rim: ['#2E2A2A', '#3A3432', '#241F1E', '#443D3A'] },
+  },
 };
 
 export const themeOf = (route) => THEMES[route.theme || 'rocky'];

@@ -856,7 +856,7 @@ function surfaceFx(dt) {
   }
   // the first time you meet each jungle surface, a quick word about it
   const hints = save.hints || (save.hints = {});
-  for (const [k, on, text] of [['roots', bike.roots, 'Roots! Stay on the clean line'], ['mud', bike.mud && !bike.powder, 'Mud slows you down'], ['powder', bike.powder, 'Deep powder slows you down'], ['ice', bike.ice, 'Ice! You slide wide in the bends'], ['water', bike.water, 'Splash! Streams cost speed'], ['wind', Math.abs(bike.gust) > 1.2, 'Wind! Steer against the gusts']]) {
+  for (const [k, on, text] of [['roots', bike.roots, 'Roots! Stay on the clean line'], ROUTE.theme === 'volcano' ? ['ash', bike.mud && !bike.powder, 'Loose ash! It slides and slows you down'] : ['mud', bike.mud && !bike.powder, 'Mud slows you down'], ['powder', bike.powder, 'Deep powder slows you down'], ['ice', bike.ice, 'Ice! You slide wide in the bends'], ['water', bike.water, 'Splash! Streams cost speed'], ['wind', Math.abs(bike.gust) > 1.2, 'Wind! Steer against the gusts']]) {
     if (on && !hints[k]) { hints[k] = 1; hud.flash(text, 2600); persist(); }
   }
   // and the first time a tight bend, a kicker or a platform line comes up ahead

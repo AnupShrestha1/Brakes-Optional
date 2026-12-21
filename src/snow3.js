@@ -1,4 +1,4 @@
-// Snow · Route 3 — the last and hardest route in the game: the narrowest, steepest and windiest, 4.4 km.
+// Snow · Route 3 — the Snow's hardest route: the narrowest, steepest and windiest, 4.4 km.
 // Same format as snow1.js.
 //
 //   0-740      Summit couloir     a narrow snow slot with ice and powder, a kicker, a drop, a ridge with a bridge, a tight S

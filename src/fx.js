@@ -84,8 +84,8 @@ export class Weather {
   // 'snow' (slow, drifting flakes) or 'rain' (fast, fine drops)
   set mode(m) {
     this.rain = m === 'rain';
-    this.points.material.size = this.rain ? 0.11 : 0.16;
-    this.points.material.color.set(this.rain ? '#D6E8F2' : '#FFFFFF');
+    this.points.material.size = this.rain ? 0.11 : m === 'ash' ? 0.12 : 0.16;
+    this.points.material.color.set(this.rain ? '#D6E8F2' : m === 'ash' ? '#A89E98' : '#FFFFFF');
     this.points.material.opacity = this.rain ? 0.75 : 0.9;
   }
   // flakes live in camera-relative space; the cloud moves with the camera

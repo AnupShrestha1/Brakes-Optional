@@ -18,8 +18,8 @@ Then open http://localhost:8080/.
 
 ## The game
 
-- **Four mountains, three routes each** (plus bonus routes, opened by medals): Rocky, Jungle, Cliffs and Snow, each harder than the last. Finishing a route opens the next one; finishing a mountain opens the next mountain. Each mountain has its own look, music, birds and trail surfaces: roots, mud and streams in the Jungle; wind gusts and scree on the Cliffs; ice, powder and snowfall on the Snow.
-- **Lines:** splits offer a second line on the right: a raised platform line lined with coins, or (on Cliffs and Snow) a jump line with a kicker over rough ground that you clear only if you carry speed.
+- **Five mountains, three routes each** (plus a bonus route on each, opened by medals): Rocky, Jungle, Cliffs, Snow and Volcano, each harder than the last. Finishing a route opens the next one; finishing a mountain opens the next mountain. Each mountain has its own look, music, birds and trail surfaces: roots, mud and streams in the Jungle; wind gusts and scree on the Cliffs; ice, powder and snowfall on the Snow; loose ash, falling ash and lava gorges on the Volcano.
+- **Lines:** splits offer a second line on the right: a raised platform line lined with coins, or (on Rocky 3, Cliffs, Snow and Volcano) a jump line with a kicker over rough ground that you clear only if you carry speed.
 - **Stretches and medals:** every route has five checkpoints. Each stretch between them earns gold, silver or bronze by time, which multiplies the coins picked up on it.
 - **Garage:** coins buy Speed, Control and Stability upgrades, a new bike per mountain, and rider outfits.
 - **Ghosts:** every stretch you ride faster than before saves a ghost that races you next time, with a live gap to your best on the timer. Until you have one, a gold 'pace' ghost (the stock bike ridden by the fast test bot) shows the line.
@@ -56,7 +56,8 @@ This writes `dist/crazygames/` (`index.html` at the root, Three.js bundled in) a
 - `src/`: the game
   - `route.js`: the mountains, their routes in order, and the route being played
   - `cliffs1.js`, `cliffs2.js`, `cliffs3.js`: Cliffs' three routes, the hardest so far, with wind gusts on exposed edges and loose scree (described at the top of `cliffs1.js`)
-  - `snow1.js`, `snow2.js`, `snow3.js`: Snow's three routes, the hardest in the game, with ice and powder (described at the top of `snow1.js`)
+  - `snow1.js`, `snow2.js`, `snow3.js`: Snow's three routes, with ice and powder (described at the top of `snow1.js`)
+  - `volcano1.js` to `volcano4.js`: the Volcano's routes, the hardest in the game, with loose ash and bridges over lava, and its bonus route Lava Flow
   - `garage.js`: upgrades (Speed, Control, Stability) and bikes, their prices and what they change
   - `fx.js`: spray (water, mud, powder, coin sparks, confetti), wind streaks, weather (rain and snow), tyre tracks, birds
   - `badges.js`: the badges and what earns each

@@ -1,4 +1,4 @@
-// Achievements: fifteen badges worked out from the save (nothing extra to track), shown on the Stats screen.
+// Achievements: sixteen badges worked out from the save (nothing extra to track), shown on the Stats screen.
 // Earned ones are remembered so a toast can announce each the first time it's reached.
 
 export const BADGES = [
@@ -8,7 +8,8 @@ export const BADGES = [
   { id: 'rocky', name: 'Red rock', desc: 'Finish every Rocky route', test: (c) => c.mtnDone[0] },
   { id: 'jungle', name: 'Canopy', desc: 'Finish every Jungle route', test: (c) => c.mtnDone[1] },
   { id: 'cliffs', name: 'Windswept', desc: 'Finish every Cliffs route', test: (c) => c.mtnDone[2] },
-  { id: 'snow', name: 'Summit of summits', desc: 'Finish every Snow route', test: (c) => c.mtnDone[3] },
+  { id: 'snow', name: 'Snowbound', desc: 'Finish every Snow route', test: (c) => c.mtnDone[3] },
+  { id: 'volcano', name: 'Summit of summits', desc: 'Finish every Volcano route', test: (c) => c.mtnDone[4] },
   { id: 'km50', name: 'Long haul', desc: 'Ride 50 km in all', test: (c) => c.life.dist >= 50000 },
   { id: 'air', name: 'Frequent flyer', desc: 'Spend 5 minutes in the air', test: (c) => c.life.air >= 300 },
   { id: 'speed', name: 'Terminal velocity', desc: 'Hit 120 km/h', test: (c) => c.life.top * 3.6 >= 120 },

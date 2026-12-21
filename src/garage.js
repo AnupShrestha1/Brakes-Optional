@@ -16,6 +16,7 @@ export const BIKES = [
   { id: 'viper', name: 'Vine Viper', mountain: 'Jungle', price: 3000, paint: ['#3F8A3A', '#24552A'], base: 1, tyre: 1.2, blurb: 'Light trail bike: +1 to every stat' },
   { id: 'ridge', name: 'Ridgeback', mountain: 'Cliffs', price: 6000, paint: ['#3F6AA8', '#27446E'], base: 2, tyre: 1.5, blurb: 'Enduro rig: +2 to every stat' },
   { id: 'glacier', name: 'Glacier', mountain: 'Snow', price: 10000, paint: ['#E6ECF0', '#6F818F'], base: 3, tyre: 2.1, blurb: 'Fat-tyre downhill sled: +3 to every stat' },
+  { id: 'magma', name: 'Magma', mountain: 'Volcano', price: 15000, paint: ['#2A2422', '#E8541E'], base: 4, tyre: 1.7, blurb: 'Carbon downhill race bike: +4 to every stat' },
 ];
 // rider outfits: looks only, to spend spare coins on
 export const OUTFITS = [
@@ -24,6 +25,7 @@ export const OUTFITS = [
   { id: 'canopy', name: 'Canopy', price: 800, jersey: '#3E7A2C', jersey2: '#7DB047', shorts: '#2A3A22', helmet: '#E9D8A6' },
   { id: 'night', name: 'Night Rider', price: 1200, jersey: '#1E1E28', jersey2: '#C8372B', shorts: '#14141A', helmet: '#2B2B36' },
   { id: 'snowblind', name: 'Snowblind', price: 1500, jersey: '#F2F6FA', jersey2: '#8FBCD8', shorts: '#5E6670', helmet: '#E6503C' },
+  { id: 'ember', name: 'Ember', price: 1800, jersey: '#2A2422', jersey2: '#E8541E', shorts: '#1A1414', helmet: '#E8541E' },
   { id: 'gold', name: 'Gold Rush', price: 2500, jersey: '#FFC83D', jersey2: '#FFE08A', shorts: '#2B1A12', helmet: '#FFFFFF' },
 ];
 export const outfitById = (id) => OUTFITS.find((o) => o.id === id) || OUTFITS[0];
