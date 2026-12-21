@@ -188,7 +188,9 @@ function routeSave(id) {
 }
 let RS = routeSave(ROUTE.id);   // the current route's progress
 // testing shortcut, never on the live site: open the game with ?unlock to open every route's gate
-if (platform.env !== 'crazygames' && new URLSearchParams(location.search).has('unlock')) {
+// only on your own machine: anywhere public (CrazyGames, a shared link) progress has to be earned
+const LOCAL = ['localhost', '127.0.0.1', '[::1]', ''].includes(location.hostname);
+if (LOCAL && new URLSearchParams(location.search).has('unlock')) {
   for (const m of MOUNTAINS) for (const id of m.routes || []) routeSave(id).done = true;
   save.unlockAll = true; // bonus routes too, without their medals
   persist();
@@ -1064,5 +1066,5 @@ window.__bo = {
   },
 };
 
-// the test harness is for local testing only: keep it off the live CrazyGames site
-if (platform.env === 'crazygames') delete window.__bo;
+// the test harness is for local testing only: keep it off any public host
+if (!LOCAL) delete window.__bo;
