@@ -70,7 +70,7 @@ export class Rivals {
       .concat(ROUTE.sections.filter((q) => q.type !== 'wide').map((q) => [q.s - 20, q.s + q.len + 10]))
       .concat(ROUTE.platforms.map((q) => [q.s - 30, q.s + 160]));
     this.list.forEach((r, i) => {
-      r.bike.spawn(cps[0] + 1.5 - (i + 1) * 3.5); // lined up behind you
+      r.bike.spawn(cps[0] + 1.5 + (3 - i) * 4); // lined up ahead of you, the slowest furthest ahead: someone to chase
       r.cp = 0; r.down = 0; r.done = null; r.mesh.visible = true;
     });
   }
@@ -108,6 +108,7 @@ export class Rivals {
     for (const r of this.list) {
       bikeMatrix(r.bike, this._m);
       r.mesh.matrix.copy(this._m);
+      r.mesh.visible = !cam || cam.distanceToSquared(r.bike.pos) > 9; // never right in front of the camera
       r.tag.position.set(r.bike.pos.x, r.bike.pos.y + 2.3, r.bike.pos.z);
       r.tag.visible = !r.bike.crashed && (!cam || cam.distanceToSquared(r.tag.position) > 36); // not right in your face
     }
