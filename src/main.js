@@ -157,6 +157,7 @@ const persist = () => platform.store(SAVE_KEY, JSON.stringify(save));
 // the garage: upgrades and the bike you ride set the physics and the paint
 const GAR = garageOf(save);
 const P0 = { ...P }; // the stock bike's physics, for the garage's numbers
+const P_KEEP = {}; // scratch: your bike's physics while the rivals step
 function applyGarage() {
   applyStats(P, bike, effectiveLevels(GAR));
   setPaint(...bikeById(GAR.bike).paint);
@@ -733,7 +734,8 @@ function stepRide(h) {
   G.t += h;
   if (!input.override) { LIFE.dist += bike.speed * h; if (bike.speed > LIFE.top) LIFE.top = bike.speed; if (bike.airborne) LIFE.air += h; }
   if (G.stretchStart !== null) ghosts.record(G.t - G.stretchStart, bike);
-  if (rivals.active && G.stretchStart !== null) { G.raceClock += h; rivals.step(G.raceClock); }
+  // the rivals ride the stock bike: your upgrades are your edge in a race
+  if (rivals.active && G.stretchStart !== null) { G.raceClock += h; Object.assign(P_KEEP, P); Object.assign(P, P0); rivals.step(G.raceClock); Object.assign(P, P_KEEP); }
   const got = coins.collect(bike);
   if (got.length) {
     save.coins += got.length;
