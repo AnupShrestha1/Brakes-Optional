@@ -50,11 +50,13 @@ powershell -ExecutionPolicy Bypass -File tools/package-crazygames.ps1
 
 This writes `dist/crazygames/` (`index.html` at the root, Three.js bundled in) and `dist/brakes-optional-crazygames.zip` to upload. You can test the packaged build at http://localhost:8080/dist/crazygames/.
 
-**Play online:** hosted as a Claude artifact, https://claude.ai/artifact/Hsw4TLyBGncgbGGqPcAb2D (it uses Three.js from jsDelivr instead of `vendor/`, and no CrazyGames SDK). To update it, build the web copy and ask Claude to update the artifact from `dist/artifact/`:
+**Play online:** https://brakes-optional.vercel.app (Vercel project `brakes-optional`). To deploy the latest version (needs the Vercel CLI login, `npx vercel login`, once):
 
 ```
-powershell -ExecutionPolicy Bypass -File tools/build-web.ps1
+powershell -ExecutionPolicy Bypass -File tools/deploy-vercel.ps1
 ```
+
+A copy is also kept as a private Claude artifact; `tools/build-web.ps1` builds that version (Three.js from jsDelivr, no CrazyGames SDK) in `dist/artifact/`.
 
 ## Layout
 
