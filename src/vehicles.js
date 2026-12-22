@@ -1,5 +1,5 @@
-// Vehicles: a rigid chassis box with wheels pinned to it on soft "suspension" pins, and seat/grip/peg pins
-// that hold the rider on until a hard enough crash tears them loose.
+// Vehicles: one rigid box whose bottom corners are the wheels (or skids), and seat/belt/grip/peg pins
+// that hold the rider on until a crash throws them off. The Human Cannon holds nobody: it fires the rider.
 // Chassis coordinates: x forward, y up, z right, origin at the box centre.
 
 import * as THREE from '../vendor/three.module.min.js';
@@ -25,6 +25,18 @@ export const VEHICLES = [
       for (let i = -3; i <= 3; i++) part(g, box(0.012, 0.5, 0.6), wire, i * 0.12, 0, 0);
       part(g, cyl(0.025, 0.66), red, -0.52, 0.32, 0, Math.PI / 2, 0, 0);
       part(g, box(0.1, 0.06, 0.03), wire, -0.48, 0.28, 0.3); part(g, box(0.1, 0.06, 0.03), wire, -0.48, 0.28, -0.3);
+    },
+  },
+  {
+    id: 'bin', name: 'Wheelie Bin', price: 200, blurb: 'Tall, tippy, and it smells. Perfect.',
+    h: [0.32, 0.5, 0.32], mass: 12, lift: 0.58, seat: [-0.02, 0.45, 0], pose: 'sit', grips: true, pegs: true,
+    wheels: [[-0.26, -0.5, 0.26, 0.08], [-0.26, -0.5, -0.26, 0.08], [0.26, -0.5, 0.26, 0.05], [0.26, -0.5, -0.26, 0.05]],
+    mesh(g) {
+      const green = M('#2F7F4A'), dark = M('#1F5A34');
+      part(g, box(0.64, 1.0, 0.64), green, 0, 0, 0);
+      part(g, box(0.7, 0.06, 0.7), dark, 0, 0.5, 0);
+      part(g, box(0.06, 0.6, 0.7), dark, -0.38, 0.75, 0, 0, 0, 0.35);          // the lid, flung open
+      part(g, cyl(0.025, 0.66), dark, -0.36, 0.42, 0, Math.PI / 2, 0, 0);       // handle
     },
   },
   {
@@ -66,6 +78,19 @@ export const VEHICLES = [
     },
   },
   {
+    id: 'sofa', name: 'Sofa on Castors', price: 3500, blurb: 'Three-seater. One passenger. No brakes.',
+    h: [0.9, 0.3, 0.45], mass: 60, lift: 0.4, seat: [-0.05, 0.35, 0], pose: 'sit', grips: false, pegs: true,
+    wheels: [[0.8, -0.33, 0.38, 0.07], [0.8, -0.33, -0.38, 0.07], [-0.8, -0.33, 0.38, 0.07], [-0.8, -0.33, -0.38, 0.07]],
+    mesh(g) {
+      const fab = M('#8A4A9A'), cush = M('#A55CB8'), wood = M('#6B4A2A');
+      part(g, box(1.8, 0.3, 0.9), fab, 0, -0.1, 0);
+      for (const z of [-0.28, 0.28]) part(g, box(0.55, 0.14, 0.4), cush, 0.05, 0.12, z);
+      part(g, box(0.3, 0.75, 0.9), fab, -0.75, 0.2, 0);                          // backrest (behind the rider)
+      for (const z of [-0.5, 0.5]) part(g, box(1.8, 0.35, 0.14), fab, 0, 0.1, z); // armrests
+      for (const [x, z] of [[0.8, 0.38], [0.8, -0.38], [-0.8, 0.38], [-0.8, -0.38]]) part(g, box(0.06, 0.1, 0.06), wood, x, -0.28, z);
+    },
+  },
+  {
     id: 'tub', name: 'Bathtub', price: 5000, blurb: 'Clawfoot, cast iron, on castors. Heavy hits.',
     h: [0.78, 0.28, 0.38], mass: 140, lift: 0.42, seat: [-0.3, 0.0, 0], pose: 'legs', grips: false, pegs: false,
     wheels: [[0.6, -0.33, 0.3, 0.1], [0.6, -0.33, -0.3, 0.1], [-0.6, -0.33, 0.3, 0.1], [-0.6, -0.33, -0.3, 0.1]],
@@ -90,6 +115,19 @@ export const VEHICLES = [
       part(g, cyl(0.12, 0.1, 12), dark, -1.08, 0.24, 0, 0, 0, Math.PI / 2);
       const flame = part(g, new THREE.ConeGeometry(0.14, 0.7, 10), new THREE.MeshBasicMaterial({ color: '#FFB030' }), -1.45, 0.24, 0, 0, 0, Math.PI / 2);
       g.userData.flame = flame;
+    },
+  },
+  {
+    id: 'cannon', name: 'Human Cannon', price: 20000, blurb: 'Skip the vehicle. Fire the volunteer.',
+    h: [0.8, 0.35, 0.5], mass: 3000, lift: 0.45, seat: [-0.1, 0.75, 0], pose: 'legs', grips: false, pegs: false, cannon: true, aim: 38,
+    wheels: [[0.55, -0.25, 0.55, 0.22], [0.55, -0.25, -0.55, 0.22], [-0.55, -0.25, 0.55, 0.22], [-0.55, -0.25, -0.55, 0.22]],
+    mesh(g) {
+      const red = M('#C8372B'), gold = M('#E0B040'), dark = M('#2A2A33'), wood = M('#8A5A2E');
+      part(g, box(1.5, 0.25, 0.8), wood, 0, -0.1, 0);
+      const barrel = new THREE.Group(); barrel.position.set(0, 0.45, 0); barrel.rotation.z = 38 * Math.PI / 180; g.add(barrel);
+      part(barrel, cyl(0.34, 1.9, 14), red, 0.2, 0, 0, 0, 0, Math.PI / 2);
+      for (const x of [-0.5, 0.3, 1.0]) part(barrel, cyl(0.37, 0.08, 14), gold, x, 0, 0, 0, 0, Math.PI / 2);
+      part(barrel, cyl(0.28, 0.02, 14), dark, 1.16, 0, 0, 0, 0, Math.PI / 2);
     },
   },
 ];
@@ -127,7 +165,7 @@ export class Vehicle {
     this.wheels = ws.map(([x, y, z, r]) => ({ r, l: L([x, y, z]), spin: 0 }));
     // the rider sits on the seat; hands and feet are pinned where they spawn when the vehicle has grips/pegs
     const seat = world.boxPoint(this.box, L(def.seat), [0, 0, 0]);
-    const id = rider.spawn(world, seat, def.pose, tilt);
+    const id = rider.spawn(world, seat, def.pose, tilt + (def.aim || 0) * Math.PI / 180);
     world.noCollide(VEHICLE_BODY, 1);
     const local = (i) => toLocal(world, this.box, [world.x[i], world.y[i], world.z[i]]);
     this.pins = [world.pin(id.pelvis, this.box, L(def.seat), { stiff: 0.5, brk: 0.35, tag: 'seat' })];
@@ -140,6 +178,8 @@ export class Vehicle {
     // pins otherwise rocks itself over within seconds
     for (const p of this.pins) p.boxW = 0.12;
     this.attached = true;
+    // a cannon holds nobody: the rider just waits in the barrel until fired
+    if (def.cannon) { for (const p of this.pins) p.alive = false; this.pins = []; this.attached = false; }
     this.burn = def.burn || 0;
     // meshes: the chassis model hangs off the box frame, shifted back to chassis coordinates
     this.group = new THREE.Group(); scene.add(this.group);

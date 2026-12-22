@@ -269,7 +269,12 @@ function launch() {
   const speed = upg('power') / 3.6 * (0.35 + 0.65 * st.power);
   const tilt = (map.tilt || 0) * Math.PI / 180;
   const vx = Math.cos(tilt) * speed, vy = Math.sin(tilt) * speed;
-  for (const i of [...vehicle.ids, ...rider.ids]) world.setVel(i, vx, vy, 0);
+  if (vehicle.def.cannon) {
+    // fire: the rider leaves the barrel at half again the launch speed, the cannon stays put
+    const a = tilt + vehicle.def.aim * Math.PI / 180, v = speed * 1.5;
+    for (const i of rider.ids) world.setVel(i, Math.cos(a) * v, Math.sin(a) * v, 0);
+    G.shake = 0.8; audio.boom();
+  } else for (const i of [...vehicle.ids, ...rider.ids]) world.setVel(i, vx, vy, 0);
   G.state = 'run'; G.eject = false; G.vPrev = null; G.t = 0; G.still = 0; G.hits = []; G.best = 0; G.slow = 0; G.timeScale = 1; G.camPos = null;
   ui.showRun();
   audio.whoosh();
