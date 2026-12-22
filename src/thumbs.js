@@ -45,3 +45,10 @@ export function thumb(kind, def) {
   cache.set(key, url);
   return url;
 }
+
+// any scene from any camera, at the same size (used for the map pictures)
+export function sceneThumb(sc, camera) {
+  if (!r) setup();
+  r.render(sc, camera);
+  return r.domElement.toDataURL('image/jpeg', 0.85);
+}

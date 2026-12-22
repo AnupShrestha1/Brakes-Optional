@@ -125,6 +125,7 @@ h1, h2, .btn, .lbl, .kicker, .dmg, .total, .pop, .banner, .wallet, .tab { font-f
 .cards { display: grid; gap: 8px; }
 .card { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; align-items: center; gap: 12px; background: #24232B; padding: 8px 10px; }
 .card img, .mapchip { width: 84px; height: 63px; object-fit: contain; }
+.card img.mapchip { object-fit: cover; }
 .card.up { grid-template-columns: minmax(0, 1fr) auto; }
 .ct { display: grid; gap: 2px; }
 .ct b { font: 800 20px/1.05 'Barlow Condensed', sans-serif; text-transform: uppercase; }

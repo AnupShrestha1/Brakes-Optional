@@ -8,6 +8,7 @@ import { Rider, RIDER_BODY, PARTS } from './rider.js';
 import { Vehicle, VEHICLES, vehicleById, VEHICLE_BODY } from './vehicles.js';
 import { PROPS, propById, spawnProp, updateProp, removeProp } from './props.js';
 import { MAPS, mapById, goalText } from './maps.js';
+import { sceneThumb } from './thumbs.js';
 import { audio } from './audio.js';
 import { UI } from './ui.js';
 import { platform } from './platform.js';
@@ -77,11 +78,16 @@ window.addEventListener('resize', resize); resize();
 let mapGroup = null, placeMeshes = [], staticMeshes = [];
 function buildMapScene(map) {
   if (mapGroup) { scene.remove(mapGroup); mapGroup.traverse((o) => o.geometry && o.geometry.dispose()); }
-  mapGroup = new THREE.Group(); scene.add(mapGroup); placeMeshes = []; staticMeshes = [];
+  const built = buildMapGroup(map);
+  mapGroup = built.group; placeMeshes = built.place; staticMeshes = built.statics;
+  scene.add(mapGroup);
   scene.background = skyTexture(map.sky);
   scene.fog = new THREE.Fog(map.fog[0], map.fog[1], map.fog[2]);
-  // every static box, merged into a few meshes (surfaces you can place on, ones you can't, and the
-  // huge ground slabs that only receive shadows): hundreds of draw calls become three
+}
+// every static box, merged into a few meshes (surfaces you can place on, ones you can't, and the
+// huge ground slabs that only receive shadows), plus the scenery merged into one: a few draw calls
+function buildMapGroup(map) {
+  const group = new THREE.Group(), place = [], statics = [];
   const parts = { place: [], solid: [], ground: [] };
   for (const st of map.statics) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(...st.s), new THREE.MeshLambertMaterial({ color: st.c }));
@@ -93,17 +99,33 @@ function buildMapScene(map) {
     if (!list.length) continue;
     const merged = mergeMeshes(list);
     merged.receiveShadow = true; merged.castShadow = k !== 'ground';
-    mapGroup.add(merged);
-    if (k !== 'solid') placeMeshes.push(merged);
-    staticMeshes.push(merged);
+    group.add(merged);
+    if (k !== 'solid') place.push(merged);
+    statics.push(merged);
   }
-  // scenery: built as loose meshes, then merged the same way
   const deco = new THREE.Group();
   decorate(map, deco);
   deco.updateMatrixWorld(true);
   const dm = [];
   deco.traverse((o) => { if (o.isMesh) dm.push(o); });
-  if (dm.length) { const merged = mergeMeshes(dm); merged.castShadow = true; merged.receiveShadow = true; mapGroup.add(merged); }
+  if (dm.length) { const merged = mergeMeshes(dm); merged.castShadow = true; merged.receiveShadow = true; group.add(merged); }
+  return { group, place, statics };
+}
+// a picture of a map from its own setup view, for the shop
+const mapThumbs = new Map();
+function mapThumb(map) {
+  if (mapThumbs.has(map.id)) return mapThumbs.get(map.id);
+  const sc = new THREE.Scene(), { group } = buildMapGroup(map);
+  sc.add(group, new THREE.HemisphereLight('#FFFFFF', '#7A6A55', 1.6));
+  const d = new THREE.DirectionalLight('#FFF4E0', 2.4); d.position.set(-30, 60, 40); sc.add(d);
+  sc.background = skyTexture(map.sky); sc.fog = new THREE.Fog(map.fog[0], map.fog[1], map.fog[2]);
+  const cam = new THREE.PerspectiveCamera(50, 4 / 3, 0.5, 600);
+  const f = new THREE.Vector3(...map.focus), v = new THREE.Vector3(...map.view).sub(f).multiplyScalar(0.8);
+  cam.position.copy(f).add(v); cam.lookAt(f);
+  const url = sceneThumb(sc, cam);
+  group.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+  mapThumbs.set(map.id, url);
+  return url;
 }
 // one flat-shaded mesh from many: geometry baked into world space, each part's colour as vertex colour
 function mergeMeshes(meshes) {
@@ -662,6 +684,7 @@ const ui = new UI({
   setup_power: () => setupFor(map.id).power,
   currentSetup: () => setupFor(map.id),
   currentMap: () => map,
+  mapThumb: (m) => mapThumb(m),
   goals: () => (map.goals || []).map((g, k) => ({ text: goalText(g), pay: g.pay, done: !!(save.goals[map.id] || [])[k] })),
   toggleSound() { save.sound = audio.sound = !audio.sound; persist(); audio.apply(); },
   toggleMusic() { save.music = audio.music = !audio.music; persist(); audio.apply(); },

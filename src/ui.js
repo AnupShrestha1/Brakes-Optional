@@ -156,7 +156,7 @@ export class UI {
       const list = { maps: MAPS, vehicles: VEHICLES, props: PROPS.filter((p) => !p.hidden) }[tab], kind = tab === 'maps' ? 'map' : tab === 'vehicles' ? 'vehicle' : 'prop';
       cards = list.map((it) => {
         const own = save.own[tab].includes(it.id);
-        return `<div class="card ${own ? 'got' : ''}">${kind !== 'map' ? `<img alt="" src="${thumb(kind, it)}">` : `<div class="mapchip" style="background:linear-gradient(${it.sky[0]},${it.sky[1]} 60%,${it.ground} 60%)"></div>`}
+        return `<div class="card ${own ? 'got' : ''}">${kind !== 'map' ? `<img alt="" src="${thumb(kind, it)}">` : `<img class="mapchip" alt="" src="${this.cbs.mapThumb(it)}">`}
           <div class="ct"><b>${esc(it.name)}</b><small>${esc(it.blurb)}</small></div>
           ${own ? '<span class="owned">Owned</span>' : `<button class="btn buy ${save.coins < it.price ? 'poor' : ''}" data-b="${it.id}">${COIN}${fmt(it.price)}</button>`}</div>`;
       }).join('');
