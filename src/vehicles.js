@@ -136,6 +136,9 @@ export class Vehicle {
     this.pins.push(world.pin(id.chest, this.box, local(id.chest), { stiff: 0.5, brk: 0.35, tag: 'belt' }));
     if (def.grips) for (const j of ['haL', 'haR']) this.pins.push(world.pin(id[j], this.box, local(id[j]), { stiff: 0.4, brk: 0.25, tag: 'grip' }));
     if (def.pegs || def.pose === 'legs') for (const j of ['ftL', 'ftR']) this.pins.push(world.pin(id[j], this.box, local(id[j]), { stiff: 0.4, brk: 0.3, tag: 'peg' }));
+    // the vehicle answers the rider's pins as if much heavier: a light cart carrying a heavy ragdoll on
+    // pins otherwise rocks itself over within seconds
+    for (const p of this.pins) p.boxW = 0.12;
     this.attached = true;
     this.burn = def.burn || 0;
     // meshes: the chassis model hangs off the box frame, shifted back to chassis coordinates
@@ -159,12 +162,37 @@ export class Vehicle {
   drive(dt) {
     const d = this.def, w = this.world, R = this.box.R;
     let a = 0;
+    this.steady(dt);
     // engines only push while someone is aboard and the right way up
     if (!this.attached || R[4] < 0.3) return;
-    if (d.motor && this.bottom.some((i) => w.contact[i])) a = d.motor;
+    if (d.motor && this.bottom.some((i) => w.contact[i])) {
+      // an engine runs out of puff towards its top speed (20 m/s); slopes can still add more
+      const v = w.boxVel(this.box, this._v), fwd = v[0] * R[0] + v[1] * R[1] + v[2] * R[2];
+      a = d.motor * Math.max(0, 1 - fwd / 20);
+    }
     if (d.thrust && this.burn > 0) { a = d.thrust; this.burn -= dt; }
     if (!a) return;
     for (const i of this.ids) w.addVel(i, R[0] * a * dt, R[1] * a * dt, R[2] * a * dt);
+  }
+
+  // Keeps a ridden vehicle from slowly rolling onto its side: a rider pinned high on a narrow chassis
+  // is an upturned pendulum, and the solver lets it creep over. While someone is aboard and the lean is
+  // moderate, nudge the box's spin about its forward axis back towards level. Hard crashes still flip it.
+  steady(dt) {
+    if (!this.attached || dt <= 0) { this.prevRoll = null; return; }
+    const w = this.world, B = this.box, R = B.R;
+    const fx = R[0], fy = R[1], fz = R[2];
+    let lx = -fz, lz = fx; const ll = Math.hypot(lx, lz) || 1; lx /= ll; lz /= ll;
+    const roll = R[3] * lx + R[5] * lz;
+    if (Math.abs(roll) > 0.7 || R[4] < 0.2) { this.prevRoll = null; return; }
+    const rate = this.prevRoll == null ? 0 : (roll - this.prevRoll) / dt;
+    this.prevRoll = roll;
+    const a = -(140 * roll + 18 * rate) * dt;   // change in spin about the forward axis, rad/s
+    const c = B.c;
+    for (const i of B.ids) {
+      const qx = w.x[i] - c[0], qy = w.y[i] - c[1], qz = w.z[i] - c[2];
+      w.addVel(i, a * (fy * qz - fz * qy), a * (fz * qx - fx * qz), a * (fx * qy - fy * qx));
+    }
   }
 
   // whether the rider is still held by the seat; once the seat pin goes, every pin lets go

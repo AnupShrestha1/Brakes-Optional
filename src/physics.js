@@ -219,24 +219,56 @@ export class World {
     }
   }
 
+  // Pins treat the box as a rigid body: the correction is shared between the particle and the box by
+  // their true generalized inverse masses (mass plus rotational inertia about the box centre), and the box
+  // corners are moved and turned together. Pushing corners one by one with trilinear weights fed energy in
+  // for pins outside the box (a rider on a vehicle) and slowly rolled vehicles over.
+  _rigid(B) {
+    if (B._rig) return B._rig;
+    let M = 0;
+    for (const j of B.ids) M += this.w[j] ? 1 / this.w[j] : 0;
+    const ch = B.ch, m = M / 8;
+    // inverse inertia about the local axes (eight point masses at the corners)
+    const I = [m * 8 * (ch[1] * ch[1] + ch[2] * ch[2]), m * 8 * (ch[0] * ch[0] + ch[2] * ch[2]), m * 8 * (ch[0] * ch[0] + ch[1] * ch[1])];
+    return (B._rig = { iM: M ? 1 / M : 0, iI: I.map((v) => (v > 1e-9 && M ? 1 / v : 0)) });
+  }
   solvePins() {
-    const { x, y, z, w } = this, t = [0, 0, 0], wt = new Float64Array(8);
+    const { x, y, z, w } = this, t = [0, 0, 0];
     for (const P of this.pins) {
       if (!P.alive || !P.box.alive) continue;
-      const B = P.box, i = P.p;
+      const B = P.box, i = P.p, R = B.R, c = B.c;
       this.boxPoint(B, P.l, t);
       const dx = x[i] - t[0], dy = y[i] - t[1], dz = z[i] - t[2];
       const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
       if (d < 1e-7) continue;
       if (P.brk && d > P.brk) { P.alive = false; continue; }
-      const Wb = this._weights(B, P.l[0], P.l[1], P.l[2], wt), W = w[i] + Wb;
+      const nx = dx / d, ny = dy / d, nz = dz / d;
+      const { iM, iI } = this._rigid(B);
+      // r x n, in box-local axes
+      const rx = t[0] - c[0], ry = t[1] - c[1], rz = t[2] - c[2];
+      const cx = ry * nz - rz * ny, cy = rz * nx - rx * nz, cz = rx * ny - ry * nx;
+      const l0 = cx * R[0] + cy * R[1] + cz * R[2], l1 = cx * R[3] + cy * R[4] + cz * R[5], l2 = cx * R[6] + cy * R[7] + cz * R[8];
+      // boxW < 1 makes the box answer the pin as if heavier, so the particle does more of the moving
+      const bw = P.boxW ?? 1;
+      const Wb = (iM + l0 * l0 * iI[0] + l1 * l1 * iI[1] + l2 * l2 * iI[2]) * bw, W = w[i] + Wb;
       if (!W) continue;
-      const k = P.stiff / W;
-      x[i] -= dx * k * w[i]; y[i] -= dy * k * w[i]; z[i] -= dz * k * w[i];
-      for (let c = 0; c < 8; c++) {
-        const j = B.ids[c], f = k * wt[c] * w[j];
-        x[j] += dx * f; y[j] += dy * f; z[j] += dz * f;
+      const lam = P.stiff * d / W;
+      const mv = lam * w[i];
+      x[i] -= nx * mv; y[i] -= ny * mv; z[i] -= nz * mv;
+      // a big correction moves the particle without flinging it: past 2.5 cm per substep (12 m/s at 60 fps)
+      // the rest is shifted into its previous position too, so it isn't read as speed
+      if (mv > 0.025) { const ex = mv - 0.025; this.px[i] -= nx * ex; this.py[i] -= ny * ex; this.pz[i] -= nz * ex; }
+      // the box: move by n * lam / M and turn by I^-1 (r x n) lam
+      const lb = lam * bw;
+      const tx = nx * lb * iM, ty = ny * lb * iM, tz = nz * lb * iM;
+      const a0 = l0 * iI[0] * lb, a1 = l1 * iI[1] * lb, a2 = l2 * iI[2] * lb;
+      const ox = R[0] * a0 + R[3] * a1 + R[6] * a2, oy = R[1] * a0 + R[4] * a1 + R[7] * a2, oz = R[2] * a0 + R[5] * a1 + R[8] * a2;
+      for (const j of B.ids) {
+        if (!w[j]) continue;
+        const qx = x[j] - c[0], qy = y[j] - c[1], qz = z[j] - c[2];
+        x[j] += tx + oy * qz - oz * qy; y[j] += ty + oz * qx - ox * qz; z[j] += tz + ox * qy - oy * qx;
       }
+      c[0] += tx; c[1] += ty; c[2] += tz;
     }
   }
 

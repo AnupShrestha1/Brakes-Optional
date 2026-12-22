@@ -81,5 +81,69 @@ export const MAPS = [
     ],
     decor: 'desert',
   },
+  {
+    id: 'quarry', name: 'Quarry Cliffs', price: 4000, blurb: 'A forty-metre rock face with ledges to bounce off.',
+    sky: ['#9FC4D8', '#E4EEF2'], fog: ['#D8E2E6', 45, 160], ground: '#B8A890',
+    start: [-6, 40, 0], tilt: 0, focus: [20, 18, 0], view: [18, 34, 58],
+    statics: [
+      S([-7, 20, 0], [18, 40, 16], '#9A8F80', { place: true }),                           // the clifftop
+      ...path(2, 40, -10, [[2, -60], [7, 0], [3, 62], [5, 0], [2, -55], [8, 0], [3, 52], [5, 0], [2, -66], [10, 0], [4, 70], [16, 0]], 16, '#A89C8A', { t: 3, place: true }),
+      S([4, 15, 0], [4, 30, 16], '#8E8374'), S([10, 14, 0], [8, 28, 16], '#968B7B'),        // rock behind the face
+      S([17, 9.5, 0], [6, 19, 16], '#8E8374'), S([23.5, 8.5, 0], [7, 17, 16], '#968B7B'), S([29.5, 2.5, 0], [5, 5, 16], '#8E8374'),
+      S([50, -0.5, 0], [180, 1, 90], '#B8A890', { place: true }),                         // the pit floor
+      S([-7, 20, -11], [18, 40, 6], '#8E8374'), S([-7, 20, 11], [18, 40, 6], '#8E8374'),    // the cliff carries on either side
+    ],
+    props: [
+      { id: 'rock', x: 11, z: -3 }, { id: 'rock', x: 23, z: 4 }, { id: 'rock', x: 40, z: -2 },
+      { id: 'van', x: 58, z: 1, yaw: 70 }, { id: 'rock', x: 45, z: 5 },
+    ],
+    decor: 'quarry',
+  },
+  {
+    id: 'rush', name: 'Rush Hour', price: 7000, blurb: 'A steep street, parked cars, and a bus that never stops.',
+    sky: ['#F4B27A', '#FBE6CE'], fog: ['#F2D8BE', 50, 170], ground: '#6E7A5A',
+    start: [-8, 25, 0], tilt: 0, focus: [30, 10, 0], view: [30, 26, 46],
+    statics: [
+      S([-8, 12.5, 0], [12, 25, 12], '#8A8F98', { place: true }),                         // the hilltop
+      ...path(-2, 25, 0, [[4, -14], [66, 0], [6, 14], [40, 0]], 12, '#4A4A52', { t: 2, place: true }),
+      ...path(-2, 25.12, 0, [[4, -14], [66, 0], [6, 14], [40, 0]], 2, '#B9B4AA', { t: 2, z: 7, place: true }),   // pavements
+      ...path(-2, 25.12, 0, [[4, -14], [66, 0], [6, 14], [40, 0]], 2, '#B9B4AA', { t: 2, z: -7, place: true }),
+      S([86, 7.02, 0], [14, 1.6, 60], '#4A4A52', { place: true }),                        // the cross street, level with ours
+      S([92, 3.1, 0], [42, 6.2, 60], '#6A6A72'),                                          // what the streets stand on
+      ...Array.from({ length: 11 }, (_, k) => {                                           // and the hill under the slope
+        const x = 2 + k * 6, top = 24.51 - (x + 6 - 1.96) * 0.2493 - 2.3;
+        return S([x + 3, top / 2, 0], [6, top, 16], '#6A6A72');
+      }),
+      S([50, -0.5, 0], [200, 1, 120], '#6E7A5A'),
+    ],
+    props: [
+      { id: 'car', x: 12, z: 4.6 }, { id: 'car', x: 22, z: -4.6 }, { id: 'van', x: 34, z: 4.4 }, { id: 'car', x: 47, z: -4.6 },
+      { id: 'car', x: 58, z: 4.6 }, { id: 'bus', x: 86, z: 0, yaw: 90 }, { id: 'car', x: 86, z: -9, yaw: 90 }, { id: 'car', x: 86, z: 9, yaw: 90 },
+    ],
+    decor: 'street',
+  },
+  {
+    id: 'site', name: 'Construction Site', price: 12000, blurb: 'Hard hats required. Not provided.',
+    sky: ['#8FB8DE', '#DCEAF4'], fog: ['#D4E2EC', 45, 150], ground: '#A88A62',
+    start: [-6, 14, 0], tilt: 0, focus: [14, 5, 0], view: [12, 18, 38],
+    statics: [
+      S([-7, 7, 0], [14, 14, 12], '#B9B4AA', { place: true }),                            // a half-built floor, open at the end
+      S([-7, 3.5, 0], [13.6, 0.3, 11.6], '#A39C90'),
+      ...[2.5, 6.5, 10.5].flatMap((x) => [S([x, 4.6, -2.6], [0.12, 9.2, 0.12], '#C8C8D0'), S([x, 4.6, 2.6], [0.12, 9.2, 0.12], '#C8C8D0')]), // scaffold poles
+      S([6.5, 4.6, 0], [8.2, 0.16, 5.4], '#B8834A', { place: true }),                     // scaffold planks
+      S([6.5, 9.2, 0], [8.2, 0.16, 5.4], '#B8834A', { place: true }),
+      slab(14, 0, 22, 3, 5, '#8A6A4A', { place: true }),                                  // a dirt ramp
+      S([24, 1.5, 0], [4, 3, 5], '#8A6A4A', { place: true }),
+      S([34, -4.5, 0], [12, 1, 12], '#5E4A36', { place: true }),                          // the foundation pit, 4 m deep
+      S([34, -2.5, 9.5], [12, 5, 7], '#A88A62', { place: true }), S([34, -2.5, -9.5], [12, 5, 7], '#A88A62', { place: true }),
+      S([4, -2.5, 0], [48, 5, 26], '#A88A62', { place: true }), S([70, -2.5, 0], [60, 5, 26], '#A88A62', { place: true }),
+      S([40, -0.5, 30], [120, 1, 34], '#A88A62'), S([40, -0.5, -30], [120, 1, 34], '#A88A62'),
+    ],
+    props: [
+      { id: 'girder', x: 5, z: -1, y: 4.68 }, { id: 'girder', x: 7, z: 1, y: 9.28, yaw: 20 }, { id: 'wall', x: 25.6, z: 0, y: 3 },
+      { id: 'ball', x: 31, z: 0, yaw: 0 }, { id: 'barrel', x: 44, z: 2 }, { id: 'barrel', x: 44, z: -1 }, { id: 'tnt', x: 34, z: 0, y: -4 },
+    ],
+    decor: 'site',
+  },
 ];
 export const mapById = (id) => MAPS.find((m) => m.id === id) || MAPS[0];

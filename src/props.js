@@ -37,12 +37,21 @@ export const PROPS = [
   { id: 'ball', name: 'Wrecking Ball', price: 6000, kind: 'ball', blurb: 'Swinging since before you arrived.' },
   { id: 'piano', name: 'Grand Piano', price: 8000, kind: 'box', h: [0.75, 0.5, 0.7], mass: 300, blurb: 'Plays one very loud chord.',
     mesh(h) { const g = new THREE.Group(); const b = mesh(new THREE.BoxGeometry(1.5, 0.6, 1.4), M('#1A1A20')); b.position.y = 0.2; g.add(b); const k = mesh(new THREE.BoxGeometry(0.2, 0.06, 1.3), M('#F4F4F0')); k.position.set(0.72, 0.3, 0); g.add(k); for (const [x, z] of [[0.6, 0.6], [0.6, -0.6], [-0.6, 0]]) { const l = mesh(new THREE.BoxGeometry(0.1, 0.4, 0.1), M('#1A1A20')); l.position.set(x, -0.3, z); g.add(l); } return g; } },
+  // scenery that maps place themselves (not sold, not removable)
+  { id: 'car', name: 'Parked Car', price: 0, hidden: true, kind: 'box', h: [1.05, 0.42, 0.55], mass: 900, blurb: '', mesh: carMesh },
+  { id: 'van', name: 'Van', price: 0, hidden: true, kind: 'box', h: [1.25, 0.75, 0.62], mass: 1500, blurb: '', mesh: vanMesh },
+  { id: 'bus', name: 'Bus', price: 0, hidden: true, kind: 'box', h: [2.8, 0.9, 0.8], mass: 6000, blurb: '', mesh: busMesh },
+  { id: 'girder', name: 'Girder', price: 0, hidden: true, kind: 'box', h: [1.6, 0.12, 0.12], mass: 120, blurb: '',
+    mesh(h) { const g = new THREE.Group(); for (const y of [-1, 1]) { const f = mesh(new THREE.BoxGeometry(h[0] * 2, 0.05, h[2] * 2), M('#C8452F')); f.position.y = y * (h[1] - 0.025); g.add(f); } g.add(mesh(new THREE.BoxGeometry(h[0] * 2, h[1] * 2, 0.04), M('#B03A26'))); return g; } },
+  { id: 'rock', name: 'Boulder', price: 0, hidden: true, kind: 'box', h: [0.6, 0.5, 0.55], mass: 700, blurb: '',
+    mesh(h) { const m = mesh(new THREE.DodecahedronGeometry(0.62, 0), M('#8C8478')); m.scale.set(h[0] / 0.55, h[1] / 0.55, h[2] / 0.55); return m; } },
 ];
 export const propById = (id) => PROPS.find((p) => p.id === id);
 
 // place a prop with its base on ground point (x, y, z), turned by yaw (degrees); returns a handle
-export function spawnProp(scene, world, def, x, y, z, yaw = 0) {
-  const R = rot(0, yaw, 0), group = new THREE.Group();
+// tilt (degrees, about z) leans it to match a sloped surface
+export function spawnProp(scene, world, def, x, y, z, yaw = 0, tilt = 0) {
+  const R = rot(0, yaw, tilt), group = new THREE.Group();
   scene.add(group);
   const P = { def, group, boxes: [], items: [], statics: [], x, y, z, yaw };
   // a world point from prop-local (lx, ly, lz)
@@ -171,6 +180,35 @@ export function updateProp(P, world, dt, rider) {
 export function removeProp(scene, P) {
   scene.remove(P.group);
   for (const m of P.extra || []) scene.remove(m);
+}
+
+const CAR_COLS = ['#D8402F', '#3F8FD8', '#F2C230', '#5FBF5A', '#E8E4DC', '#7A4AB8'];
+let carCol = 0;
+function wheelsOn(g, h, r, y) {
+  for (const x of [-1, 1]) for (const z of [-1, 1]) { const w = mesh(new THREE.CylinderGeometry(r, r, 0.16, 12), M('#1E1E24')); w.rotation.x = Math.PI / 2; w.position.set(x * h[0] * 0.65, y, z * (h[2] - 0.05)); g.add(w); }
+}
+function carMesh(h) {
+  const g = new THREE.Group(), col = M(CAR_COLS[carCol++ % CAR_COLS.length]);
+  const body = mesh(new THREE.BoxGeometry(h[0] * 2, h[1] * 1.1, h[2] * 2), col); body.position.y = -h[1] * 0.3; g.add(body);
+  const cab = mesh(new THREE.BoxGeometry(h[0] * 1.1, h[1] * 0.9, h[2] * 1.8), col); cab.position.set(-h[0] * 0.1, h[1] * 0.5, 0); g.add(cab);
+  const glass = mesh(new THREE.BoxGeometry(h[0] * 1.12, h[1] * 0.55, h[2] * 1.84), M('#9CC8E8')); glass.position.set(-h[0] * 0.1, h[1] * 0.55, 0); g.add(glass);
+  wheelsOn(g, h, 0.2, -h[1] + 0.17);
+  return g;
+}
+function vanMesh(h) {
+  const g = new THREE.Group();
+  const body = mesh(new THREE.BoxGeometry(h[0] * 2, h[1] * 1.7, h[2] * 2), M('#E8E4DC')); body.position.y = h[1] * 0.1; g.add(body);
+  const glass = mesh(new THREE.BoxGeometry(0.1, h[1] * 0.5, h[2] * 1.8), M('#9CC8E8')); glass.position.set(h[0] - 0.02, h[1] * 0.4, 0); g.add(glass);
+  const stripe = mesh(new THREE.BoxGeometry(h[0] * 2.01, 0.16, h[2] * 2.01), M('#F28A2E')); stripe.position.y = 0; g.add(stripe);
+  wheelsOn(g, h, 0.26, -h[1] + 0.22);
+  return g;
+}
+function busMesh(h) {
+  const g = new THREE.Group();
+  const body = mesh(new THREE.BoxGeometry(h[0] * 2, h[1] * 1.75, h[2] * 2), M('#F2C230')); body.position.y = h[1] * 0.1; g.add(body);
+  for (let k = -3; k <= 3; k++) for (const z of [-1, 1]) { const w = mesh(new THREE.BoxGeometry(0.6, 0.5, 0.04), M('#4A5A6A')); w.position.set(k * 0.75, h[1] * 0.4, z * (h[2] + 0.01)); g.add(w); }
+  wheelsOn(g, h, 0.32, -h[1] + 0.27);
+  return g;
 }
 
 function tntMesh(h) {

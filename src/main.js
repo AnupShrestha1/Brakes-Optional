@@ -109,6 +109,51 @@ function decorate(map, g) {
       const t = new THREE.Mesh(new THREE.ConeGeometry(1.1, 3.2, 6), lam('#4F8F3A')); t.position.set(x, 1.9 + 0.3, z); t.castShadow = true; g.add(t);
       const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.2, 0.8, 5), lam('#6B4A2A')); tr.position.set(x, 0.4, z); g.add(tr);
     }
+  } else if (map.decor === 'quarry') {
+    // terraced pit walls far off, a conveyor, gravel heaps
+    for (let i = 0; i < 6; i++) {
+      const h = 10 + i * 7, m = new THREE.Mesh(new THREE.BoxGeometry(200, h, 12), lam(i % 2 ? '#9A8F80' : '#A89C8A'));
+      m.position.set(50, h / 2, -60 - i * 12); g.add(m);
+    }
+    for (let i = 0; i < 12; i++) {
+      const r = 3 + rnd() * 5, m = new THREE.Mesh(new THREE.ConeGeometry(r, r * 0.8, 7), lam(i % 3 ? '#C2B49C' : '#8C8478'));
+      m.position.set(60 + rnd() * 70, r * 0.4, (rnd() < 0.5 ? -1 : 1) * (14 + rnd() * 30)); g.add(m);
+    }
+    const belt = new THREE.Mesh(new THREE.BoxGeometry(40, 0.6, 1.4), lam('#3A3A44')); belt.position.set(80, 8, -24); belt.rotation.z = 0.35; g.add(belt);
+  } else if (map.decor === 'street') {
+    const cols = ['#D9B48F', '#C98F6A', '#B8C4CC', '#E0D6C2', '#9AA6B4', '#C7A0A0'];
+    // terraced houses stepping down the hill on both sides
+    // houses on the far side only, so the camera (on the near side) always sees the street
+    for (let i = 0; i < 18; i++) {
+      const side = -1, x = -4 + i * 6, base = Math.max(6, 25 - Math.max(0, x + 2) * Math.tan(14 * Math.PI / 180)), h = 6 + rnd() * 6;
+      // near side: an embankment wall up to the street with a hedge on top
+      const bank = new THREE.Mesh(new THREE.BoxGeometry(6, base, 2), lam('#8A8F98')); bank.position.set(x, base / 2, 9); g.add(bank);
+      const hedge = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.9, 1), lam('#4F7F3A')); hedge.position.set(x, base + 0.45, 9.4); g.add(hedge);
+      const b = new THREE.Mesh(new THREE.BoxGeometry(5.6, base + h, 7), lam(cols[(i * 2 + side + 2) % cols.length]));
+      b.position.set(x, (base + h) / 2, side * 12.5); b.castShadow = true; g.add(b);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.4, 7.4), lam('#5A4A44')); roof.position.set(x, base + h + 0.2, side * 12.5); g.add(roof);
+    }
+    for (let i = 0; i < 10; i++) {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 4, 6), lam('#3A3A44'));
+      const x = 4 + i * 9, y = Math.max(6, 25 - Math.max(0, x + 2) * Math.tan(14 * Math.PI / 180));
+      pole.position.set(x, y + 2, (i % 2 ? 1 : -1) * 8.3); g.add(pole);
+      const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, 0.3), lam('#F4E8C8')); lamp.position.set(x, y + 4, (i % 2 ? 1 : -1) * 7.9); g.add(lamp);
+    }
+  } else if (map.decor === 'site') {
+    // a tower crane, a site hut and fencing
+    const yel = lam('#E8B020');
+    const mast = new THREE.Mesh(new THREE.BoxGeometry(1.2, 30, 1.2), yel); mast.position.set(42, 15, -14); g.add(mast);
+    const jib = new THREE.Mesh(new THREE.BoxGeometry(36, 0.9, 0.9), yel); jib.position.set(36, 30, -14); g.add(jib);
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(2, 1.6, 1.6), lam('#E8E4DC')); cab.position.set(42, 28.8, -12.6); g.add(cab);
+    const hut = new THREE.Mesh(new THREE.BoxGeometry(6, 2.8, 3), lam('#3F8FD8')); hut.position.set(18, 1.4, -10); g.add(hut);
+    for (let i = 0; i < 26; i++) {
+      const f = new THREE.Mesh(new THREE.BoxGeometry(3.8, 2, 0.06), lam(i % 2 ? '#E8E4DC' : '#F28A2E'));
+      f.position.set(-12 + i * 4, 1, 13); g.add(f);
+    }
+    for (let i = 0; i < 14; i++) {
+      const h = 10 + rnd() * 30, b = new THREE.Mesh(new THREE.BoxGeometry(10, h, 10), lam(i % 2 ? '#B8C4CC' : '#D9CBB4'));
+      b.position.set(-30 + i * 11, h / 2, -40 - rnd() * 20); g.add(b);
+    }
   } else if (map.decor === 'desert') {
     for (let i = 0; i < 26; i++) {
       const x = -20 + rnd() * 160, z = (rnd() < 0.5 ? -1 : 1) * (14 + rnd() * 40);
@@ -139,7 +184,12 @@ function buildWorld() {
   G.booms = []; G.pendingBoom = null;
   world = new World();
   for (const s of map.statics) world.addStatic(s.p, s.s.map((v) => v / 2), rot(...s.r), { fr: s.fr, bounce: s.bounce });
-  props = st.props.map((p) => spawnProp(scene, world, propById(p.id), p.x, p.y, p.z, p.yaw));
+  // the map's own scenery first (dropped onto the ground where no height is given), then the player's
+  const fixed = (map.props || []).map((p) => {
+    const g = p.y === undefined ? surfaceAt(p.x, p.z) : { y: p.y, tilt: 0 };
+    return spawnProp(scene, world, propById(p.id), p.x, g ? g.y : 0, p.z, p.yaw || 0, g ? g.tilt : 0);
+  });
+  props = [...fixed, ...st.props.map((p) => spawnProp(scene, world, propById(p.id), p.x, p.y, p.z, p.yaw, p.tilt || 0))];
   const tilt = (map.tilt || 0) * Math.PI / 180;
   vehicle = new Vehicle(scene, world, vehicleById(st.vehicle), map.start, tilt, rider);
   world.onHit = onHit;
@@ -154,6 +204,7 @@ function onHit(i, sp, kind, other) {
     // light things hurt less: scale by how heavy the other object is next to this body part
     const wo = kind === 'box' ? world.w[other.ids[0]] / 8 : kind === 'sphere' ? world.w[other] : 0;
     if (wo > 0) { const mo = 1 / wo, mi = 1 / world.w[i]; sp *= mo / (mo + mi); }
+    sp = Math.min(sp, 45);   // a safety cap: nothing in the game should hit harder than this
     const h = rider.hit(i, sp);
     if (h) { G.frameHits.push({ ...h, i, kind, other }); if (h.dmg > 45 && vehicle.attached) G.eject = true; }
     return;
@@ -163,6 +214,7 @@ function onHit(i, sp, kind, other) {
   if (world.body[i] >= 100 && sp > 5 && G.state === 'run') { const P = props.find((q) => q.tnt && q.boxes[0].ids.includes(i)); if (P) G.pendingBoom = P; }
   // the vehicle slamming into something throws the rider off
   if (world.body[i] === VEHICLE_BODY && sp > 8.5 && G.t > 0.25 && vehicle.attached) G.eject = true;
+  if (kind === 'box' && other.body === VEHICLE_BODY && sp > 8.5 && G.t > 0.25 && vehicle.attached) G.eject = true;
   const now = performance.now();
   if (sp > 6 && now - lastSound > 60) {
     lastSound = now;
@@ -177,7 +229,7 @@ function launch() {
   const tilt = (map.tilt || 0) * Math.PI / 180;
   const vx = Math.cos(tilt) * speed, vy = Math.sin(tilt) * speed;
   for (const i of [...vehicle.ids, ...rider.ids]) world.setVel(i, vx, vy, 0);
-  G.state = 'run'; G.eject = false; G.t = 0; G.still = 0; G.hits = []; G.best = 0; G.slow = 0; G.timeScale = 1; G.camPos = null;
+  G.state = 'run'; G.eject = false; G.vPrev = null; G.t = 0; G.still = 0; G.hits = []; G.best = 0; G.slow = 0; G.timeScale = 1; G.camPos = null;
   ui.showRun();
   audio.whoosh();
   platform.gameplayStart();
@@ -218,14 +270,7 @@ function frame() {
     acc += dt;
     while (acc >= 1 / 60) {
       acc -= 1 / 60;
-      const step = (1 / 60) * G.timeScale;
-      vehicle.drive(step);
-      world.step(step);
-      vehicle.checkAttached();
-      if (G.eject || (vehicle.attached && vehicle.box.R[4] < -0.1)) { G.eject = false; if (vehicle.attached) { vehicle.eject(); audio.whoosh(); } }
-      const rp = riderPos(); for (const P of props) if (updateProp(P, world, step, rp) || G.pendingBoom === P) explode(P);
-      G.t += step;
-      processHits();
+      simStep((1 / 60) * G.timeScale);
     }
     // the run ends once everything is still, or after a while, or if Buckle leaves the map
     const m = world.motion(rider.ids);
@@ -257,6 +302,26 @@ function processHits() {
   if (sum > 110 && G.t > 0.3) G.slow = 0.5;
 }
 
+// one fixed step of the run
+const vNow = [0, 0, 0];
+function simStep(step) {
+  vehicle.drive(step);
+  world.step(step);
+  vehicle.checkAttached();
+  // a sudden stop (or a sudden kick) throws the rider off, whatever the vehicle hit
+  if (vehicle.attached) {
+    world.boxVel(vehicle.box, vNow);
+    if (G.vPrev && G.t > 0.25) {
+      const dv = Math.hypot(vNow[0] - G.vPrev[0], vNow[1] - G.vPrev[1], vNow[2] - G.vPrev[2]);
+      if (dv > 5 * G.timeScale) G.eject = true;
+    }
+    G.vPrev = [...vNow];
+  }
+  if (G.eject || (vehicle.attached && vehicle.box.R[4] < -0.1)) { G.eject = false; if (vehicle.attached) { vehicle.eject(); audio.whoosh(); } }
+  const rp = riderPos(); for (const P of props) if (updateProp(P, world, step, rp) || G.pendingBoom === P) explode(P);
+  G.t += step;
+  processHits();
+}
 const riderPos = () => { const i = rider.id.pelvis; return [world.x[i], world.y[i], world.z[i]]; };
 function explode(P) {
   if (G.pendingBoom === P) G.pendingBoom = null;
@@ -350,13 +415,25 @@ canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('wheel', (e) => { if (G.state === 'setup' || G.state === 'menu') orbit.dist = clamp(orbit.dist * (1 + Math.sign(e.deltaY) * 0.1), 6, 90); e.preventDefault(); }, { passive: false });
 
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+// a hit on a placeable surface: the point, plus how far the surface leans about z (degrees) so props sit flush
+function surfaceHit(hit) {
+  if (!hit || !hit.face) return null;
+  const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+  if (n.y < 0.6) return null;
+  hit.point.tilt = Math.atan2(-n.x, n.y) * 180 / Math.PI;
+  return hit.point;
+}
 function pick(e) {
   ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
   ray.setFromCamera(ndc, camera);
-  const hit = ray.intersectObjects(placeMeshes, false)[0];
-  if (!hit || !hit.face) return null;
-  const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
-  return n.y > 0.6 ? hit.point : null;
+  return surfaceHit(ray.intersectObjects(placeMeshes, false)[0]);
+}
+// the top surface under (x, z), looking down from high above
+function surfaceAt(x, z) {
+  mapGroup.updateMatrixWorld(true);
+  ray.set(new THREE.Vector3(x, 200, z), new THREE.Vector3(0, -1, 0));
+  const p = surfaceHit(ray.intersectObjects(mapGroup.children, false)[0]);
+  return p ? { y: p.y, tilt: p.tilt } : null;
 }
 // the setup's selected tool: a prop id, or 'erase'
 const tool = { id: 'crate', yaw: 0 };
@@ -373,7 +450,7 @@ function clickWorld(e, erase) {
   if (st.props.length >= upg('slots')) { ui.banner('No free prop slots. Buy more in the shop.'); return; }
   // keep props off the launch spot
   if (Math.hypot(p.x - map.start[0], p.y - map.start[1]) < 2.5) { ui.banner('Too close to the start'); return; }
-  st.props.push({ id: tool.id, x: +p.x.toFixed(2), y: +p.y.toFixed(3), z: +p.z.toFixed(2), yaw: tool.yaw });
+  st.props.push({ id: tool.id, x: +p.x.toFixed(2), y: +p.y.toFixed(3), z: +p.z.toFixed(2), yaw: tool.yaw, tilt: Math.abs(p.tilt) > 1 ? +p.tilt.toFixed(1) : 0 });
   audio.click(); persist(); buildWorld(); ui.refreshSetup();
 }
 // a ghost of the selected prop follows the cursor in setup
@@ -450,7 +527,7 @@ if (TEST) {
   window.__bc = {
     G, save, orbit, get world() { return world; }, rider, get vehicle() { return vehicle; }, get props() { return props; }, ui, buildWorld, launch, finishRun,
     // run the simulation quickly without rendering: seconds of game time
-    sim(sec) { const n = Math.round(sec * 60); for (let k = 0; k < n && G.state === 'run'; k++) { vehicle.drive(1 / 60); world.step(1 / 60); vehicle.checkAttached(); if (G.eject || (vehicle.attached && vehicle.box.R[4] < -0.1)) { G.eject = false; vehicle.eject(); } const rp = riderPos(); for (const P of props) if (updateProp(P, world, 1 / 60, rp) || G.pendingBoom === P) explode(P); G.t += 1 / 60; processHits(); const m = world.motion(rider.ids); G.still = m < 0.35 ? G.still + 1 / 60 : 0; if ((G.t > 2.5 && G.still > 1.2) || G.t > 16 || world.y[rider.id.pelvis] < -15) finishRun(); } },
+    sim(sec) { const n = Math.round(sec * 60); for (let k = 0; k < n && G.state === 'run'; k++) { simStep(1 / 60); const m = world.motion(rider.ids); G.still = m < 0.35 ? G.still + 1 / 60 : 0; if ((G.t > 2.5 && G.still > 1.2) || G.t > 16 || world.y[rider.id.pelvis] < -15) finishRun(); } },
     coins(n) { save.coins += n; persist(); },
   };
 }

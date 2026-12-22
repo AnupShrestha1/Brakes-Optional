@@ -43,7 +43,7 @@ export class UI {
     const map = this.cbs.currentMap(), st = this.cbs.currentSetup();
     if (!save.own.props.includes(tool.id) && tool.id !== 'erase') tool.id = save.own.props[0];
     const ownedV = VEHICLES.filter((v) => save.own.vehicles.includes(v.id));
-    const ownedP = PROPS.filter((p) => save.own.props.includes(p.id));
+    const ownedP = PROPS.filter((p) => !p.hidden && save.own.props.includes(p.id));
     const ownedM = MAPS.filter((m) => save.own.maps.includes(m.id));
     const best = save.best[map.id] || 0;
     this.set(`
@@ -145,7 +145,7 @@ export class UI {
           ${maxed ? '<span class="owned">Maxed</span>' : `<button class="btn buy ${save.coins < price ? 'poor' : ''}" data-u="${k}">${COIN}${fmt(price)}</button>`}</div>`;
       }).join('');
     } else {
-      const list = { maps: MAPS, vehicles: VEHICLES, props: PROPS }[tab], kind = tab === 'maps' ? 'map' : tab === 'vehicles' ? 'vehicle' : 'prop';
+      const list = { maps: MAPS, vehicles: VEHICLES, props: PROPS.filter((p) => !p.hidden) }[tab], kind = tab === 'maps' ? 'map' : tab === 'vehicles' ? 'vehicle' : 'prop';
       cards = list.map((it) => {
         const own = save.own[tab].includes(it.id);
         return `<div class="card ${own ? 'got' : ''}">${kind !== 'map' ? `<img alt="" src="${thumb(kind, it)}">` : `<div class="mapchip" style="background:linear-gradient(${it.sky[0]},${it.sky[1]} 60%,${it.ground} 60%)"></div>`}
