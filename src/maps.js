@@ -65,6 +65,7 @@ export const MAPS = [
       S([9, 8, 5.6], [20, 0.5, 0.4], '#9C958A', { r: [0, 0, -29] }),
     ],
     decor: 'city',
+    goals: [{ t: 'dmg', n: 800, pay: 150 }, { t: 'bones', n: 2, pay: 200 }, { t: 'hit', n: 150, pay: 250 }],
   },
   {
     id: 'megaramp', name: 'Mega Ramp', price: 1500, blurb: 'A forty-metre drop-in, a kicker and a very wide gap.',
@@ -80,6 +81,7 @@ export const MAPS = [
       S([100, 3, 0], [3, 7, 20], '#7A4A30'),                                              // a barn wall to end it
     ],
     decor: 'desert',
+    goals: [{ t: 'dmg', n: 2500, pay: 400 }, { t: 'head', n: 500, pay: 400 }, { t: 'bones', n: 3, pay: 500 }],
   },
   {
     id: 'quarry', name: 'Quarry Cliffs', price: 4000, blurb: 'A forty-metre rock face with ledges to bounce off.',
@@ -98,6 +100,7 @@ export const MAPS = [
       { id: 'van', x: 58, z: 1, yaw: 70 }, { id: 'rock', x: 45, z: 5 },
     ],
     decor: 'quarry',
+    goals: [{ t: 'dmg', n: 5000, pay: 700 }, { t: 'hit', n: 600, pay: 600 }, { t: 'bones', n: 4, pay: 800 }],
   },
   {
     id: 'rush', name: 'Rush Hour', price: 7000, blurb: 'A steep street, parked cars, and a bus that never stops.',
@@ -121,6 +124,7 @@ export const MAPS = [
       { id: 'car', x: 58, z: 4.6 }, { id: 'bus', x: 86, z: 0, yaw: 90 }, { id: 'car', x: 86, z: -9, yaw: 90 }, { id: 'car', x: 86, z: 9, yaw: 90 },
     ],
     decor: 'street',
+    goals: [{ t: 'dmg', n: 4000, pay: 700 }, { t: 'hit', n: 800, pay: 800 }, { t: 'head', n: 1000, pay: 700 }],
   },
   {
     id: 'site', name: 'Construction Site', price: 12000, blurb: 'Hard hats required. Not provided.',
@@ -144,6 +148,13 @@ export const MAPS = [
       { id: 'ball', x: 31, z: 0, yaw: 0 }, { id: 'barrel', x: 44, z: 2 }, { id: 'barrel', x: 44, z: -1 }, { id: 'tnt', x: 34, z: 0, y: -4 },
     ],
     decor: 'site',
+    goals: [{ t: 'tnt', n: 1, pay: 500 }, { t: 'dmg', n: 5000, pay: 900 }, { t: 'bones', n: 4, pay: 1000 }],
   },
 ];
+// what each goal asks for, for the screens
+export function goalText(g) {
+  const n = g.n.toLocaleString('en-US');
+  return { dmg: `Deal ${n} damage in one run`, bones: g.n >= 4 ? 'Break every bone' : `Break ${n} bones in one run`, hit: `Land a single hit of ${n}`,
+    head: `${n} damage to the head`, tnt: 'Set off a TNT crate' }[g.t];
+}
 export const mapById = (id) => MAPS.find((m) => m.id === id) || MAPS[0];

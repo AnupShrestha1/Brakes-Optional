@@ -7,7 +7,7 @@ import { World, rot } from './physics.js';
 import { Rider, RIDER_BODY, PARTS } from './rider.js';
 import { Vehicle, VEHICLES, vehicleById, VEHICLE_BODY } from './vehicles.js';
 import { PROPS, propById, spawnProp, updateProp, removeProp } from './props.js';
-import { MAPS, mapById } from './maps.js';
+import { MAPS, mapById, goalText } from './maps.js';
 import { audio } from './audio.js';
 import { UI } from './ui.js';
 import { platform } from './platform.js';
@@ -37,6 +37,7 @@ function loadSave() {
   s.best = s.best || {};
   s.stats = Object.assign({ runs: 0, damage: 0, bestHit: 0, bones: 0, coins: 0 }, s.stats || {});
   s.setups = s.setups || {};
+  s.goals = s.goals && typeof s.goals === 'object' ? s.goals : {};
   s.map = mapById(s.map).id;
   s.sound = s.sound !== false; s.music = s.music !== false;
   return s;
@@ -221,7 +222,7 @@ function buildWorld() {
   if (vehicle) vehicle.dispose(scene);
   for (const P of props) removeProp(scene, P);
   for (const b of G.booms) scene.remove(b.fire, b.light);
-  G.booms = []; G.pendingBoom = null;
+  G.booms = []; G.pendingBoom = null; G.tnt = 0;
   world = new World();
   for (const s of map.statics) world.addStatic(s.p, s.s.map((v) => v / 2), rot(...s.r), { fr: s.fr, bounce: s.bounce });
   // the map's own scenery first (dropped onto the ground where no height is given), then the player's
@@ -284,7 +285,13 @@ function finishRun() {
   const bones = Object.keys(rider.broken).length;
   const coins = Math.round((total / 10 + bones * 30) * upg('cash'));
   const prevBest = save.best[map.id] || 0;
-  save.coins += coins;
+  // goals: each pays once
+  const done = save.goals[map.id] || (save.goals[map.id] = []);
+  const got = { dmg: total, bones, hit: Math.round(G.best), head: Math.round(rider.dmg.head), tnt: G.tnt || 0 };
+  const newGoals = [];
+  (map.goals || []).forEach((g, k) => { if (!done[k] && got[g.t] >= g.n) { done[k] = true; newGoals.push({ text: goalText(g), pay: g.pay }); } });
+  const bonus = newGoals.reduce((a, g) => a + g.pay, 0);
+  save.coins += coins + bonus;
   save.best[map.id] = Math.max(prevBest, total);
   Object.assign(save.stats, { runs: save.stats.runs + 1, damage: save.stats.damage + total, bestHit: Math.max(save.stats.bestHit, Math.round(G.best)), bones: save.stats.bones + bones, coins: save.stats.coins + coins });
   persist();
@@ -293,8 +300,15 @@ function finishRun() {
   ui.showResults({
     total, coins, bones, best: Math.round(G.best), record: total > prevBest, prevBest,
     parts: PARTS.map((p) => ({ name: p.name, dmg: Math.round(rider.dmg[p.id]), broken: !!rider.broken[p.id] })),
-    mult: upg('cash'), wallet: save.coins,
+    mult: upg('cash'), wallet: save.coins, goals: newGoals, next: nextUnlock(),
   });
+}
+
+// the cheapest thing not yet owned, to point the player at
+function nextUnlock() {
+  const all = [...MAPS.map((x) => ['maps', x]), ...VEHICLES.map((x) => ['vehicles', x]), ...PROPS.filter((x) => !x.hidden).map((x) => ['props', x])]
+    .filter(([k, x]) => !save.own[k].includes(x.id)).sort((a, b) => a[1].price - b[1].price);
+  return all.length ? { name: all[0][1].name, price: all[0][1].price, kind: all[0][0] } : null;
 }
 
 // ---------- the frame loop ----------
@@ -366,7 +380,7 @@ const riderPos = () => { const i = rider.id.pelvis; return [world.x[i], world.y[
 function explode(P) {
   if (G.pendingBoom === P) G.pendingBoom = null;
   if (P.boom) return;
-  P.boom = true;
+  P.boom = true; G.tnt = (G.tnt || 0) + 1;
   const B = P.boxes[0], c = B.c;
   B.alive = false; P.group.visible = false;
   world.blast(c[0], c[1], c[2], 6, 16);
@@ -533,6 +547,7 @@ const ui = new UI({
   setup_power: () => setupFor(map.id).power,
   currentSetup: () => setupFor(map.id),
   currentMap: () => map,
+  goals: () => (map.goals || []).map((g, k) => ({ text: goalText(g), pay: g.pay, done: !!(save.goals[map.id] || [])[k] })),
   toggleSound() { save.sound = audio.sound = !audio.sound; persist(); audio.apply(); },
   toggleMusic() { save.music = audio.music = !audio.music; persist(); audio.apply(); },
 });
