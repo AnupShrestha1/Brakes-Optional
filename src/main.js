@@ -264,7 +264,7 @@ function buildWorld() {
   if (vehicle) vehicle.dispose(scene);
   for (const P of props) removeProp(scene, P);
   for (const b of G.booms) scene.remove(b.fire, b.light);
-  G.booms = []; G.pendingBoom = null; G.tnt = 0; clearDebris();
+  G.booms = []; G.pendingBoom = null; G.tnt = 0; clearDebris(); IP.ok = false;
   world = new World();
   for (const s of map.statics) world.addStatic(s.p, s.s.map((v) => v / 2), rot(...s.r), { fr: s.fr, bounce: s.bounce });
   // the map's own scenery first (dropped onto the ground where no height is given), then the player's
@@ -392,12 +392,15 @@ function frame() {
     if ((G.t > 2.5 && G.still > 1.2) || G.t > 16 || py < -15) finishRun();
   }
   if (G.state === 'replay') replayFrame(dt);
+  const blend = G.state === 'run' && IP.ok && IP.n === world.n;
+  if (blend) blendIn(Math.min(1, acc * 60));
   rider.update(); vehicle.update(G.state === 'run' ? dt * G.timeScale : G.state === 'replay' ? dt * 0.5 : 0);
-  if (G.state !== 'run') for (const P of props) updateProp(P, world, 0);
+  for (const P of props) updateProp(P, world, 0);
   if (G.state === 'replay') for (const P of props) if (P.boom) P.group.visible = false;
   updateBooms(dt);
   updateDebris(G.state === 'run' ? dt * G.timeScale : G.state === 'replay' ? dt * 0.5 : dt);
   updateCamera(dt);
+  if (blend) blendOut();
   ui.frame(dt, camera);
   renderer.render(scene, camera);
 }
@@ -415,13 +418,14 @@ function processHits() {
   ui.setDamage(rider.total);
   audio.thud(Math.min(1, sum / 300));
   if (broke.length) { audio.crack(); for (const b of broke) ui.banner(`${b} broken!`); }
-  G.shake = Math.min(1, G.shake + sum / 250);
+  if (sum > 40) G.shake = Math.min(1, G.shake + sum / 500);   // only real slams shake the camera
   if (sum > 110 && G.t > 0.3) G.slow = 0.5;
 }
 
 // one fixed step of the run
 const vNow = [0, 0, 0];
 function simStep(step) {
+  snapshotPrev();
   vehicle.drive(step);
   world.step(step);
   vehicle.checkAttached();
@@ -439,6 +443,29 @@ function simStep(step) {
   G.t += step;
   processHits();
   recordFrame();
+}
+
+// ---------- smooth drawing: physics runs at a fixed 60 steps a second, but the screen may refresh at
+// 50, 120 or 144 Hz and frames never arrive exactly on time. Drawing the raw last step makes frames show
+// 0 or 2 steps of motion at random: jitter. So each frame draws positions blended between the last two
+// steps by how far real time has got towards the next one.
+const IP = { ox: null, oy: null, oz: null, cx: null, cy: null, cz: null, ok: false, n: 0 };
+function snapshotPrev() {
+  const n = world.n;
+  if (!IP.ox || IP.ox.length < n) for (const k of ['ox', 'oy', 'oz', 'cx', 'cy', 'cz']) IP[k] = new Float64Array(world.max);
+  IP.ox.set(world.x.subarray(0, n)); IP.oy.set(world.y.subarray(0, n)); IP.oz.set(world.z.subarray(0, n));
+  IP.n = n; IP.ok = true;
+}
+function blendIn(f) {
+  const n = IP.n, { x, y, z } = world;
+  IP.cx.set(x.subarray(0, n)); IP.cy.set(y.subarray(0, n)); IP.cz.set(z.subarray(0, n));
+  for (let i = 0; i < n; i++) { x[i] = IP.ox[i] + (x[i] - IP.ox[i]) * f; y[i] = IP.oy[i] + (y[i] - IP.oy[i]) * f; z[i] = IP.oz[i] + (z[i] - IP.oz[i]) * f; }
+  for (const B of world.boxes) if (B.alive) world.frame(B);
+}
+function blendOut() {
+  const n = IP.n;
+  world.x.set(IP.cx.subarray(0, n)); world.y.set(IP.cy.subarray(0, n)); world.z.set(IP.cz.subarray(0, n));
+  for (const B of world.boxes) if (B.alive) world.frame(B);
 }
 
 // ---------- replay: every particle's position, each step, for up to ~18 s ----------
@@ -565,7 +592,12 @@ function updateCamera(dt) {
     if (!G.camPos) G.camPos = camera.position.clone();
     G.camPos.lerp(want, 1 - Math.exp(-dt * 3));
     camera.position.copy(G.camPos);
-    if (G.shake > 0) { camera.position.x += (Math.random() - 0.5) * G.shake * 0.4; camera.position.y += (Math.random() - 0.5) * G.shake * 0.4; G.shake = Math.max(0, G.shake - dt * 2.5); }
+    // a smooth wobble rather than a new random spot every frame (which looks like jitter on fast screens)
+    if (G.shake > 0) {
+      const t = performance.now() / 1000, a = G.shake * G.shake * 0.25;
+      camera.position.x += Math.sin(t * 31) * a; camera.position.y += Math.sin(t * 37 + 1.3) * a;
+      G.shake = Math.max(0, G.shake - dt * 2.5);
+    }
     if (!G.look) G.look = p.clone();
     G.look.lerp(p, 1 - Math.exp(-dt * 8));
     camera.lookAt(G.look);
@@ -730,7 +762,7 @@ function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 // local testing hooks (localhost only)
 if (TEST) {
   window.__bc = {
-    G, save, orbit, renderer, scene, camera, debris, deb, get world() { return world; }, rider, get vehicle() { return vehicle; }, get props() { return props; }, ui, buildWorld, launch, finishRun,
+    G, save, orbit, renderer, scene, camera, debris, deb, blendTest(f) { blendIn(f); rider.update(); vehicle.update(0); updateCamera(1 / 60); blendOut(); }, get world() { return world; }, rider, get vehicle() { return vehicle; }, get props() { return props; }, ui, buildWorld, launch, finishRun,
     // run the simulation quickly without rendering: seconds of game time
     sim(sec) { const n = Math.round(sec * 60); for (let k = 0; k < n && G.state === 'run'; k++) { simStep(1 / 60); const m = world.motion(rider.ids); G.still = m < 0.35 ? G.still + 1 / 60 : 0; if ((G.t > 2.5 && G.still > 1.2) || G.t > 16 || world.y[rider.id.pelvis] < -15) finishRun(); } },
     coins(n) { save.coins += n; persist(); },
