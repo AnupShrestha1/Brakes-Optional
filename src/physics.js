@@ -8,6 +8,7 @@
 
 export const STEPS = 8;           // substeps per frame
 const GRAV = -9.8;
+const VMAX = 55;                 // m/s; nothing in the game should ever go faster (a 60 m fall reaches 34)
 const CORNER = [];               // corner c of a box: signs (+1/-1) per axis, by bit
 for (let c = 0; c < 8; c++) CORNER.push([c & 1 ? 1 : -1, c & 2 ? 1 : -1, c & 4 ? 1 : -1]);
 
@@ -31,7 +32,7 @@ export class World {
     this.boxes = [];                        // {ids, h, body, c, R, rad, alive}
     this.statics = [];
     this.spheres = [];                      // particle ids taking part in sphere-sphere collisions
-    this.ignore = new Set();                // "a|b" body pairs that never collide
+    this.ignore = new Set();                // body pairs that never collide, as a * 65536 + b (a < b)
     this.onHit = null;
     this.h = 1 / 60 / STEPS;
     this.time = 0;
@@ -84,8 +85,8 @@ export class World {
     this.statics.push(S);
     return S;
   }
-  noCollide(a, b) { this.ignore.add(a < b ? `${a}|${b}` : `${b}|${a}`); }
-  collides(a, b) { return a !== b && !this.ignore.has(a < b ? `${a}|${b}` : `${b}|${a}`); }
+  noCollide(a, b) { this.ignore.add(a < b ? a * 65536 + b : b * 65536 + a); }
+  collides(a, b) { return a !== b && (this.ignore.size === 0 || !this.ignore.has(a < b ? a * 65536 + b : b * 65536 + a)); }
   setVel(i, vx, vy, vz) { this.px[i] = this.x[i] - vx * this.h; this.py[i] = this.y[i] - vy * this.h; this.pz[i] = this.z[i] - vz * this.h; }
   vel(i, out) { out[0] = (this.x[i] - this.px[i]) / this.h; out[1] = (this.y[i] - this.py[i]) / this.h; out[2] = (this.z[i] - this.pz[i]) / this.h; return out; }
   addVel(i, vx, vy, vz) { this.px[i] -= vx * this.h; this.py[i] -= vy * this.h; this.pz[i] -= vz * this.h; }
@@ -177,16 +178,45 @@ export class World {
       this.h = h;
     }
     this.contact.fill(0, 0, this.n);
+    this.nearby();
     for (let s = 0; s < STEPS; s++) this.substep(h);
     this.time += dt;
   }
 
+  // once per step: which particles could touch each static and each box before the next step. The margin
+  // covers more than anything can travel in one step, so the substeps get the same contacts, far cheaper.
+  nearby() {
+    const { x, y, z, r, w, n, body } = this, M = 2.5;
+    for (const S of this.statics) {
+      const L = S.near || (S.near = []), c = S.c, R = S.R, h = S.h; L.length = 0;
+      for (let i = 0; i < n; i++) {
+        if (!w[i]) continue;
+        const dx = x[i] - c[0], dy = y[i] - c[1], dz = z[i] - c[2], m = M + r[i];
+        if (Math.abs(dx * R[0] + dy * R[1] + dz * R[2]) > h[0] + m || Math.abs(dx * R[3] + dy * R[4] + dz * R[5]) > h[1] + m || Math.abs(dx * R[6] + dy * R[7] + dz * R[8]) > h[2] + m) continue;
+        L.push(i);
+      }
+    }
+    for (const B of this.boxes) {
+      const L = B.near || (B.near = []); L.length = 0;
+      if (!B.alive || !B.collide) continue;
+      // both sides move here, so twice the margin
+      const c = B.c;
+      for (let i = 0; i < n; i++) {
+        if (!w[i] || !this.collides(body[i], B.body)) continue;
+        const dx = x[i] - c[0], dy = y[i] - c[1], dz = z[i] - c[2], lim = B.rad + r[i] + 2 * M;
+        if (dx * dx + dy * dy + dz * dz <= lim * lim) L.push(i);
+      }
+    }
+  }
+
   substep(h) {
     const { x, y, z, px, py, pz, w, n } = this;
-    const g = GRAV * h * h, dr = Math.pow(this.drag, h);
+    const g = GRAV * h * h, dr = Math.pow(this.drag, h), vm = VMAX * h;
     for (let i = 0; i < n; i++) {
       if (!w[i]) { px[i] = x[i]; py[i] = y[i]; pz[i] = z[i]; continue; }
-      const vx = (x[i] - px[i]) * dr, vy = (y[i] - py[i]) * dr, vz = (z[i] - pz[i]) * dr;
+      let vx = (x[i] - px[i]) * dr, vy = (y[i] - py[i]) * dr, vz = (z[i] - pz[i]) * dr;
+      const v2 = vx * vx + vy * vy + vz * vz;
+      if (v2 > vm * vm) { const k = vm / Math.sqrt(v2); vx *= k; vy *= k; vz *= k; }
       px[i] = x[i]; py[i] = y[i]; pz[i] = z[i];
       x[i] += vx; y[i] += vy + g; z[i] += vz;
       this.vx[i] = vx; this.vy[i] = vy + g; this.vz[i] = vz;
@@ -329,7 +359,7 @@ export class World {
     const { x, y, z, r, w, n } = this, out = new Float64Array(7);
     for (const S of this.statics) {
       const c = S.c, rad = S.rad;
-      for (let i = 0; i < n; i++) {
+      for (const i of S.near) {
         if (!w[i]) continue;
         const dx = x[i] - c[0], dy = y[i] - c[1], dz = z[i] - c[2], lim = rad + r[i];
         if (dx * dx + dy * dy + dz * dz > lim * lim) continue;
@@ -345,8 +375,7 @@ export class World {
     for (const B of this.boxes) {
       if (!B.alive || !B.collide) continue;
       const c = B.c, hh = B.h, R = B.R;
-      for (let i = 0; i < n; i++) {
-        if (!w[i] || !this.collides(body[i], B.body)) continue;
+      for (const i of B.near) {
         const dx = x[i] - c[0], dy = y[i] - c[1], dz = z[i] - c[2], lim = B.rad + r[i];
         if (dx * dx + dy * dy + dz * dz > lim * lim) continue;
         if (!this._obb(c[0], c[1], c[2], hh[0], hh[1], hh[2], R, x[i], y[i], z[i], r[i], out)) continue;
@@ -361,6 +390,13 @@ export class World {
         const a = depth * w[i] / W, b = depth / W;
         x[i] += nx * a; y[i] += ny * a; z[i] += nz * a;
         for (let k = 0; k < 8; k++) { const j = B.ids[k], f = b * wt[k] * w[j]; x[j] -= nx * f; y[j] -= ny * f; z[j] -= nz * f; }
+        // the push may stop the approach (plus about 1 m/s to part them); any more is an old overlap being
+        // undone, so it is shifted into the previous positions too and never becomes speed
+        const over = (depth - Math.max(0, -vn) - 0.002) / depth;
+        if (over > 0) {
+          px[i] += nx * a * over; py[i] += ny * a * over; pz[i] += nz * a * over;
+          for (let k = 0; k < 8; k++) { const j = B.ids[k], f = b * wt[k] * w[j] * over; px[j] -= nx * f; py[j] -= ny * f; pz[j] -= nz * f; }
+        }
         // a little friction between them
         {
           const tvx = (x[i] - px[i] - bvx) - nx * vn, tvy = (y[i] - py[i] - bvy) - ny * vn, tvz = (z[i] - pz[i] - bvz) - nz * vn;

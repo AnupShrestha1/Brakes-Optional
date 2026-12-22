@@ -81,9 +81,18 @@ export class UI {
   refreshSetup() { if (this.el.classList.contains('setup-screen')) this.showSetup(); }
 
   showRun() {
-    this.set(`<div class="dmg"><small>Damage</small><b>0</b></div><button class="btn sm skip" data-a="skip">Skip</button><div class="banners"></div>`, 'screen run-screen');
+    this.set(`<div class="dmg"><small>Damage</small><b>0</b></div><button class="btn sm skip" data-a="skip">Skip</button><div class="banners"></div>
+      <button class="btn big go bail" data-a="bail">Bail! <kbd>Space</kbd></button>
+      <div class="steer" hidden><span>Steer: arrow keys or drag</span><div class="bar"><i></i></div></div>`, 'screen run-screen');
     this.dmgEl = $('.dmg b', this.el);
-    this.bind({ skip: () => this.cbs.skip() });
+    this.bailEl = $('.bail', this.el); this.steerEl = $('.steer', this.el);
+    this.bind({ skip: () => this.cbs.skip(), bail: () => this.cbs.bail() });
+  }
+  // Bail while riding; once off, how much steering is left
+  setControls(riding, left) {
+    if (!this.bailEl) return;
+    this.bailEl.hidden = !riding; this.steerEl.hidden = riding || left <= 0;
+    $('i', this.steerEl).style.width = `${(left * 100).toFixed(0)}%`;
   }
   showReplay() {
     this.set(`<div class="dmg"><small>Replay</small><b>0</b></div><div class="replaytag">● Replay · ½ speed</div><button class="btn sm skip" data-a="skip">Skip</button>`, 'screen run-screen replay-screen');
@@ -129,7 +138,7 @@ export class UI {
       <div class="results panel">
         <p class="kicker">${r.record ? 'New record!' : 'Run over'}</p>
         <div class="total"><small>Total damage</small><b>${fmt(r.total)}</b></div>
-        <div class="earn">${COIN}<b>+${fmt(r.coins)}</b>${r.mult > 1 ? `<small>×${r.mult} insurance</small>` : ''}</div>
+        <div class="earn">${COIN}<b>+${fmt(r.coins)}</b>${r.mapPay > 1 ? `<small>×${r.mapPay} map</small>` : ''}${r.mult > 1 ? `<small>×${r.mult} insurance</small>` : ''}</div>
         ${r.goals.length ? `<div class="newgoals">${r.goals.map((g) => `<div class="ng"><i>✓</i><span>${esc(g.text)}</span><b>${COIN}+${fmt(g.pay)}</b></div>`).join('')}</div>` : ''}
         <div class="parts">${r.parts.map((p) => `<div class="part ${p.broken ? 'broken' : ''}"><span>${esc(p.name)}${p.broken ? ' <i>broken</i>' : ''}</span><div class="bar"><i style="width:${(p.dmg / max * 100).toFixed(0)}%"></i></div><b>${fmt(p.dmg)}</b></div>`).join('')}</div>
         <div class="facts"><span>Biggest hit <b>${fmt(r.best)}</b></span><span>Bones broken <b>${r.bones}</b></span><span>Map best <b>${fmt(Math.max(r.total, r.prevBest))}</b></span></div>
@@ -157,7 +166,7 @@ export class UI {
       cards = list.map((it) => {
         const own = save.own[tab].includes(it.id);
         return `<div class="card ${own ? 'got' : ''}">${kind !== 'map' ? `<img alt="" src="${thumb(kind, it)}">` : `<img class="mapchip" alt="" src="${this.cbs.mapThumb(it)}">`}
-          <div class="ct"><b>${esc(it.name)}</b><small>${esc(it.blurb)}</small></div>
+          <div class="ct"><b>${esc(it.name)}</b><small>${esc(it.blurb)}</small>${it.pay > 1 ? `<small class="paytag">Pays ×${it.pay} coins</small>` : ''}</div>
           ${own ? '<span class="owned">Owned</span>' : `<button class="btn buy ${save.coins < it.price ? 'poor' : ''}" data-b="${it.id}">${COIN}${fmt(it.price)}</button>`}</div>`;
       }).join('');
     }

@@ -296,7 +296,7 @@ function onHit(i, sp, kind, other) {
     // light things hurt less: scale by how heavy the other object is next to this body part
     const wo = kind === 'box' ? world.w[other.ids[0]] / 8 : kind === 'sphere' ? world.w[other] : 0;
     if (wo > 0) { const mo = 1 / wo, mi = 1 / world.w[i]; sp *= mo / (mo + mi); }
-    sp = Math.min(sp, 45);   // a safety cap: nothing in the game should hit harder than this
+    sp = Math.min(sp, 34);   // a safety cap: nothing in the game should hit harder than this
     const h = rider.hit(i, sp);
     if (h) { G.frameHits.push({ ...h, i, kind, other }); if (h.dmg > 45 && vehicle.attached) G.eject = true; }
     return;
@@ -305,8 +305,8 @@ function onHit(i, sp, kind, other) {
   if (kind === 'box' && other.data && other.data.tnt && sp > 3.5 && G.state === 'run') G.pendingBoom = other.data;
   if (world.body[i] >= 100 && sp > 5 && G.state === 'run') { const P = props.find((q) => q.tnt && q.boxes[0].ids.includes(i)); if (P) G.pendingBoom = P; }
   // the vehicle slamming into something throws the rider off
-  if (world.body[i] === VEHICLE_BODY && sp > 8.5 && G.t > 0.25 && vehicle.attached) G.eject = true;
-  if (kind === 'box' && other.body === VEHICLE_BODY && sp > 8.5 && G.t > 0.25 && vehicle.attached) G.eject = true;
+  // at once, not at the end of the step: otherwise the straps bring the rider to a gentle stop with the vehicle
+  if ((world.body[i] === VEHICLE_BODY || (kind === 'box' && other.body === VEHICLE_BODY)) && sp > 8.5 && G.t > 0.25 && vehicle.attached) { vehicle.eject(); audio.whoosh(); }
   const now = performance.now();
   if (sp > 6 && now - lastSound > 60) {
     lastSound = now;
@@ -326,7 +326,7 @@ function launch() {
     for (const i of rider.ids) world.setVel(i, Math.cos(a) * v, Math.sin(a) * v, 0);
     G.shake = 0.8; audio.boom();
   } else for (const i of [...vehicle.ids, ...rider.ids]) world.setVel(i, vx, vy, 0);
-  G.state = 'run'; G.eject = false; G.vPrev = null; REC.frames = []; G.t = 0; G.still = 0; G.hits = []; G.best = 0; G.slow = 0; G.timeScale = 1; G.camPos = null;
+  G.state = 'run'; G.juice = STEER_TIME; drag.x = drag.y = 0; G.eject = false; G.vPrev = null; REC.frames = []; G.t = 0; G.still = 0; G.hits = []; G.best = 0; G.slow = 0; G.timeScale = 1; G.camPos = null;
   ui.showRun();
   audio.whoosh();
   platform.gameplayStart();
@@ -339,7 +339,7 @@ function finishRun() {
   platform.gameplayStop();
   const total = Math.round(rider.total);
   const bones = Object.keys(rider.broken).length;
-  const coins = Math.round((total / 10 + bones * 30) * upg('cash'));
+  const coins = Math.round((total / 10 + bones * 30) * upg('cash') * map.pay);
   const prevBest = save.best[map.id] || 0;
   // goals: each pays once
   const done = save.goals[map.id] || (save.goals[map.id] = []);
@@ -356,7 +356,7 @@ function finishRun() {
   G.lastResult = {
     total, coins, bones, best: Math.round(G.best), record: total > prevBest, prevBest,
     parts: PARTS.map((p) => ({ name: p.name, dmg: Math.round(rider.dmg[p.id]), broken: !!rider.broken[p.id] })),
-    mult: upg('cash'), wallet: save.coins, goals: newGoals, next: nextUnlock(), replay: REC.frames.length > 30,
+    mult: upg('cash'), mapPay: map.pay, wallet: save.coins, goals: newGoals, next: nextUnlock(), replay: REC.frames.length > 30,
   };
   ui.showResults(G.lastResult);
   // a second look shouldn't replay the goal pop-ups
@@ -402,6 +402,7 @@ function frame() {
   updateCamera(dt);
   if (blend) blendOut();
   ui.frame(dt, camera);
+  if (G.state === 'run') ui.setControls(vehicle.attached, G.juice / STEER_TIME);
   renderer.render(scene, camera);
 }
 
@@ -426,6 +427,7 @@ function processHits() {
 const vNow = [0, 0, 0];
 function simStep(step) {
   snapshotPrev();
+  steerRider(step);
   vehicle.drive(step);
   world.step(step);
   vehicle.checkAttached();
@@ -443,6 +445,32 @@ function simStep(step) {
   G.t += step;
   processHits();
   recordFrame();
+}
+
+// ---------- playing the run: bail off the ride, then steer Buckle through the air ----------
+const STEER_TIME = 2.5, STEER_ACC = 14;      // seconds of steering per run, and how hard it pushes (m/s2)
+const keys = new Set(), drag = { x: 0, y: 0 };
+// what the player is asking for: x = screen right, y = away from the camera, length up to 1
+function steerInput() {
+  const k = (...c) => c.some((q) => keys.has(q)) ? 1 : 0;
+  let x = k('ArrowRight', 'KeyD') - k('ArrowLeft', 'KeyA') + drag.x, y = k('ArrowUp', 'KeyW') - k('ArrowDown', 'KeyS') + drag.y;
+  const l = Math.hypot(x, y);
+  if (l > 1) { x /= l; y /= l; }
+  return [x, y, Math.min(1, l)];
+}
+function steerRider(step) {
+  if (vehicle.attached || G.juice <= 0) return;
+  const [x, y, l] = steerInput();
+  if (l < 0.15) return;
+  G.juice = Math.max(0, G.juice - step * l);
+  // the run camera always looks along (0.66, -0.75) on the ground plane, so screen directions are fixed
+  const dv = STEER_ACC * step, vx = (x * 0.75 + y * 0.66) * dv, vz = (x * 0.66 - y * 0.75) * dv;
+  for (const i of rider.ids) world.addVel(i, vx, 0, vz);
+}
+function bail() {
+  if (G.state !== 'run' || !vehicle.attached || G.t < 0.1) return;
+  vehicle.eject(); audio.whoosh();
+  for (const i of rider.ids) world.addVel(i, 2, 6, 0);
 }
 
 // ---------- smooth drawing: physics runs at a fixed 60 steps a second, but the screen may refresh at
@@ -624,7 +652,11 @@ canvas.addEventListener('pointerdown', (e) => {
 canvas.addEventListener('pointermove', (e) => {
   const p = pointers.get(e.pointerId);
   if (!p) { hover(e); return; }
-  if (G.state !== 'setup' && G.state !== 'menu') { p.x = e.clientX; p.y = e.clientY; return; }
+  if (G.state !== 'setup' && G.state !== 'menu') {
+    // during a run, dragging works like a joystick centred where the finger went down
+    if (G.state === 'run' && downAt) { drag.x = clamp((e.clientX - downAt.x) / 60, -1, 1); drag.y = clamp((downAt.y - e.clientY) / 60, -1, 1); }
+    p.x = e.clientX; p.y = e.clientY; return;
+  }
   if (pointers.size === 2) {
     const [a, b] = [...pointers.values()];
     const before = Math.hypot(a.x - b.x, a.y - b.y);
@@ -640,10 +672,10 @@ canvas.addEventListener('pointermove', (e) => {
 const endPointer = (e) => {
   pointers.delete(e.pointerId);
   if (downAt && G.state === 'setup' && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 6 && performance.now() - downAt.t < 500) clickWorld(e, downAt.button === 2);
-  downAt = null;
+  downAt = null; drag.x = drag.y = 0;
 };
 canvas.addEventListener('pointerup', endPointer);
-canvas.addEventListener('pointercancel', (e) => { pointers.delete(e.pointerId); downAt = null; });
+canvas.addEventListener('pointercancel', (e) => { pointers.delete(e.pointerId); downAt = null; drag.x = drag.y = 0; });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('wheel', (e) => { if (G.state === 'setup' || G.state === 'menu') orbit.dist = clamp(orbit.dist * (1 + Math.sign(e.deltaY) * 0.1), 6, 120); e.preventDefault(); }, { passive: false });
 
@@ -706,6 +738,7 @@ const ui = new UI({
   retry() { const go = () => { buildWorld(); launch(); }; G.runs++; if (G.runs % 4 === 0) platform.midgame(go); else go(); },
   skip() { if (G.state === 'replay') endReplay(); else finishRun(); },
   replay() { startReplay(); },
+  bail() { bail(); },
   pickMap(id) { save.map = id; persist(); buildMapScene(mapById(id)); buildWorld(); resetOrbit(); },
   pickVehicle(id) { setupFor(map.id).vehicle = id; persist(); buildWorld(); },
   setPower(v) { setupFor(map.id).power = v; persist(); },
@@ -730,8 +763,12 @@ const ui = new UI({
   toggleSound() { save.sound = audio.sound = !audio.sound; persist(); audio.apply(); },
   toggleMusic() { save.music = audio.music = !audio.music; persist(); audio.apply(); },
 });
+window.addEventListener('keyup', (e) => keys.delete(e.code));
+window.addEventListener('blur', () => keys.clear());
 window.addEventListener('keydown', (e) => {
   audio.unlock();
+  keys.add(e.code);
+  if (G.state === 'run' && (e.code === 'Space' || e.code.startsWith('Arrow'))) { e.preventDefault(); if (e.code === 'Space' && !e.repeat) bail(); return; }
   if (e.code === 'Space' && G.state === 'setup') { e.preventDefault(); ui.cbs.launch(); }
   else if (e.code === 'KeyR' && (G.state === 'results' || G.state === 'run')) ui.cbs.retry();
   else if (e.code === 'Escape' && G.state === 'replay') endReplay();
@@ -765,6 +802,7 @@ if (TEST) {
     G, save, orbit, renderer, scene, camera, debris, deb, blendTest(f) { blendIn(f); rider.update(); vehicle.update(0); updateCamera(1 / 60); blendOut(); }, get world() { return world; }, rider, get vehicle() { return vehicle; }, get props() { return props; }, ui, buildWorld, launch, finishRun,
     // run the simulation quickly without rendering: seconds of game time
     sim(sec) { const n = Math.round(sec * 60); for (let k = 0; k < n && G.state === 'run'; k++) { simStep(1 / 60); const m = world.motion(rider.ids); G.still = m < 0.35 ? G.still + 1 / 60 : 0; if ((G.t > 2.5 && G.still > 1.2) || G.t > 16 || world.y[rider.id.pelvis] < -15) finishRun(); } },
+    keys, bail,
     coins(n) { save.coins += n; persist(); },
   };
 }

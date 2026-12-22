@@ -10,6 +10,7 @@ Every hit hurts, and every hurt pays:
 - Big hits break bones.
 - Coins come from the total damage.
 - Coins unlock new maps, vehicles and props, plus upgrades for launch power, prop slots and payouts.
+- Pricier maps pay more coins for the same damage, up to three times as much.
 - Each map has three goals that pay a one-time bonus.
 
 Play it at **https://brakes-optional.vercel.app**.
@@ -19,7 +20,8 @@ Play it at **https://brakes-optional.vercel.app**.
 1. Pick a map and a ride.
 2. Choose a prop in the dock and tap the map to place it. Remove props with **Remove**, and turn them with **Turn** or `R`.
 3. Set the launch power and press **Launch** (or `Space`).
-4. Watch. Then press **Replay** to see it again at half speed, **Again** (`R`) for another go, or go to the shop.
+4. Press **Bail!** (`Space`) to leap off your ride at the right moment, then steer Buckle through the air with the arrow keys, `WASD` or by dragging. Steering runs out after 2.5 seconds.
+5. When it's over, press **Replay** to see it again at half speed, **Again** (`R`) for another go, or go to the shop.
 
 ## Running it locally
 

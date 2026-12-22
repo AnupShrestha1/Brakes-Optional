@@ -171,3 +171,13 @@ h1, h2, .btn, .lbl, .kicker, .dmg, .total, .pop, .banner, .wallet, .tab { font-f
 @media (max-width: 600px) { .goal { font-size: 11px; } }
 .replaytag { position: absolute; top: 18px; left: 18px; background: var(--red); color: #fff; font: 800 16px 'Barlow Condensed', sans-serif; text-transform: uppercase; padding: 4px 10px; animation: blink 1.2s steps(2) infinite; }
 @keyframes blink { 50% { opacity: .55; } }
+
+/* run controls */
+.bail, .steer { position: absolute; bottom: max(28px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); }
+.bail { pointer-events: auto; }
+.bail[hidden], .steer[hidden] { display: none; }
+.steer { width: 240px; background: var(--panel); padding: 8px 12px 10px; display: grid; gap: 6px; text-align: center; font-size: 13px; clip-path: var(--cut); }
+.steer .bar { height: 8px; background: var(--line); }
+.steer .bar i { display: block; height: 100%; background: var(--yellow); }
+.card .paytag { color: var(--yellow); font-weight: 700; }
+@media (pointer: coarse) { .btn kbd { display: none; } }

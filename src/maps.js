@@ -52,7 +52,7 @@ function stairs(x0, top, n, run, rise, w, c, c2) {
 
 export const MAPS = [
   {
-    id: 'stairs', name: 'Grand Stairs', price: 0, blurb: 'Forty steps of civic architecture.',
+    id: 'stairs', name: 'Grand Stairs', price: 0, pay: 1, blurb: 'Forty steps of civic architecture.',
     sky: ['#7EC0EE', '#D8ECF8'], fog: ['#CFE6F4', 40, 140], ground: '#8FBF5A',
     start: [-6, 12, 0], tilt: 0, focus: [8, 5, 0], view: [6, 19, 34],
     statics: [
@@ -68,7 +68,7 @@ export const MAPS = [
     goals: [{ t: 'dmg', n: 800, pay: 150 }, { t: 'bones', n: 2, pay: 200 }, { t: 'hit', n: 150, pay: 250 }],
   },
   {
-    id: 'megaramp', name: 'Mega Ramp', price: 1500, blurb: 'A forty-metre drop-in, a kicker and a very wide gap.',
+    id: 'megaramp', name: 'Mega Ramp', price: 1500, pay: 1.25, blurb: 'A forty-metre drop-in, a kicker and a very wide gap.',
     sky: ['#F2A65A', '#FBE3B8'], fog: ['#F6D7A8', 50, 170], ground: '#C9A66B',
     start: [-4, 30, 0], tilt: 0, focus: [36, 6, 0], view: [30, 26, 52],
     statics: [
@@ -84,7 +84,7 @@ export const MAPS = [
     goals: [{ t: 'dmg', n: 2500, pay: 400 }, { t: 'head', n: 500, pay: 400 }, { t: 'bones', n: 3, pay: 500 }],
   },
   {
-    id: 'quarry', name: 'Quarry Cliffs', price: 4000, blurb: 'A forty-metre rock face with ledges to bounce off.',
+    id: 'quarry', name: 'Quarry Cliffs', price: 4000, pay: 1.5, blurb: 'A forty-metre rock face with ledges to bounce off.',
     sky: ['#9FC4D8', '#E4EEF2'], fog: ['#D8E2E6', 45, 160], ground: '#B8A890',
     start: [-6, 40, 0], tilt: 0, focus: [20, 18, 0], view: [18, 34, 58],
     statics: [
@@ -103,7 +103,7 @@ export const MAPS = [
     goals: [{ t: 'dmg', n: 5000, pay: 700 }, { t: 'hit', n: 600, pay: 600 }, { t: 'bones', n: 4, pay: 800 }],
   },
   {
-    id: 'rush', name: 'Rush Hour', price: 7000, blurb: 'A steep street, parked cars, and a bus that never stops.',
+    id: 'rush', name: 'Rush Hour', price: 7000, pay: 1.75, blurb: 'A steep street, parked cars, and a bus that never stops.',
     sky: ['#F4B27A', '#FBE6CE'], fog: ['#F2D8BE', 50, 170], ground: '#6E7A5A',
     start: [-8, 25, 0], tilt: 0, focus: [30, 10, 0], view: [30, 26, 46],
     statics: [
@@ -127,7 +127,7 @@ export const MAPS = [
     goals: [{ t: 'dmg', n: 4000, pay: 700 }, { t: 'hit', n: 800, pay: 800 }, { t: 'head', n: 1000, pay: 700 }],
   },
   {
-    id: 'site', name: 'Construction Site', price: 12000, blurb: 'Hard hats required. Not provided.',
+    id: 'site', name: 'Construction Site', price: 12000, pay: 2.25, blurb: 'Hard hats required. Not provided.',
     sky: ['#8FB8DE', '#DCEAF4'], fog: ['#D4E2EC', 45, 150], ground: '#A88A62',
     start: [-6, 14, 0], tilt: 0, focus: [14, 5, 0], view: [12, 18, 38],
     statics: [
@@ -151,7 +151,7 @@ export const MAPS = [
     goals: [{ t: 'tnt', n: 1, pay: 500 }, { t: 'dmg', n: 5000, pay: 900 }, { t: 'bones', n: 4, pay: 1000 }],
   },
   {
-    id: 'ski', name: 'Ski Jump', price: 18000, blurb: 'Sixty metres of in-run. Nobody said anything about skis.',
+    id: 'ski', name: 'Ski Jump', price: 18000, pay: 3, blurb: 'Sixty metres of in-run. Nobody said anything about skis.',
     sky: ['#3F8FE0', '#CFE4F8'], fog: ['#D6E6F4', 90, 300], ground: '#C8D6E2',
     start: [-6, 62.5, 0], tilt: 0, focus: [78, 4, 0], view: [70, 62, 112],
     statics: [
