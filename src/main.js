@@ -195,6 +195,26 @@ function decorate(map, g) {
       const h = 10 + rnd() * 30, b = new THREE.Mesh(new THREE.BoxGeometry(10, h, 10), lam(i % 2 ? '#B8C4CC' : '#D9CBB4'));
       b.position.set(-30 + i * 11, h / 2, -40 - rnd() * 20); g.add(b);
     }
+  } else if (map.decor === 'snow') {
+    // white-capped peaks all round, pines in the valley, a judges' box by the takeoff
+    for (let i = 0; i < 12; i++) {
+      const h = 40 + rnd() * 60, r = h * (0.7 + rnd() * 0.3), x = -60 + i * 26 + rnd() * 10, z = -130 - rnd() * 60;
+      const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 6), lam(i % 2 ? '#5E6E82' : '#6A7A8E')); m.position.set(x, h / 2, z); g.add(m);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.38, h * 0.38, 6), lam('#F4F8FC')); cap.position.set(x, h * 0.81 + 0.2, z); g.add(cap);
+    }
+    for (let i = 0; i < 70; i++) {
+      const x = -30 + rnd() * 230, z = (rnd() < 0.5 ? -1 : 1) * (18 + rnd() * 45);
+      if (x > 45 && x < 115 && Math.abs(z) < 22) continue;
+      const s = 0.8 + rnd() * 0.8;
+      const t = new THREE.Mesh(new THREE.ConeGeometry(1.4 * s, 4.5 * s, 6), lam('#2F5A3A')); t.position.set(x, 2.6 * s, z); g.add(t);
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.7 * s, 1.6 * s, 6), lam('#F4F8FC')); tip.position.set(x, 4.3 * s, z); g.add(tip);
+    }
+    const judge = new THREE.Mesh(new THREE.BoxGeometry(4, 34, 4), lam('#8A8F98')); judge.position.set(46, 17, -18); g.add(judge);
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(5, 3, 5), lam('#C8372B')); cab.position.set(46, 35.5, -18); g.add(cab);
+    for (let i = 0; i < 8; i++) {
+      const f = new THREE.Mesh(new THREE.BoxGeometry(5.8, 1.2, 0.1), lam(i % 2 ? '#2F6FD8' : '#C8372B'));
+      f.position.set(118 + i * 6, 0.6, 15.5); g.add(f);
+    }
   } else if (map.decor === 'desert') {
     for (let i = 0; i < 26; i++) {
       const x = -20 + rnd() * 160, z = (rnd() < 0.5 ? -1 : 1) * (14 + rnd() * 40);

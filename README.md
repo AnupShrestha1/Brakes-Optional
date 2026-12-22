@@ -1,6 +1,8 @@
 # Brakes Optional
 
-A ragdoll crash game for the browser. Put Buckle, the crash-test volunteer, on a shopping cart, a bicycle, an office chair, a go-kart, a bathtub or a rocket sled. Then build an obstacle course of crates, walls, TNT and wrecking balls and send it.
+A ragdoll crash game for the browser. Put Buckle, the crash-test volunteer, on one of nine rides, from a shopping cart and a wheelie bin to a sofa on castors, a rocket sled, or straight out of a human cannon. Then build an obstacle course of crates, walls, TNT and wrecking balls and send it.
+
+There are six maps: Grand Stairs, Mega Ramp, Quarry Cliffs, Rush Hour, Construction Site and Ski Jump.
 
 Every hit hurts, and every hurt pays:
 
@@ -8,6 +10,7 @@ Every hit hurts, and every hurt pays:
 - Big hits break bones.
 - Coins come from the total damage.
 - Coins unlock new maps, vehicles and props, plus upgrades for launch power, prop slots and payouts.
+- Each map has three goals that pay a one-time bonus.
 
 Play it at **https://brakes-optional.vercel.app**.
 
@@ -16,7 +19,7 @@ Play it at **https://brakes-optional.vercel.app**.
 1. Pick a map and a ride.
 2. Choose a prop in the dock and tap the map to place it. Remove props with **Remove**, and turn them with **Turn** or `R`.
 3. Set the launch power and press **Launch** (or `Space`).
-4. Watch. Press **Again** (`R`) for another go, or go to the shop.
+4. Watch. Then press **Replay** to see it again at half speed, **Again** (`R`) for another go, or go to the shop.
 
 ## Running it locally
 
