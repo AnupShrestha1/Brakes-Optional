@@ -181,3 +181,11 @@ h1, h2, .btn, .lbl, .kicker, .dmg, .total, .pop, .banner, .wallet, .tab { font-f
 .steer .bar i { display: block; height: 100%; background: var(--yellow); }
 .card .paytag { color: var(--yellow); font-weight: 700; }
 @media (pointer: coarse) { .btn kbd { display: none; } }
+
+/* tricks and the daily challenge */
+.banner.trick { background: var(--yellow); color: var(--ink); }
+.tricks { display: flex; flex-wrap: wrap; gap: 6px; font-size: 13px; }
+.tricks span { background: #24232B; padding: 4px 8px; } .tricks b { color: var(--yellow); }
+.btn.daily { display: grid; gap: 1px; justify-items: center; }
+.btn.daily small { font: 600 12px 'Barlow', sans-serif; text-transform: none; color: var(--yellow); display: inline-flex; align-items: center; gap: 4px; }
+.btn.daily.done small { color: var(--green); }

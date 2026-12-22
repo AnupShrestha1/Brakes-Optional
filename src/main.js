@@ -8,6 +8,7 @@ import { Rider, RIDER_BODY, PARTS } from './rider.js';
 import { Vehicle, VEHICLES, vehicleById, VEHICLE_BODY } from './vehicles.js';
 import { PROPS, propById, spawnProp, updateProp, removeProp } from './props.js';
 import { MAPS, mapById, goalText } from './maps.js';
+import { dailyFor, dailyPay, dayKey, streak } from './daily.js';
 import { sceneThumb } from './thumbs.js';
 import { audio } from './audio.js';
 import { UI } from './ui.js';
@@ -39,6 +40,7 @@ function loadSave() {
   s.stats = Object.assign({ runs: 0, damage: 0, bestHit: 0, bones: 0, coins: 0 }, s.stats || {});
   s.setups = s.setups || {};
   s.goals = s.goals && typeof s.goals === 'object' ? s.goals : {};
+  s.daily = s.daily && typeof s.daily === 'object' ? s.daily : {};   // {day, streak} of the last one beaten
   s.map = mapById(s.map).id;
   s.sound = s.sound !== false; s.music = s.music !== false;
   return s;
@@ -47,7 +49,10 @@ function loadSave() {
 const save = loadSave();
 const persist = () => platform.store(SAVE_KEY, JSON.stringify(save));
 const upg = (k) => UPGRADES[k].levels[save.upg[k]];
+// in the daily challenge the map and ride are lent, and the setup is its own
+const mapNow = () => (G.daily ? G.daily.map : save.map);
 function setupFor(mapId) {
+  if (G.daily) { G.daily.st.props = G.daily.st.props.filter((p) => save.own.props.includes(p.id)); return G.daily.st; }
   const st = save.setups[mapId] || (save.setups[mapId] = { vehicle: 'cart', props: [], power: 0.6 });
   if (!save.own.vehicles.includes(st.vehicle)) st.vehicle = 'cart';
   st.props = (st.props || []).filter((p) => save.own.props.includes(p.id) && propById(p.id));
@@ -259,7 +264,7 @@ let world = null, vehicle = null, props = [], map = null;
 const G = { state: 'menu', t: 0, slow: 0, timeScale: 1, still: 0, hits: [], frameHits: [], best: 0, shake: 0, booms: [], runs: 0 };
 
 function buildWorld() {
-  map = mapById(save.map);
+  map = mapById(mapNow());
   const st = setupFor(map.id);
   if (vehicle) vehicle.dispose(scene);
   for (const P of props) removeProp(scene, P);
@@ -326,7 +331,7 @@ function launch() {
     for (const i of rider.ids) world.setVel(i, Math.cos(a) * v, Math.sin(a) * v, 0);
     G.shake = 0.8; audio.boom();
   } else for (const i of [...vehicle.ids, ...rider.ids]) world.setVel(i, vx, vy, 0);
-  G.state = 'run'; G.juice = STEER_TIME; drag.x = drag.y = 0; G.eject = false; G.vPrev = null; REC.frames = []; G.t = 0; G.still = 0; G.hits = []; G.best = 0; G.slow = 0; G.timeScale = 1; G.camPos = null;
+  G.state = 'run'; G.juice = STEER_TIME; G.air = 0; G.spin = 0; G.ang = null; G.tricks = []; drag.x = drag.y = 0; G.eject = false; G.vPrev = null; REC.frames = []; G.t = 0; G.still = 0; G.hits = []; G.best = 0; G.slow = 0; G.timeScale = 1; G.camPos = null;
   ui.showRun();
   audio.whoosh();
   platform.gameplayStart();
@@ -335,6 +340,7 @@ function launch() {
 // ---------- results ----------
 function finishRun() {
   if (G.state !== 'run') return;
+  landTrick();
   G.state = 'results';
   platform.gameplayStop();
   const total = Math.round(rider.total);
@@ -342,19 +348,30 @@ function finishRun() {
   const coins = Math.round((total / 10 + bones * 30) * upg('cash') * map.pay);
   const prevBest = save.best[map.id] || 0;
   // goals: each pays once
-  const done = save.goals[map.id] || (save.goals[map.id] = []);
+  const D = G.daily, done = D ? [] : save.goals[map.id] || (save.goals[map.id] = []);
   const got = { dmg: total, bones, hit: Math.round(G.best), head: Math.round(rider.dmg.head), tnt: G.tnt || 0 };
   const newGoals = [];
-  (map.goals || []).forEach((g, k) => { if (!done[k] && got[g.t] >= g.n) { done[k] = true; newGoals.push({ text: goalText(g), pay: g.pay }); } });
-  const bonus = newGoals.reduce((a, g) => a + g.pay, 0);
+  if (!D) (map.goals || []).forEach((g, k) => { if (!done[k] && got[g.t] >= g.n) { done[k] = true; newGoals.push({ text: goalText(g), pay: g.pay }); } });
+  const trickCoins = G.tricks.reduce((a, t) => a + t.coins, 0);
+  let daily = null;
+  if (D) {
+    const won = total >= D.target, first = won && save.daily.day !== D.day;
+    if (first) {
+      const st = streak(save.daily, D.day) + 1;
+      newGoals.push({ text: st > 1 ? `Daily challenge, ${st} days in a row` : 'Daily challenge', pay: dailyPay(D, st - 1) });
+      save.daily = { day: D.day, streak: st };
+    }
+    daily = { target: D.target, won };
+  }
+  const bonus = newGoals.reduce((a, g) => a + g.pay, 0) + trickCoins;
   save.coins += coins + bonus;
-  save.best[map.id] = Math.max(prevBest, total);
-  Object.assign(save.stats, { runs: save.stats.runs + 1, damage: save.stats.damage + total, bestHit: Math.max(save.stats.bestHit, Math.round(G.best)), bones: save.stats.bones + bones, coins: save.stats.coins + coins });
+  if (!D) save.best[map.id] = Math.max(prevBest, total);
+  Object.assign(save.stats, { runs: save.stats.runs + 1, damage: save.stats.damage + total, bestHit: Math.max(save.stats.bestHit, Math.round(G.best)), bones: save.stats.bones + bones, coins: save.stats.coins + coins + bonus });
   persist();
-  if (total > prevBest && prevBest > 0) platform.happytime();
+  if (!D && total > prevBest && prevBest > 0) platform.happytime();
   audio.coin(Math.ceil(coins / 50));
   G.lastResult = {
-    total, coins, bones, best: Math.round(G.best), record: total > prevBest, prevBest,
+    total, coins, bones, best: Math.round(G.best), record: !D && total > prevBest, prevBest, daily, tricks: G.tricks,
     parts: PARTS.map((p) => ({ name: p.name, dmg: Math.round(rider.dmg[p.id]), broken: !!rider.broken[p.id] })),
     mult: upg('cash'), mapPay: map.pay, wallet: save.coins, goals: newGoals, next: nextUnlock(), replay: REC.frames.length > 30,
   };
@@ -431,6 +448,7 @@ function simStep(step) {
   vehicle.drive(step);
   world.step(step);
   vehicle.checkAttached();
+  trackTricks(step);
   // a sudden stop (or a sudden kick) throws the rider off, whatever the vehicle hit
   if (vehicle.attached) {
     world.boxVel(vehicle.box, vNow);
@@ -466,6 +484,25 @@ function steerRider(step) {
   // the run camera always looks along (0.66, -0.75) on the ground plane, so screen directions are fixed
   const dv = STEER_ACC * step, vx = (x * 0.75 + y * 0.66) * dv, vz = (x * 0.66 - y * 0.75) * dv;
   for (const i of rider.ids) world.addVel(i, vx, 0, vz);
+}
+// style: time in the air and whole flips, paid in coins when Buckle comes down
+function trackTricks(step) {
+  const w = world, a = rider.id.pelvis, b = rider.id.chest;
+  const down = rider.ids.some((i) => w.contact[i]) || (vehicle.attached && vehicle.box.ids.some((i) => w.contact[i]));
+  if (down) { landTrick(); return; }
+  G.air += step;
+  const dx = w.x[b] - w.x[a], dy = w.y[b] - w.y[a];
+  if (Math.hypot(dx, dy) < 0.1) { G.ang = null; return; }   // lying across the view: no clear angle
+  const ang = Math.atan2(dy, dx);
+  if (G.ang !== null) { let d = ang - G.ang; if (d > Math.PI) d -= 2 * Math.PI; else if (d < -Math.PI) d += 2 * Math.PI; G.spin += d; }
+  G.ang = ang;
+}
+function landTrick() {
+  const flips = Math.floor((Math.abs(G.spin) + 0.5) / (2 * Math.PI));   // a hair short still counts
+  const add = (name, coins) => { G.tricks.push({ name, coins: Math.round(coins * map.pay) }); ui.banner(`${name} +${Math.round(coins * map.pay)}`, 'trick'); audio.coin(1); };
+  if (G.air >= 1) add(`${G.air.toFixed(1)}s air`, 30 * Math.min(5, G.air));
+  if (G.air > 0.4 && flips > 0) add(flips === 1 ? 'Flip' : `${flips}x flip`, 50 * Math.min(6, flips));
+  G.air = 0; G.spin = 0; G.ang = null;
 }
 function bail() {
   if (G.state !== 'run' || !vehicle.attached || G.t < 0.1) return;
@@ -606,7 +643,7 @@ function updateBooms(dt) {
 // ---------- camera ----------
 const orbit = { theta: 0, phi: 0.45, dist: 30, target: new THREE.Vector3(), drag: null };
 function resetOrbit() {
-  const m = mapById(save.map);
+  const m = mapById(mapNow());
   orbit.target.set(...m.focus);
   const v = new THREE.Vector3(...m.view).sub(orbit.target);
   orbit.dist = v.length(); orbit.theta = Math.atan2(v.x, v.z); orbit.phi = Math.asin(v.y / orbit.dist);
@@ -732,7 +769,10 @@ function hover(e) {
 const ui = new UI({
   save, UPGRADES, VEHICLES, PROPS, MAPS, upg, tool, audio,
   play() { G.state = 'setup'; buildWorld(); resetOrbit(); orbit.phi = Math.max(orbit.phi, 0.35); ui.showSetup(); },
-  menu() { G.state = 'menu'; if (ghost) ghost.visible = false; buildWorld(); resetOrbit(); ui.showMenu(); },
+  dailyInfo() { const d = dailyFor(dayKey()), st = streak(save.daily, d.day); return { ...d, done: save.daily.day === d.day, streak: st, pay: dailyPay(d, st) }; },
+  isDaily: () => G.daily,
+  playDaily() { G.daily = { ...dailyFor(dayKey()), st: null }; G.daily.st = { vehicle: G.daily.vehicle, power: 0.8, props: [] }; buildMapScene(mapById(G.daily.map)); ui.cbs.play(); },
+  menu() { if (G.daily) { G.daily = null; buildMapScene(mapById(save.map)); } G.state = 'menu'; if (ghost) ghost.visible = false; buildWorld(); resetOrbit(); ui.showMenu(); },
   setup() { G.state = 'setup'; buildWorld(); ui.showSetup(); },
   launch() { if (G.state === 'setup') { if (ghost) ghost.visible = false; launch(); } },
   retry() { const go = () => { buildWorld(); launch(); }; G.runs++; if (G.runs % 4 === 0) platform.midgame(go); else go(); },
@@ -759,7 +799,7 @@ const ui = new UI({
   currentSetup: () => setupFor(map.id),
   currentMap: () => map,
   mapThumb: (m) => mapThumb(m),
-  goals: () => (map.goals || []).map((g, k) => ({ text: goalText(g), pay: g.pay, done: !!(save.goals[map.id] || [])[k] })),
+  goals: () => G.daily ? [{ text: `Deal ${G.daily.target.toLocaleString('en-US')} damage in one run`, pay: ui.cbs.dailyInfo().pay, done: save.daily.day === G.daily.day }] : (map.goals || []).map((g, k) => ({ text: goalText(g), pay: g.pay, done: !!(save.goals[map.id] || [])[k] })),
   toggleSound() { save.sound = audio.sound = !audio.sound; persist(); audio.apply(); },
   toggleMusic() { save.music = audio.music = !audio.music; persist(); audio.apply(); },
 });
