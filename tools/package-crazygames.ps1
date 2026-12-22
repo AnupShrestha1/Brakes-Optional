@@ -13,6 +13,20 @@ Copy-Item (Join-Path $root 'vendor/three.module.min.js'), (Join-Path $root 'vend
 
 Copy-Item (Join-Path $root 'src/*.js') (Join-Path $out 'src')
 
+# stamp every file address with a build version, so a browser that still holds an older build (or the
+# old game, which used the same file names) can never mix stale files into this one
+$v = (Get-Date).ToUniversalTime().ToString('yyMMddHHmmss')
+$utf8 = New-Object System.Text.UTF8Encoding($false)
+$html = Join-Path $out 'index.html'
+$t = [IO.File]::ReadAllText($html, $utf8)
+$t = $t.Replace('href="style.css"', "href=`"style.css?v=$v`"").Replace('src="src/main.js"', "src=`"src/main.js?v=$v`"")
+[IO.File]::WriteAllText($html, $t, $utf8)
+Get-ChildItem (Join-Path $out 'src') -Filter *.js | ForEach-Object {
+  $t = [IO.File]::ReadAllText($_.FullName, $utf8)
+  $t = [regex]::Replace($t, "(from\s+|import\()'(\.{1,2}/[^']+?\.js)'", "`$1'`$2?v=$v'")
+  [IO.File]::WriteAllText($_.FullName, $t, $utf8)
+}
+
 # zip by hand: Compress-Archive in Windows PowerShell writes backslashes into entry names,
 # which unpack wrongly on Linux servers
 if (Test-Path $zip) { Remove-Item -Force $zip }
