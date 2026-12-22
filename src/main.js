@@ -222,7 +222,7 @@ function buildWorld() {
   if (vehicle) vehicle.dispose(scene);
   for (const P of props) removeProp(scene, P);
   for (const b of G.booms) scene.remove(b.fire, b.light);
-  G.booms = []; G.pendingBoom = null; G.tnt = 0;
+  G.booms = []; G.pendingBoom = null; G.tnt = 0; clearDebris();
   world = new World();
   for (const s of map.statics) world.addStatic(s.p, s.s.map((v) => v / 2), rot(...s.r), { fr: s.fr, bounce: s.bounce });
   // the map's own scenery first (dropped onto the ground where no height is given), then the player's
@@ -345,6 +345,7 @@ function frame() {
   if (G.state !== 'run') for (const P of props) updateProp(P, world, 0);
   if (G.state === 'replay') for (const P of props) if (P.boom) P.group.visible = false;
   updateBooms(dt);
+  updateDebris(G.state === 'run' ? dt * G.timeScale : G.state === 'replay' ? dt * 0.5 : dt);
   updateCamera(dt);
   ui.frame(dt, camera);
   renderer.render(scene, camera);
@@ -359,6 +360,7 @@ function processHits() {
   G.best = Math.max(G.best, sum);
   const i = top.i;
   ui.popDamage(sum, new THREE.Vector3(world.x[i], world.y[i], world.z[i]), top.part.name);
+  spray(world.x[i], world.y[i], world.z[i], Math.min(24, 3 + sum / 12), 2 + Math.min(6, sum / 40), map.dust || ['#B8A88A', '#9A8C72', '#D8CCB0']);
   ui.setDamage(rider.total);
   audio.thud(Math.min(1, sum / 300));
   if (broke.length) { audio.crack(); for (const b of broke) ui.banner(`${b} broken!`); }
@@ -398,7 +400,7 @@ function recordFrame() {
 }
 function startReplay() {
   if (REC.frames.length < 2) return;
-  G.state = 'replay'; G.rt = 0; G.camPos = null; G.look = null; G.shake = 0;
+  G.state = 'replay'; G.rt = 0; G.camPos = null; G.look = null; G.shake = 0; G.rdmg = 0; clearDebris();
   ui.showReplay();
 }
 function replayFrame(dt) {
@@ -416,7 +418,11 @@ function replayFrame(dt) {
     world.z[i] = world.pz[i] = A.a[j + 2] + (B.a[j + 2] - A.a[j + 2]) * f;
   }
   for (const bx of world.boxes) world.frame(bx);
-  ui.setDamage(A.dmg + (B.dmg - A.dmg) * f, true);
+  const d = A.dmg + (B.dmg - A.dmg) * f;
+  ui.setDamage(d, true);
+  // the replay re-kicks up dust wherever the damage jumps
+  if (d - G.rdmg > 25) { const pi = rider.id.chest; spray(world.x[pi], world.y[pi], world.z[pi], Math.min(20, (d - G.rdmg) / 10), 3, map.dust || ['#B8A88A', '#9A8C72', '#D8CCB0']); }
+  G.rdmg = d;
 }
 function endReplay() {
   if (G.state !== 'replay') return;
@@ -434,6 +440,7 @@ function explode(P) {
   const B = P.boxes[0], c = B.c;
   B.alive = false; P.group.visible = false;
   world.blast(c[0], c[1], c[2], 6, 16);
+  spray(c[0], c[1], c[2], 60, 12, ['#C8372B', '#8A5A2E', '#FFB030', '#333'], 0.14);
   const d = rider.blastHit(c[0], c[1], c[2], 4.5, 260);
   if (d > 1) { ui.popDamage(d, new THREE.Vector3(...c), 'Blast'); ui.setDamage(rider.total); G.best = Math.max(G.best, d); }
   vehicle.eject();
@@ -443,6 +450,43 @@ function explode(P) {
   const light = new THREE.PointLight('#FFA040', 60, 18); light.position.set(...c); scene.add(light);
   G.booms.push({ fire, light, t: 0 });
 }
+// ---------- debris: one instanced mesh of little flat chunks, pooled ----------
+const DEB_N = 240;
+const debris = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ flatShading: true }), DEB_N);
+debris.frustumCulled = false; debris.castShadow = false;
+const deb = { floor: new Float32Array(DEB_N), p: new Float32Array(DEB_N * 3), v: new Float32Array(DEB_N * 3), life: new Float32Array(DEB_N), size: new Float32Array(DEB_N), spin: new Float32Array(DEB_N), next: 0 };
+const debM = new THREE.Matrix4(), debQ = new THREE.Quaternion(), debE = new THREE.Euler(), debS = new THREE.Vector3(), debP = new THREE.Vector3(), debC = new THREE.Color();
+for (let k = 0; k < DEB_N; k++) { debris.setMatrixAt(k, debM.makeScale(0, 0, 0)); debris.setColorAt(k, debC.set('#999')); }
+scene.add(debris);
+function spray(x, y, z, n, speed, colors, size = 0.13) {
+  for (let j = 0; j < n; j++) {
+    const k = deb.next; deb.next = (deb.next + 1) % DEB_N;
+    deb.p[k * 3] = x; deb.p[k * 3 + 1] = y; deb.p[k * 3 + 2] = z;
+    const a = Math.random() * Math.PI * 2, up = 0.3 + Math.random() * 0.9, sp = speed * (0.4 + Math.random() * 0.8);
+    deb.v[k * 3] = Math.cos(a) * sp * (1 - up * 0.5); deb.v[k * 3 + 1] = up * sp; deb.v[k * 3 + 2] = Math.sin(a) * sp * (1 - up * 0.5);
+    deb.floor[k] = y - 0.2; deb.life[k] = 0.8 + Math.random() * 0.9; deb.size[k] = size * (0.5 + Math.random()); deb.spin[k] = Math.random() * 10;
+    debris.setColorAt(k, debC.set(colors[(Math.random() * colors.length) | 0]));
+  }
+  debris.instanceColor.needsUpdate = true;
+}
+function updateDebris(dt) {
+  for (let k = 0; k < DEB_N; k++) {
+    if (deb.life[k] <= 0) continue;
+    deb.life[k] -= dt;
+    const i = k * 3;
+    deb.v[i + 1] -= 14 * dt;
+    deb.p[i] += deb.v[i] * dt; deb.p[i + 1] += deb.v[i + 1] * dt; deb.p[i + 2] += deb.v[i + 2] * dt;
+    // settle roughly where they were kicked up from (no real collision: it's only dust)
+    if (deb.p[i + 1] < deb.floor[k]) { deb.p[i + 1] = deb.floor[k]; deb.v[i + 1] *= -0.3; deb.v[i] *= 0.6; deb.v[i + 2] *= 0.6; }
+    const s = deb.life[k] > 0 ? deb.size[k] * Math.min(1, deb.life[k] * 3) : 0;
+    const r = deb.spin[k] + deb.life[k] * 9;
+    debM.compose(debP.set(deb.p[i], deb.p[i + 1], deb.p[i + 2]), debQ.setFromEuler(debE.set(r, r * 0.7, r * 1.3)), debS.set(s, s * 0.6, s));
+    debris.setMatrixAt(k, debM);
+  }
+  debris.instanceMatrix.needsUpdate = true;
+}
+function clearDebris() { deb.life.fill(0); updateDebris(0); }
+
 function updateBooms(dt) {
   for (const b of G.booms) {
     b.t += dt; const k = b.t / 0.7;
@@ -634,7 +678,7 @@ function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 // local testing hooks (localhost only)
 if (TEST) {
   window.__bc = {
-    G, save, orbit, renderer, scene, camera, get world() { return world; }, rider, get vehicle() { return vehicle; }, get props() { return props; }, ui, buildWorld, launch, finishRun,
+    G, save, orbit, renderer, scene, camera, debris, deb, get world() { return world; }, rider, get vehicle() { return vehicle; }, get props() { return props; }, ui, buildWorld, launch, finishRun,
     // run the simulation quickly without rendering: seconds of game time
     sim(sec) { const n = Math.round(sec * 60); for (let k = 0; k < n && G.state === 'run'; k++) { simStep(1 / 60); const m = world.motion(rider.ids); G.still = m < 0.35 ? G.still + 1 / 60 : 0; if ((G.t > 2.5 && G.still > 1.2) || G.t > 16 || world.y[rider.id.pelvis] < -15) finishRun(); } },
     coins(n) { save.coins += n; persist(); },

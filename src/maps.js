@@ -64,7 +64,7 @@ export const MAPS = [
       S([9, 8, -5.6], [20, 0.5, 0.4], '#9C958A', { r: [0, 0, -29] }),                       // balustrades
       S([9, 8, 5.6], [20, 0.5, 0.4], '#9C958A', { r: [0, 0, -29] }),
     ],
-    decor: 'city',
+    decor: 'city', dust: ['#C8C0B0', '#A8A090', '#E0D8C8'],
     goals: [{ t: 'dmg', n: 800, pay: 150 }, { t: 'bones', n: 2, pay: 200 }, { t: 'hit', n: 150, pay: 250 }],
   },
   {
@@ -80,7 +80,7 @@ export const MAPS = [
       S([45, -0.5, 0], [200, 1, 90], '#C9A66B', { place: true }),                         // desert floor
       S([100, 3, 0], [3, 7, 20], '#7A4A30'),                                              // a barn wall to end it
     ],
-    decor: 'desert',
+    decor: 'desert', dust: ['#D8B880', '#C09A60', '#E8D0A0'],
     goals: [{ t: 'dmg', n: 2500, pay: 400 }, { t: 'head', n: 500, pay: 400 }, { t: 'bones', n: 3, pay: 500 }],
   },
   {
@@ -99,7 +99,7 @@ export const MAPS = [
       { id: 'rock', x: 11, z: -3 }, { id: 'rock', x: 23, z: 4 }, { id: 'rock', x: 40, z: -2 },
       { id: 'van', x: 58, z: 1, yaw: 70 }, { id: 'rock', x: 45, z: 5 },
     ],
-    decor: 'quarry',
+    decor: 'quarry', dust: ['#B0A898', '#8A8478', '#D0C8B8'],
     goals: [{ t: 'dmg', n: 5000, pay: 700 }, { t: 'hit', n: 600, pay: 600 }, { t: 'bones', n: 4, pay: 800 }],
   },
   {
@@ -123,7 +123,7 @@ export const MAPS = [
       { id: 'car', x: 12, z: 4.6 }, { id: 'car', x: 22, z: -4.6 }, { id: 'van', x: 34, z: 4.4 }, { id: 'car', x: 47, z: -4.6 },
       { id: 'car', x: 58, z: 4.6 }, { id: 'bus', x: 86, z: 0, yaw: 90 }, { id: 'car', x: 86, z: -9, yaw: 90 }, { id: 'car', x: 86, z: 9, yaw: 90 },
     ],
-    decor: 'street',
+    decor: 'street', dust: ['#7A7A80', '#5A5A60', '#A0A0A8'],
     goals: [{ t: 'dmg', n: 4000, pay: 700 }, { t: 'hit', n: 800, pay: 800 }, { t: 'head', n: 1000, pay: 700 }],
   },
   {
@@ -147,7 +147,7 @@ export const MAPS = [
       { id: 'girder', x: 5, z: -1, y: 4.68 }, { id: 'girder', x: 7, z: 1, y: 9.28, yaw: 20 }, { id: 'wall', x: 25.6, z: 0, y: 3 },
       { id: 'ball', x: 31, z: 0, yaw: 0 }, { id: 'barrel', x: 44, z: 2 }, { id: 'barrel', x: 44, z: -1 }, { id: 'tnt', x: 34, z: 0, y: -4 },
     ],
-    decor: 'site',
+    decor: 'site', dust: ['#A07850', '#806040', '#C09870'],
     goals: [{ t: 'tnt', n: 1, pay: 500 }, { t: 'dmg', n: 5000, pay: 900 }, { t: 'bones', n: 4, pay: 1000 }],
   },
 ];
