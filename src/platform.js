@@ -71,7 +71,8 @@ export const platform = {
     return v;
   },
   store(key, value) {
-    const ok = this.call((s) => { s.data.setItem(key, value); return true; });
-    if (!ok) { try { localStorage.setItem(key, value); } catch { /* storage full or blocked */ } }
+    this.call((s) => s.data.setItem(key, value));
+    // always keep a local copy too, so a save survives the SDK being unavailable next time
+    try { localStorage.setItem(key, value); } catch { /* storage full or blocked */ }
   },
 };

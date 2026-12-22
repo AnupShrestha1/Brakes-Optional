@@ -1,0 +1,184 @@
+// Props and obstacles the player places on the map before a run.
+// Kinds: 'box' (one rigid box), 'stack' (several boxes), 'static' (fixed: ramps, barriers, trampolines),
+// 'tnt' (a box that blows up when knocked hard), 'ball' (a wrecking ball on a chain), 'pins' (a set of pins).
+// Every prop is built facing +x (towards where the rider comes from is -x), turned by yaw about y.
+
+import * as THREE from '../vendor/three.module.min.js';
+import { rot } from './physics.js';
+
+let nextBody = 100;  // every rigid box gets its own body so they all collide with each other
+const M = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, flatShading: true, ...o });
+const mesh = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = true; return m; };
+
+function crateMesh(h) {
+  const g = new THREE.Group();
+  g.add(mesh(new THREE.BoxGeometry(h[0] * 2, h[1] * 2, h[2] * 2), M('#B8834A')));
+  const plank = M('#8E5E2E');
+  for (const s of [-1, 1]) {
+    const a = mesh(new THREE.BoxGeometry(h[0] * 2.02, h[1] * 0.25, h[2] * 2.02), plank); a.position.y = s * h[1] * 0.85; g.add(a);
+  }
+  const d = mesh(new THREE.BoxGeometry(h[0] * 2.04, h[1] * 2.6, h[2] * 0.2), plank); d.rotation.z = Math.atan2(h[1], h[0]); d.scale.y = 0.95; g.add(d);
+  return g;
+}
+
+export const PROPS = [
+  { id: 'crate', name: 'Crate', price: 0, kind: 'box', h: [0.4, 0.4, 0.4], mass: 25, blurb: 'Splinters included.', mesh: crateMesh },
+  { id: 'cone', name: 'Traffic Cone', price: 0, kind: 'box', h: [0.17, 0.3, 0.17], mass: 2, blurb: 'Purely decorative. Mostly.',
+    mesh(h) { const g = new THREE.Group(); const c = mesh(new THREE.ConeGeometry(0.17, 0.6, 10), M('#F2702B')); g.add(c); const b = mesh(new THREE.BoxGeometry(0.36, 0.04, 0.36), M('#F2702B')); b.position.y = -0.28; g.add(b); const s = mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.08, 10), M('#FFFFFF')); s.position.y = 0.02; g.add(s); return g; } },
+  { id: 'barrel', name: 'Oil Barrel', price: 150, kind: 'box', h: [0.3, 0.45, 0.3], mass: 45, blurb: 'Rolls, dents, clangs.',
+    mesh() { const g = new THREE.Group(); g.add(mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.9, 12), M('#2F6FB8'))); for (const y of [-0.25, 0.25]) { const r = mesh(new THREE.CylinderGeometry(0.31, 0.31, 0.05, 12), M('#1F4F88')); r.position.y = y; g.add(r); } return g; } },
+  { id: 'kicker', name: 'Kicker Ramp', price: 300, kind: 'static', size: [2.4, 0.9, 2.4], blurb: 'Up is the only way to come down harder.' },
+  { id: 'wall', name: 'Brick Wall', price: 600, kind: 'stack', blurb: 'Twenty-four bricks of bad decisions.' },
+  { id: 'tyres', name: 'Tyre Stack', price: 900, kind: 'stack', blurb: 'Bouncy. Sends you back where you came from.' },
+  { id: 'barrier', name: 'Concrete Barrier', price: 1000, kind: 'static', size: [0.6, 0.9, 3], blurb: 'Does not move. At all.' },
+  { id: 'tramp', name: 'Trampoline', price: 1500, kind: 'static', size: [2.2, 0.5, 2.2], bounce: 1.25, blurb: 'Boing. Then pain.' },
+  { id: 'pins', name: 'Giant Pins', price: 2000, kind: 'pins', blurb: 'Bowling, but you are the ball.' },
+  { id: 'tnt', name: 'TNT Crate', price: 3000, kind: 'tnt', h: [0.32, 0.32, 0.32], mass: 20, blurb: 'Handle with... no, just hit it.' },
+  { id: 'ball', name: 'Wrecking Ball', price: 6000, kind: 'ball', blurb: 'Swinging since before you arrived.' },
+  { id: 'piano', name: 'Grand Piano', price: 8000, kind: 'box', h: [0.75, 0.5, 0.7], mass: 300, blurb: 'Plays one very loud chord.',
+    mesh(h) { const g = new THREE.Group(); const b = mesh(new THREE.BoxGeometry(1.5, 0.6, 1.4), M('#1A1A20')); b.position.y = 0.2; g.add(b); const k = mesh(new THREE.BoxGeometry(0.2, 0.06, 1.3), M('#F4F4F0')); k.position.set(0.72, 0.3, 0); g.add(k); for (const [x, z] of [[0.6, 0.6], [0.6, -0.6], [-0.6, 0]]) { const l = mesh(new THREE.BoxGeometry(0.1, 0.4, 0.1), M('#1A1A20')); l.position.set(x, -0.3, z); g.add(l); } return g; } },
+];
+export const propById = (id) => PROPS.find((p) => p.id === id);
+
+// place a prop with its base on ground point (x, y, z), turned by yaw (degrees); returns a handle
+export function spawnProp(scene, world, def, x, y, z, yaw = 0) {
+  const R = rot(0, yaw, 0), group = new THREE.Group();
+  scene.add(group);
+  const P = { def, group, boxes: [], items: [], statics: [], x, y, z, yaw };
+  // a world point from prop-local (lx, ly, lz)
+  const at = (lx, ly, lz) => [x + R[0] * lx + R[3] * ly + R[6] * lz, y + R[1] * lx + R[4] * ly + R[7] * lz, z + R[2] * lx + R[5] * ly + R[8] * lz];
+  const addBox = (lx, ly, lz, h, mass, m, o = {}) => {
+    const B = world.addBox(at(lx, ly, lz), h, [...R], { mass, body: nextBody++, fr: o.fr ?? 0.6, bounce: o.bounce ?? 0.05, data: P });
+    group.add(m); P.boxes.push(B); P.items.push({ B, m });
+    return B;
+  };
+  switch (def.kind) {
+    case 'box': case 'tnt': {
+      const m = def.kind === 'tnt' ? tntMesh(def.h) : def.mesh(def.h);
+      addBox(0, def.h[1], 0, def.h, def.mass, m);
+      break;
+    }
+    case 'stack': {
+      if (def.id === 'wall') {
+        const bh = [0.22, 0.11, 0.11], red = M('#B4523A'), red2 = M('#9C4430');
+        for (let row = 0; row < 6; row++) for (let col = 0; col < 4; col++) {
+          const zz = (col - 1.5) * 0.45 + (row % 2 ? 0.11 : -0.11);
+          const m = mesh(new THREE.BoxGeometry(bh[2] * 2, bh[1] * 2, bh[0] * 2 - 0.01), (row + col) % 2 ? red : red2);
+          addBox(0, bh[1] + row * bh[1] * 2, zz, [bh[2], bh[1], bh[0]], 4, m, { fr: 0.7 });
+        }
+      } else {
+        const th = [0.32, 0.12, 0.32];
+        for (let k = 0; k < 4; k++) {
+          const m = mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.24, 12), M('#25252B'));
+          addBox(0, th[1] + k * th[1] * 2, 0, th, 8, m, { bounce: 0.6, fr: 0.9 });
+        }
+      }
+      break;
+    }
+    case 'pins': {
+      const ph = [0.16, 0.6, 0.16];
+      for (const [px, pz] of [[0, 0], [0.7, -0.4], [0.7, 0.4], [1.4, -0.8], [1.4, 0], [1.4, 0.8]]) {
+        const g = new THREE.Group();
+        const b = mesh(new THREE.CylinderGeometry(0.12, 0.17, 1.2, 10), M('#F4F4F0')); g.add(b);
+        const s = mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.08, 10), M('#D8402F')); s.position.y = 0.3; g.add(s);
+        addBox(px, ph[1], pz, ph, 6, g);
+      }
+      break;
+    }
+    case 'static': {
+      const [w, hgt, d] = def.size;
+      if (def.id === 'kicker') {
+        // a wedge: one tilted slab rising towards +x... riders come from -x, so it rises away from them
+        const ang = Math.atan2(hgt, w), len = Math.hypot(w, hgt), th = 0.15;
+        const Rs = mul(R, rot(0, 0, ang * 180 / Math.PI));
+        const c = at(0, hgt / 2 - th * Math.cos(ang) / 2, 0);
+        P.statics.push(world.addStatic(c, [len / 2, th / 2, d / 2], Rs, { fr: 0.4 }));
+        const back = at(w / 2 - 0.05, hgt / 2, 0);
+        P.statics.push(world.addStatic(back, [0.05, hgt / 2, d / 2], [...R]));
+        const m = mesh(new THREE.BoxGeometry(len, th, d), M('#D8A24A')); m.position.set(...c); m.quaternion.setFromRotationMatrix(mat4(Rs)); scene.add(m); P.extra = [m];
+        const sm = mesh(new THREE.BoxGeometry(0.1, hgt, d), M('#9C6E2E')); sm.position.set(...back); sm.quaternion.setFromRotationMatrix(mat4(R)); scene.add(sm); P.extra.push(sm);
+        for (const s of [-1, 1]) { const stripe = mesh(new THREE.BoxGeometry(len, th + 0.01, 0.12), M('#26262E')); stripe.position.set(...at(0, hgt / 2 - th * Math.cos(ang) / 2, s * (d / 2 - 0.1))); stripe.quaternion.copy(m.quaternion); scene.add(stripe); P.extra.push(stripe); }
+      } else {
+        const c = at(0, hgt / 2, 0);
+        P.statics.push(world.addStatic(c, [w / 2, hgt / 2, d / 2], [...R], { bounce: def.bounce ?? 0.05, fr: def.bounce ? 0.3 : 0.6 }));
+        const g = new THREE.Group();
+        if (def.id === 'tramp') {
+          const mat = mesh(new THREE.BoxGeometry(w, 0.08, d), M('#2D2D38')); mat.position.y = hgt / 2 - 0.04; g.add(mat);
+          const rim = mesh(new THREE.BoxGeometry(w + 0.1, 0.1, d + 0.1), M('#3F8FD8')); rim.position.y = hgt / 2 - 0.1; g.add(rim);
+          for (const [lx, lz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const l = mesh(new THREE.BoxGeometry(0.08, hgt, 0.08), M('#3F8FD8')); l.position.set(lx * w / 2.2, 0, lz * d / 2.2); g.add(l); }
+        } else {
+          g.add(mesh(new THREE.BoxGeometry(w, hgt, d), M('#B9B4AA')));
+          for (const s of [-1, 1]) { const st = mesh(new THREE.BoxGeometry(w + 0.01, 0.12, d * 0.2), M('#E8C020')); st.position.set(0, 0.2, s * d * 0.3); g.add(st); }
+        }
+        g.position.set(...c); g.quaternion.setFromRotationMatrix(mat4(R)); scene.add(g); P.extra = [g];
+      }
+      break;
+    }
+    case 'ball': {
+      const top = at(0, 7, 0);
+      const anchor = world.add(top[0], top[1], top[2], { mass: 0, r: 0.05, body: nextBody });
+      // pulled back towards the rider's side and let go when the run starts
+      const ang = 0.9, L = 6.2;
+      const bp = at(-Math.sin(ang) * L, 7 - Math.cos(ang) * L, 0);
+      const ball = world.add(bp[0], bp[1], bp[2], { mass: 400, r: 0.5, fr: 0.3, bounce: 0.2, body: nextBody++, sphere: true });
+      world.link(anchor, ball);
+      P.ball = ball; P.anchor = anchor;
+      const bm = mesh(new THREE.IcosahedronGeometry(0.5, 1), M('#3A3A44')); group.add(bm);
+      const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1, 6), M('#77777F')); group.add(chain);
+      const beam = mesh(new THREE.BoxGeometry(0.3, 0.3, 3), M('#E8B020')); beam.position.set(...top); beam.quaternion.setFromRotationMatrix(mat4(R)); scene.add(beam);
+      const posts = [-1, 1].map((s) => { const p = mesh(new THREE.BoxGeometry(0.25, 7.2, 0.25), M('#E8B020')); p.position.set(...at(0, 3.6, s * 1.4)); scene.add(p); return p; });
+      for (const s of [-1, 1]) P.statics.push(world.addStatic(at(0, 3.6, s * 1.4), [0.12, 3.6, 0.12], [...R]));
+      P.extra = [beam, ...posts]; P.ballMesh = bm; P.chain = chain;
+      break;
+    }
+  }
+  if (def.kind === 'tnt') { P.tnt = true; P.lastV = [0, 0, 0]; }
+  return P;
+}
+
+// move meshes to the physics; returns true if a TNT crate should go off this frame
+export function updateProp(P, world, dt) {
+  const m4 = new THREE.Matrix4();
+  for (const { B, m } of P.items) {
+    if (!B.alive) { m.visible = false; continue; }
+    const R = B.R;
+    m4.set(R[0], R[3], R[6], B.c[0], R[1], R[4], R[7], B.c[1], R[2], R[5], R[8], B.c[2], 0, 0, 0, 1);
+    m.matrixAutoUpdate = false; m.matrix.copy(m4);
+  }
+  if (P.ball !== undefined) {
+    const b = P.ball, a = P.anchor;
+    const bp = new THREE.Vector3(world.x[b], world.y[b], world.z[b]), ap = new THREE.Vector3(world.x[a], world.y[a], world.z[a]);
+    P.ballMesh.position.copy(bp);
+    P.chain.position.copy(bp).add(ap).multiplyScalar(0.5);
+    P.chain.scale.y = bp.distanceTo(ap);
+    P.chain.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), ap.clone().sub(bp).normalize());
+  }
+  if (P.tnt && !P.boom && P.boxes[0].alive && dt > 0) {
+    const v = world.boxVel(P.boxes[0], [0, 0, 0]);
+    const dv = Math.hypot(v[0] - P.lastV[0], v[1] - P.lastV[1], v[2] - P.lastV[2]);
+    P.lastV = v;
+    if (dv > 4.5) return true;
+  }
+  return false;
+}
+
+export function removeProp(scene, P) {
+  scene.remove(P.group);
+  for (const m of P.extra || []) scene.remove(m);
+}
+
+function tntMesh(h) {
+  const g = new THREE.Group();
+  g.add(mesh(new THREE.BoxGeometry(h[0] * 2, h[1] * 2, h[2] * 2), M('#C8372B')));
+  const band = mesh(new THREE.BoxGeometry(h[0] * 2.02, h[1] * 0.5, h[2] * 2.02), M('#F4E8C8')); g.add(band);
+  for (const s of [-1, 1]) { const t = mesh(new THREE.BoxGeometry(h[0] * 0.3, h[1] * 0.3, h[2] * 2.04), M('#26262E')); t.position.x = s * h[0] * 0.5; g.add(t); }
+  return g;
+}
+
+export function mat4(R) { return new THREE.Matrix4().set(R[0], R[3], R[6], 0, R[1], R[4], R[7], 0, R[2], R[5], R[8], 0, 0, 0, 0, 1); }
+// product of two 3x3 column-major matrices
+export function mul(A, B) {
+  const o = new Array(9);
+  for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) o[c * 3 + r] = A[r] * B[c * 3] + A[3 + r] * B[c * 3 + 1] + A[6 + r] * B[c * 3 + 2];
+  return o;
+}

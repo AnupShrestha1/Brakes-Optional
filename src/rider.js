@@ -1,189 +1,167 @@
-// The rider: 15 particles posed on the bike while riding, a floppy ragdoll after a crash.
-// Body parts are low-poly boxes stretched between particles.
+// The rider: "Buckle", a crash-test volunteer. A 15-point ragdoll in the particle world, drawn as capsules.
+// Damage is counted per body part from impact speeds; a hard enough hit breaks a limb (it goes floppy).
 
 import * as THREE from '../vendor/three.module.min.js';
-import { Ragdoll } from './ragdoll.js';
-import { PIVOT, BAR_END, BB } from './bikeModel.js';
 
-export const J = { head: 0, chest: 1, pelvis: 2, lSh: 3, rSh: 4, lHip: 5, rHip: 6, lEl: 7, rEl: 8, lHand: 9, rHand: 10, lKnee: 11, rKnee: 12, lFoot: 13, rFoot: 14 };
-const NJ = 15;
+export const RIDER_BODY = 1;
 
-const mat = (c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true });
-const COL = { jersey: mat('#2F62D6'), jersey2: mat('#5D86E8'), shorts: mat('#2B3550'), skin: mat('#E0A27A'), dark: mat('#2B1A12'), helmet: mat('#F08A3C'), sock: mat('#F6EBDD') };
-// dress the rider in an outfit from the garage: { jersey, jersey2, shorts, helmet }
-export function setOutfit(o) { for (const k of ['jersey', 'jersey2', 'shorts', 'helmet']) COL[k].color.set(o[k]); }
-const BOX = new THREE.BoxGeometry(1, 1, 1);
-const Yv = new THREE.Vector3(0, 1, 0);
+// joints: name, rest position for the seated pose (metres, pelvis at the origin, facing +x, +z = right), mass, radius
+const J = {
+  head: [0.06, 0.74, 0, 5, 0.14], neck: [0.04, 0.52, 0, 3, 0.08], chest: [0.02, 0.32, 0, 15, 0.16], pelvis: [0, 0, 0, 12, 0.15],
+  shL: [0.03, 0.47, -0.2, 4, 0.08], shR: [0.03, 0.47, 0.2, 4, 0.08],
+  elL: [0.24, 0.3, -0.24, 2.5, 0.065], elR: [0.24, 0.3, 0.24, 2.5, 0.065],
+  haL: [0.46, 0.36, -0.22, 1.5, 0.06], haR: [0.46, 0.36, 0.22, 1.5, 0.06],
+  hiL: [0, -0.05, -0.11, 6, 0.1], hiR: [0, -0.05, 0.11, 6, 0.1],
+  knL: [0.42, 0.0, -0.13, 4, 0.08], knR: [0.42, 0.0, 0.13, 4, 0.08],
+  ftL: [0.5, -0.42, -0.13, 2, 0.08], ftR: [0.5, -0.42, 0.13, 2, 0.08],
+};
+// other poses only move the limbs
+const POSES = {
+  sit: {},
+  // standing on pedals / pegs, hands forward on bars
+  ride: { knL: [0.3, -0.36, -0.14], knR: [0.3, -0.36, 0.14], ftL: [0.18, -0.78, -0.14], ftR: [0.18, -0.78, 0.14], haL: [0.52, 0.28, -0.25], haR: [0.52, 0.28, 0.25], elL: [0.28, 0.24, -0.26], elR: [0.28, 0.24, 0.26] },
+  // legs straight out in front (sleds, bathtubs)
+  legs: { knL: [0.42, 0.04, -0.12], knR: [0.42, 0.04, 0.12], ftL: [0.82, 0.02, -0.12], ftR: [0.82, 0.02, 0.12], haL: [0.36, 0.16, -0.3], haR: [0.36, 0.16, 0.3], elL: [0.18, 0.2, -0.3], elR: [0.18, 0.2, 0.3] },
+  // arms up (no handles)
+  wave: { haL: [0.1, 0.95, -0.35], haR: [0.1, 0.95, 0.35], elL: [0.06, 0.72, -0.32], elR: [0.06, 0.72, 0.32] },
+};
+const BONES = [['head', 'neck'], ['neck', 'chest'], ['chest', 'pelvis'], ['neck', 'shL'], ['neck', 'shR'], ['shL', 'elL'], ['elL', 'haL'], ['shR', 'elR'], ['elR', 'haR'],
+  ['pelvis', 'hiL'], ['pelvis', 'hiR'], ['hiL', 'knL'], ['knL', 'ftL'], ['hiR', 'knR'], ['knR', 'ftR']];
+const TORSO = ['neck', 'chest', 'pelvis', 'shL', 'shR', 'hiL', 'hiR'];
 
-const LIMBS = [
-  [J.lSh, J.lEl, 0.11, 'jersey'], [J.rSh, J.rEl, 0.11, 'jersey'],
-  [J.lEl, J.lHand, 0.085, 'skin'], [J.rEl, J.rHand, 0.085, 'skin'],
-  [J.lHip, J.lKnee, 0.15, 'shorts'], [J.rHip, J.rKnee, 0.15, 'shorts'],
-  [J.lKnee, J.lFoot, 0.11, 'sock'], [J.rKnee, J.rFoot, 0.11, 'sock'],
-  [J.chest, J.head, 0.09, 'skin'],
+// body parts for damage: which joints, how much a hit there counts, and its name
+export const PARTS = [
+  { id: 'head', name: 'Head', joints: ['head', 'neck'], mult: 1.8 },
+  { id: 'torso', name: 'Torso', joints: ['chest', 'pelvis', 'shL', 'shR', 'hiL', 'hiR'], mult: 1.1 },
+  { id: 'armL', name: 'Left arm', joints: ['elL', 'haL'], mult: 1, limb: ['shL', 'haL'] },
+  { id: 'armR', name: 'Right arm', joints: ['elR', 'haR'], mult: 1, limb: ['shR', 'haR'] },
+  { id: 'legL', name: 'Left leg', joints: ['knL', 'ftL'], mult: 1, limb: ['hiL', 'ftL'] },
+  { id: 'legR', name: 'Right leg', joints: ['knR', 'ftR'], mult: 1, limb: ['hiR', 'ftR'] },
 ];
-
-// three.js-free little vector helpers on arrays
-const v3 = () => new THREE.Vector3();
-const A = v3(), B = v3(), Cc = v3(), D = v3(), E = v3();
-
-function ik(hip, foot, la, lb, bend, out) {
-  D.subVectors(foot, hip);
-  let d = D.length();
-  const max = la + lb - 0.001;
-  if (d > max) { D.multiplyScalar(max / d); d = max; }
-  const along = (la * la - lb * lb + d * d) / (2 * d);
-  const h = Math.sqrt(Math.max(0, la * la - along * along));
-  D.normalize();
-  E.copy(bend).addScaledVector(D, -bend.dot(D)).normalize();
-  return out.copy(hip).addScaledVector(D, along).addScaledVector(E, h);
-}
+export const BREAK_HIT = 140;  // one hit worth this much on a limb breaks it
 
 export class Rider {
   constructor(scene) {
+    this.scene = scene;
     this.group = new THREE.Group();
     scene.add(this.group);
-    this.pts = Array.from({ length: NJ }, v3);
-    this.limbs = LIMBS.map(([a, b, t, c]) => this.mesh(COL[c], t));
-    this.torso = this.mesh(COL.jersey); this.stripe = this.mesh(COL.jersey2); this.hips = this.mesh(COL.shorts);
-    this.headM = new THREE.Mesh(new THREE.IcosahedronGeometry(0.115, 0), COL.skin); this.headM.castShadow = true; this.group.add(this.headM);
-    this.helmet = new THREE.Mesh(new THREE.SphereGeometry(0.15, 7, 4, 0, Math.PI * 2, 0, Math.PI / 2), COL.helmet); this.helmet.castShadow = true; this.group.add(this.helmet);
-    this.hands = [this.mesh(COL.dark), this.mesh(COL.dark)];
-    this.feet = [this.mesh(COL.dark), this.mesh(COL.dark)];
-    this.rag = null;
-    this.crouch = 0.3;
-  }
-  mesh(m) { const x = new THREE.Mesh(BOX, m); x.castShadow = true; this.group.add(x); return x; }
-
-  // local pose in bike model space (+x = left), then into world with the bike matrix
-  poseFromBike(bike, model, dt) {
-    const L = this.local || (this.local = Array.from({ length: NJ }, v3));
-    const sp = bike.speed;
-    const seated = bike.pedaling && !bike.airborne;
-    const crouchT = bike.airborne ? 0.55 : seated ? 0.15 : Math.min(0.75, 0.3 + sp / 40);
-    this.crouch += (crouchT - this.crouch) * Math.min(1, dt * 6);
-    const cr = this.crouch;
-    const wob = bike.bars ? Math.sin(performance.now() / 60) * 0.04 * Math.min(1, Math.abs(bike.bars) * 2) : 0;
-
-    // pelvis, chest, head
-    if (seated) L[J.pelvis].set(0, 1.0, -0.24); else L[J.pelvis].set(0, 1.06 - cr * 0.16, -0.14 - cr * 0.04);
-    L[J.chest].set(wob, 1.42 - cr * 0.14, 0.1 + cr * 0.06);
-    L[J.head].set(wob * 1.5, 1.66 - cr * 0.16, 0.26 + cr * 0.08);
-    L[J.lSh].copy(L[J.chest]).add(A.set(0.19, 0.03, -0.02));
-    L[J.rSh].copy(L[J.chest]).add(A.set(-0.19, 0.03, -0.02));
-    L[J.lHip].copy(L[J.pelvis]).add(A.set(0.11, -0.03, 0));
-    L[J.rHip].copy(L[J.pelvis]).add(A.set(-0.11, -0.03, 0));
-
-    // hands on the bar ends (bars turn about the head tube)
-    const th = -model.barsVisual, c = Math.cos(th), s = Math.sin(th);
-    for (const [hand, side] of [[J.lHand, 1], [J.rHand, -1]]) {
-      const x = BAR_END.x * side, z = BAR_END.z;
-      L[hand].set(x * c + z * s, BAR_END.y, -x * s + z * c).add(PIVOT);
-    }
-    // feet on the pedals
-    const a = seated ? bike.crank : 0;
-    for (const [foot, side, ph] of [[J.lFoot, 1, 0], [J.rFoot, -1, Math.PI]]) {
-      L[foot].set(0.12 * side, BB.y + Math.sin(a + ph) * 0.17 + 0.05, BB.z + Math.cos(a + ph) * 0.17);
-    }
-    // joints by IK
-    ik(L[J.lSh], L[J.lHand], 0.29, 0.28, B.set(0.7, -0.3, -0.6), L[J.lEl]);
-    ik(L[J.rSh], L[J.rHand], 0.29, 0.28, B.set(-0.7, -0.3, -0.6), L[J.rEl]);
-    ik(L[J.lHip], L[J.lFoot], 0.45, 0.45, B.set(0.15, 0.2, 1), L[J.lKnee]);
-    ik(L[J.rHip], L[J.rFoot], 0.45, 0.45, B.set(-0.15, 0.2, 1), L[J.rKnee]);
-
-    const m = model.root.matrix;
-    for (let i = 0; i < NJ; i++) this.pts[i].copy(L[i]).applyMatrix4(m);
-    this.fwd = (this.fwd || v3()).set(0, 0, 1).transformDirection(m);
-    this.render();
-  }
-
-  startRagdoll(bike, kind, dt) {
-    const rag = (this.rag = new Ragdoll(NJ));
-    this.pts.forEach((p, i) => rag.set(i, p.x, p.y, p.z));
-    const link = (a, b) => rag.link(J[a], J[b]);
-    [['lSh', 'lEl'], ['lEl', 'lHand'], ['rSh', 'rEl'], ['rEl', 'rHand'], ['lHip', 'lKnee'], ['lKnee', 'lFoot'], ['rHip', 'rKnee'], ['rKnee', 'rFoot'],
-      ['lSh', 'rSh'], ['lHip', 'rHip'], ['lSh', 'lHip'], ['rSh', 'rHip'], ['lSh', 'rHip'], ['rSh', 'lHip'], ['chest', 'lSh'], ['chest', 'rSh'],
-      ['pelvis', 'lHip'], ['pelvis', 'rHip'], ['chest', 'pelvis'], ['chest', 'lHip'], ['chest', 'rHip'], ['head', 'chest'], ['head', 'lSh'], ['head', 'rSh']]
-      .forEach(([a, b]) => link(a, b));
-    rag.r[J.head] = 0.13; rag.r[J.chest] = 0.12; rag.r[J.pelvis] = 0.11;
-    rag.w[J.chest] = 0.5; rag.w[J.pelvis] = 0.5;
-
-    const v = bike.vel, f = this.fwd;
-    const fly = kind === 'rock' || kind === 'log' || kind === 'wall' || kind === 'overBars';
-    const upper = [J.head, J.chest, J.lSh, J.rSh, J.lEl, J.rEl, J.lHand, J.rHand];
-    const spin = v3().set(Math.random() - 0.5, 0, Math.random() - 0.5).multiplyScalar(3);
-    for (let i = 0; i < NJ; i++) {
-      const isUp = upper.includes(i);
-      let vx = v.x, vy = v.y + 1.6, vz = v.z;
-      if (fly && isUp) { vx += f.x * 2; vy += 2.2; vz += f.z * 2; }
-      if (!fly && isUp) { vx -= f.x * 1.2; vy += 0.6; vz -= f.z * 1.2; }
-      if (i === J.head || i === J.lHand || i === J.rHand) { vx += spin.x; vz += spin.z; }
-      rag.setVel(i, vx, vy, vz, dt);
-    }
-  }
-
-  stepRagdoll(dt) {
-    if (!this.rag) return;
-    this.rag.step(dt, 10);
-    const p = this.rag.p;
-    for (let i = 0; i < NJ; i++) this.pts[i].set(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]);
-    this.render();
-  }
-
-  render() {
-    const P = this.pts;
-    LIMBS.forEach(([a, b, t], i) => this.seg(this.limbs[i], P[a], P[b], t, t));
-    // torso box oriented by the shoulders
-    const up = A.subVectors(P[J.chest], P[J.pelvis]);
-    const len = up.length(); up.normalize();
-    const side = B.subVectors(P[J.lSh], P[J.rSh]);
-    side.addScaledVector(up, -side.dot(up)).normalize();
-    const fw = Cc.crossVectors(side, up);
-    const basis = new THREE.Matrix4().makeBasis(side, up, fw);
-    for (const m of [this.torso, this.stripe, this.hips]) m.quaternion.setFromRotationMatrix(basis);
-    this.torso.scale.set(0.36, len + 0.12, 0.22);
-    this.torso.position.copy(P[J.pelvis]).addScaledVector(up, len * 0.5);
-    this.stripe.scale.set(0.37, 0.07, 0.23);
-    this.stripe.position.copy(P[J.pelvis]).addScaledVector(up, len * 0.62);
-    this.hips.scale.set(0.33, 0.2, 0.23);
-    this.hips.position.copy(P[J.pelvis]);
-    this.headM.position.copy(P[J.head]);
-    this.helmet.position.copy(P[J.head]).addScaledVector(up, 0.02);
-    this.helmet.quaternion.setFromRotationMatrix(basis);
-    this.headM.quaternion.copy(this.helmet.quaternion);
-    this.hands.forEach((m, i) => { m.position.copy(P[i ? J.rHand : J.lHand]); m.scale.setScalar(0.09); });
-    this.feet.forEach((m, i) => {
-      m.position.copy(P[i ? J.rFoot : J.lFoot]);
-      m.quaternion.copy(this.torso.quaternion);
-      m.scale.set(0.1, 0.08, 0.24);
+    const mat = (c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true });
+    this.base = { suit: new THREE.Color('#F28A2E'), dark: new THREE.Color('#2A2A33'), helmet: new THREE.Color('#F4F1EA') };
+    this.mats = {};
+    for (const p of PARTS) this.mats[p.id] = mat(p.id === 'head' ? this.base.helmet : this.base.suit);
+    this.darkMat = mat(this.base.dark);
+    const caps = (r, len, m) => { const g = new THREE.CapsuleGeometry(r, len, 3, 8); const o = new THREE.Mesh(g, m); o.castShadow = true; this.group.add(o); return o; };
+    // segments: [from, to, radius, material key]
+    this.segs = [
+      ['chest', 'pelvis', 0.17, 'torso'], ['shL', 'shR', 0.09, 'torso'], ['hiL', 'hiR', 0.11, 'torso'],
+      ['shL', 'elL', 0.065, 'armL'], ['elL', 'haL', 0.055, 'armL'], ['shR', 'elR', 0.065, 'armR'], ['elR', 'haR', 0.055, 'armR'],
+      ['hiL', 'knL', 0.085, 'legL'], ['knL', 'ftL', 0.07, 'legL'], ['hiR', 'knR', 0.085, 'legR'], ['knR', 'ftR', 0.07, 'legR'],
+      ['neck', 'chest', 0.07, 'torso'],
+    ].map(([a, b, r, k]) => {
+      const len = Math.hypot(...[0, 1, 2].map((i) => J[a][i] - J[b][i]));
+      return { a, b, mesh: caps(r, Math.max(0.01, len - r), this.mats[k]) };
     });
+    // head: helmet with a dark visor and a stripe; hands and boots
+    const head = new THREE.Group();
+    const hm = new THREE.Mesh(new THREE.IcosahedronGeometry(0.15, 1), this.mats.head); hm.castShadow = true; head.add(hm);
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.22), this.darkMat); visor.position.set(0.11, 0, 0); head.add(visor);
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.04, 0.05), mat('#F2C230')); stripe.position.set(0, 0.11, 0); head.add(stripe);
+    this.head = head; this.group.add(head);
+    this.ends = ['haL', 'haR', 'ftL', 'ftR'].map((j) => {
+      const m = new THREE.Mesh(j[0] === 'h' ? new THREE.IcosahedronGeometry(0.065, 0) : new THREE.BoxGeometry(0.22, 0.1, 0.11), this.darkMat);
+      m.castShadow = true; this.group.add(m); return { j, m };
+    });
+    // crash-test marker discs on the shoulders
+    this.discs = ['shL', 'shR'].map((j) => { const d = new THREE.Mesh(new THREE.CircleGeometry(0.06, 12), mat('#F2C230')); this.group.add(d); return { j, m: d }; });
+    this._v = new THREE.Vector3(); this._u = new THREE.Vector3(0, 1, 0); this._q = new THREE.Quaternion();
   }
 
-  seg(m, a, b, tx, tz) {
-    const d = D.subVectors(b, a); const l = d.length() || 1e-4;
-    m.position.copy(a).addScaledVector(d, 0.5);
-    m.quaternion.setFromUnitVectors(Yv, d.multiplyScalar(1 / l));
-    m.scale.set(tx, l + tx * 0.5, tz);
-  }
-
-  // funny medical report from how hard each body part actually hit the ground
-  injuries() {
-    if (!this.rag) return [];
-    const imp = this.rag.impact;
-    const parts = [
-      ['Skull', [J.head]], ['Left collarbone', [J.lSh]], ['Right collarbone', [J.rSh]], ['Ribs', [J.chest]],
-      ['Left wrist', [J.lHand]], ['Right wrist', [J.rHand]], ['Left elbow', [J.lEl]], ['Right elbow', [J.rEl]],
-      ['Tailbone', [J.pelvis]], ['Left knee', [J.lKnee]], ['Right knee', [J.rKnee]], ['Left ankle', [J.lFoot]], ['Right ankle', [J.rFoot]],
-    ];
-    const grades = [[4, 'Bruised', 120, 400], [6, 'Sprained', 600, 1500], [8.5, 'Cracked', 1800, 3500], [11, 'Fractured', 3800, 7200], [14, 'Shattered', 9000, 16000]];
-    const out = [];
-    for (const [name, ids] of parts) {
-      const hit = Math.max(...ids.map((i) => imp[i]));
-      let g = null;
-      for (const gr of grades) if (hit >= gr[0]) g = gr;
-      if (g) out.push({ bone: name, damage: g[1], cost: Math.round((g[2] + Math.random() * (g[3] - g[2])) / 10) * 10, hit });
+  // put the rider into the world: pelvis at p (world), pose name; returns joint ids
+  spawn(world, p, pose = 'sit', tilt = 0) {
+    this.world = world;
+    const P = { ...Object.fromEntries(Object.entries(J).map(([k, v]) => [k, v.slice(0, 3)])), ...(POSES[pose] || {}) };
+    const c = Math.cos(tilt), s = Math.sin(tilt);
+    this.id = {};
+    for (const [k, v] of Object.entries(J)) {
+      const [lx, ly, lz] = P[k];
+      // tilt the whole pose about z (pitch) to match the vehicle
+      const x = lx * c - ly * s, y = lx * s + ly * c;
+      this.id[k] = world.add(p[0] + x, p[1] + y, p[2] + lz, { mass: v[3], r: v[4], fr: 0.55, bounce: 0.15, body: RIDER_BODY, sphere: true });
     }
-    out.sort((a, b) => b.hit - a.hit);
-    return out.slice(0, 4);
+    const id = this.id;
+    for (const [a, b] of BONES) world.link(id[a], id[b]);
+    for (let i = 0; i < TORSO.length; i++) for (let j = i + 1; j < TORSO.length; j++) { const L = world.link(id[TORSO[i]], id[TORSO[j]]); L.torso = true; }
+    world.link(id.head, id.shL, { stiff: 0.4 }); world.link(id.head, id.shR, { stiff: 0.4 }); world.link(id.head, id.chest, { stiff: 0.4 });
+    // joint limits: elbows and knees can't fold flat, head can't sink into the chest
+    this.limits = {};
+    for (const [a, m, b, part] of [['shL', 'elL', 'haL', 'armL'], ['shR', 'elR', 'haR', 'armR'], ['hiL', 'knL', 'ftL', 'legL'], ['hiR', 'knR', 'ftR', 'legR']]) {
+      const full = dist(J[a], J[m]) + dist(J[m], J[b]);
+      this.limits[part] = [world.link(id[a], id[b], { rest: full * 0.45, min: true }), world.link(id[a], id[b], { rest: full * 1.0, max: true, stiff: 0.5 })];
+    }
+    world.link(id.head, id.pelvis, { rest: 0.6, min: true });
+    world.link(id.ftL, id.ftR, { rest: 0.12, min: true }); world.link(id.knL, id.knR, { rest: 0.14, min: true });
+    // damage bookkeeping
+    this.partOf = {};
+    for (const part of PARTS) for (const j of part.joints) this.partOf[id[j]] = part;
+    this.dmg = Object.fromEntries(PARTS.map((p) => [p.id, 0]));
+    this.broken = {};
+    this.total = 0;
+    for (const p of PARTS) this.mats[p.id].color.copy(p.id === 'head' ? this.base.helmet : this.base.suit);
+    this.ids = Object.values(id);
+    return id;
+  }
+
+  // an impact on particle i at speed sp (m/s); returns {dmg, part, broke} or null
+  hit(i, sp) {
+    const part = this.partOf[i];
+    if (!part || sp < 4) return null;
+    const dmg = Math.pow(sp - 4, 1.5) * 6 * part.mult;
+    if (dmg < 1) return null;
+    this.dmg[part.id] += dmg; this.total += dmg;
+    let broke = false;
+    if (part.limb && !this.broken[part.id] && dmg > BREAK_HIT) {
+      this.broken[part.id] = true; broke = true;
+      for (const L of this.limits[part.id]) L.alive = false; // a broken limb flops about
+    }
+    return { dmg, part, broke };
+  }
+  blastHit(cx, cy, cz, radius, power) {
+    let sum = 0;
+    for (const part of PARTS) {
+      const i = this.id[part.joints[0]], w = this.world;
+      const d = Math.hypot(w.x[i] - cx, w.y[i] - cy, w.z[i] - cz);
+      if (d < radius) { const dmg = power * (1 - d / radius) * part.mult; this.dmg[part.id] += dmg; sum += dmg; }
+    }
+    this.total += sum;
+    return sum;
+  }
+
+  pos(name, out) { const i = this.id[name], w = this.world; return out.set(w.x[i], w.y[i], w.z[i]); }
+
+  update() {
+    const w = this.world, v = this._v, a = new THREE.Vector3(), b = new THREE.Vector3();
+    for (const s of this.segs) {
+      this.pos(s.a, a); this.pos(s.b, b);
+      s.mesh.position.copy(a).add(b).multiplyScalar(0.5);
+      v.copy(b).sub(a);
+      if (v.lengthSq() > 1e-8) s.mesh.quaternion.setFromUnitVectors(this._u, v.normalize());
+    }
+    // head faces where the chest faces
+    this.pos('head', this.head.position);
+    const up = this.pos('neck', a).sub(this.pos('chest', b)).normalize();
+    const side = this.pos('shR', a).sub(this.pos('shL', b)).normalize();
+    const fwd = new THREE.Vector3().crossVectors(up, side).normalize();
+    const m = new THREE.Matrix4().makeBasis(fwd, up, side);
+    this.head.quaternion.setFromRotationMatrix(m);
+    for (const e of this.ends) { this.pos(e.j, e.m.position); e.m.quaternion.copy(this.head.quaternion); }
+    for (const d of this.discs) { this.pos(d.j, d.m.position); d.m.position.addScaledVector(side, d.j === 'shR' ? 0.09 : -0.09); d.m.lookAt(d.m.position.clone().addScaledVector(side, d.j === 'shR' ? 1 : -1)); }
+    // bruises: parts go from suit colour towards purple as they take damage
+    const bruise = new THREE.Color('#6B2F8F');
+    for (const p of PARTS) {
+      const k = Math.min(0.85, this.dmg[p.id] / 900);
+      this.mats[p.id].color.copy(p.id === 'head' ? this.base.helmet : this.base.suit).lerp(bruise, k);
+    }
   }
 }
+
+function dist(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); }
