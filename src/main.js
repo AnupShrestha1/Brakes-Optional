@@ -282,6 +282,15 @@ function buildWorld() {
 // every contact at speed: rider parts take damage, other things make noise
 let lastSound = 0;
 function onHit(i, sp, kind, other) {
+  // glass shatters: a tinkle and a spray of shards whenever a pane takes a real knock
+  if (sp > 3 && G.state === 'run') {
+    const gp = kind === 'box' && other.data && other.data.glass ? other.data : world.body[i] >= 100 ? props.find((q) => q.glass && q.boxes.some((b) => b.ids.includes(i))) : null;
+    const now = performance.now();
+    if (gp && now - (gp.lastShatter || 0) > 90) {
+      gp.lastShatter = now; audio.glass();
+      spray(world.x[i], world.y[i], world.z[i], 10, 3, ['#C8ECFC', '#A8DCF4', '#FFFFFF'], 0.08);
+    }
+  }
   if (world.body[i] === RIDER_BODY) {
     if (kind === 'box' && other.data && other.data.tnt && sp > 3.5 && G.state === 'run') G.pendingBoom = other.data;
     // light things hurt less: scale by how heavy the other object is next to this body part

@@ -49,6 +49,12 @@ export const audio = {
     noise(t, 0.07, 1800, 0.3 + k * 0.4, 'bandpass');
     tone(t, 180 + Math.random() * 60, 120, 0.08, 0.2 + k * 0.3, 'triangle');
   },
+  glass() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    noise(t, 0.25, 4500, 0.5, 'highpass');
+    for (let k = 0; k < 5; k++) { const f = 2400 + Math.random() * 3200; tone(t + Math.random() * 0.12, f, f * 0.9, 0.12, 0.05, 'sine'); }
+  },
   boom() {
     if (!ctx) return;
     const t = ctx.currentTime;

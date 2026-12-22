@@ -29,9 +29,11 @@ export const PROPS = [
     mesh() { const g = new THREE.Group(); g.add(mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.9, 12), M('#2F6FB8'))); for (const y of [-0.25, 0.25]) { const r = mesh(new THREE.CylinderGeometry(0.31, 0.31, 0.05, 12), M('#1F4F88')); r.position.y = y; g.add(r); } return g; } },
   { id: 'kicker', name: 'Kicker Ramp', price: 300, kind: 'static', size: [2.4, 0.9, 2.4], blurb: 'Up is the only way to come down harder.' },
   { id: 'wall', name: 'Brick Wall', price: 600, kind: 'stack', blurb: 'Twenty-four bricks of bad decisions.' },
+  { id: 'glass', name: 'Glass Wall', price: 1200, kind: 'stack', blurb: 'Nine panes of floor-to-ceiling regret.' },
   { id: 'tyres', name: 'Tyre Stack', price: 900, kind: 'stack', blurb: 'Bouncy. Sends you back where you came from.' },
   { id: 'barrier', name: 'Concrete Barrier', price: 1000, kind: 'static', size: [0.6, 0.9, 3], blurb: 'Does not move. At all.' },
   { id: 'tramp', name: 'Trampoline', price: 1500, kind: 'static', size: [2.2, 0.5, 2.2], bounce: 1.25, blurb: 'Boing. Then pain.' },
+  { id: 'bumper', name: 'Pinball Bumper', price: 2500, kind: 'static', size: [0.9, 1.1, 2.4], bounce: 1.6, blurb: 'Two hundred points. And a concussion.' },
   { id: 'pins', name: 'Giant Pins', price: 2000, kind: 'pins', blurb: 'Bowling, but you are the ball.' },
   { id: 'tnt', name: 'TNT Crate', price: 3000, kind: 'tnt', h: [0.32, 0.32, 0.32], mass: 20, blurb: 'Handle with... no, just hit it.' },
   { id: 'ball', name: 'Wrecking Ball', price: 6000, kind: 'ball', blurb: 'Swinging since before you arrived.' },
@@ -75,6 +77,16 @@ export function spawnProp(scene, world, def, x, y, z, yaw = 0, tilt = 0) {
           const m = mesh(new THREE.BoxGeometry(bh[2] * 2, bh[1] * 2, bh[0] * 2 - 0.01), (row + col) % 2 ? red : red2);
           addBox(0, bh[1] + row * bh[1] * 2, zz, [bh[2], bh[1], bh[0]], 4, m, { fr: 0.7 });
         }
+      } else if (def.id === 'glass') {
+        // panes held in place (weightless) until the rider is close, so they stand perfectly until hit
+        const gh = [0.04, 0.3, 0.35], mat = new THREE.MeshLambertMaterial({ color: '#A8DCF4', transparent: true, opacity: 0.5 });
+        P.frozen = [];
+        for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) {
+          const m = new THREE.Mesh(new THREE.BoxGeometry(gh[0] * 2, gh[1] * 2 - 0.02, gh[2] * 2 - 0.02), mat);
+          const B = addBox(0, gh[1] + row * gh[1] * 2, (col - 1) * gh[2] * 2, gh, 2, m, { fr: 0.2 });
+          for (const i of B.ids) { P.frozen.push([i, world.w[i]]); world.w[i] = 0; }
+        }
+        P.glass = true; P.trigger = at(0, 0, 0);
       } else {
         const th = [0.32, 0.12, 0.32];
         for (let k = 0; k < 4; k++) {
@@ -115,6 +127,10 @@ export function spawnProp(scene, world, def, x, y, z, yaw = 0, tilt = 0) {
           const mat = mesh(new THREE.BoxGeometry(w, 0.08, d), M('#2D2D38')); mat.position.y = hgt / 2 - 0.04; g.add(mat);
           const rim = mesh(new THREE.BoxGeometry(w + 0.1, 0.1, d + 0.1), M('#3F8FD8')); rim.position.y = hgt / 2 - 0.1; g.add(rim);
           for (const [lx, lz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const l = mesh(new THREE.BoxGeometry(0.08, hgt, 0.08), M('#3F8FD8')); l.position.set(lx * w / 2.2, 0, lz * d / 2.2); g.add(l); }
+        } else if (def.id === 'bumper') {
+          g.add(mesh(new THREE.BoxGeometry(w, hgt, d), M('#D8402F')));
+          for (const y of [-0.25, 0.25]) { const b = mesh(new THREE.BoxGeometry(w + 0.02, 0.12, d + 0.02), M('#F4F4F0')); b.position.y = y * hgt; g.add(b); }
+          const top = mesh(new THREE.BoxGeometry(w * 0.7, 0.1, d * 0.8), new THREE.MeshBasicMaterial({ color: '#FFD040' })); top.position.y = hgt / 2 + 0.05; g.add(top);
         } else {
           g.add(mesh(new THREE.BoxGeometry(w, hgt, d), M('#B9B4AA')));
           for (const s of [-1, 1]) { const st = mesh(new THREE.BoxGeometry(w + 0.01, 0.12, d * 0.2), M('#E8C020')); st.position.set(0, 0.2, s * d * 0.3); g.add(st); }
@@ -167,6 +183,10 @@ export function updateProp(P, world, dt, rider) {
   if (P.held && rider && dt > 0) {
     const dx = rider[0] - P.trigger[0], dz = rider[2] - P.trigger[2];
     if (Math.hypot(dx, dz) < 9) { world.w[P.ball] = P.ballW; P.held = false; }
+  }
+  if (P.frozen && rider && dt > 0) {
+    const dx = rider[0] - P.trigger[0], dz = rider[2] - P.trigger[2];
+    if (Math.hypot(dx, dz) < 3.5) { for (const [i, w] of P.frozen) world.w[i] = w; P.frozen = null; }
   }
   if (P.tnt && !P.boom && P.boxes[0].alive && dt > 0) {
     const v = world.boxVel(P.boxes[0], [0, 0, 0]);
