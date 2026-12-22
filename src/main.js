@@ -73,20 +73,60 @@ function resize() {
 window.addEventListener('resize', resize); resize();
 
 // ---------- the map: static meshes and scenery ----------
-let mapGroup = null, placeMeshes = [];
+let mapGroup = null, placeMeshes = [], staticMeshes = [];
 function buildMapScene(map) {
-  if (mapGroup) scene.remove(mapGroup);
-  mapGroup = new THREE.Group(); scene.add(mapGroup); placeMeshes = [];
+  if (mapGroup) { scene.remove(mapGroup); mapGroup.traverse((o) => o.geometry && o.geometry.dispose()); }
+  mapGroup = new THREE.Group(); scene.add(mapGroup); placeMeshes = []; staticMeshes = [];
   scene.background = skyTexture(map.sky);
   scene.fog = new THREE.Fog(map.fog[0], map.fog[1], map.fog[2]);
+  // every static box, merged into a few meshes (surfaces you can place on, ones you can't, and the
+  // huge ground slabs that only receive shadows): hundreds of draw calls become three
+  const parts = { place: [], solid: [], ground: [] };
   for (const st of map.statics) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(...st.s), new THREE.MeshLambertMaterial({ color: st.c, flatShading: true }));
-    m.position.set(...st.p); m.rotation.set(...st.r.map((d) => d * Math.PI / 180));
-    m.receiveShadow = true; m.castShadow = Math.max(...st.s) < 60;
-    mapGroup.add(m);
-    if (st.place) placeMeshes.push(m);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(...st.s), new THREE.MeshLambertMaterial({ color: st.c }));
+    m.position.set(...st.p); m.rotation.set(...st.r.map((d) => d * Math.PI / 180), 'ZYX');
+    m.updateMatrixWorld(true);
+    (Math.max(...st.s) >= 60 ? parts.ground : st.place ? parts.place : parts.solid).push(m);
   }
-  decorate(map, mapGroup);
+  for (const [k, list] of Object.entries(parts)) {
+    if (!list.length) continue;
+    const merged = mergeMeshes(list);
+    merged.receiveShadow = true; merged.castShadow = k !== 'ground';
+    mapGroup.add(merged);
+    if (k !== 'solid') placeMeshes.push(merged);
+    staticMeshes.push(merged);
+  }
+  // scenery: built as loose meshes, then merged the same way
+  const deco = new THREE.Group();
+  decorate(map, deco);
+  deco.updateMatrixWorld(true);
+  const dm = [];
+  deco.traverse((o) => { if (o.isMesh) dm.push(o); });
+  if (dm.length) { const merged = mergeMeshes(dm); merged.castShadow = true; merged.receiveShadow = true; mapGroup.add(merged); }
+}
+// one flat-shaded mesh from many: geometry baked into world space, each part's colour as vertex colour
+function mergeMeshes(meshes) {
+  let count = 0;
+  const geos = meshes.map((m) => {
+    const g = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrixWorld);
+    count += g.attributes.position.count;
+    return [g, m.material.color];
+  });
+  const pos = new Float32Array(count * 3), col = new Float32Array(count * 3);
+  let o = 0;
+  for (const [g, c] of geos) {
+    const p = g.attributes.position.array;
+    pos.set(p, o * 3);
+    for (let i = 0; i < g.attributes.position.count; i++) { col[(o + i) * 3] = c.r; col[(o + i) * 3 + 1] = c.g; col[(o + i) * 3 + 2] = c.b; }
+    o += g.attributes.position.count;
+    g.dispose();
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+  return new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
 }
 function skyTexture([top, bottom]) {
   const c = document.createElement('canvas'); c.width = 4; c.height = 256;
@@ -356,11 +396,13 @@ function resetOrbit() {
   orbit.target.set(...m.focus);
   const v = new THREE.Vector3(...m.view).sub(orbit.target);
   orbit.dist = v.length(); orbit.theta = Math.atan2(v.x, v.z); orbit.phi = Math.asin(v.y / orbit.dist);
+  if (camera.aspect < 0.8) orbit.dist *= 1.5;   // portrait phones see less across, so stand further back
 }
 function updateCamera(dt) {
   if (G.state === 'run' || G.state === 'results') {
     const p = rider.pos('chest', tmp);
-    const want = tmp2.set(p.x - 4.2, p.y + 3.4, p.z + 4.8);
+    const far = camera.aspect < 0.8 ? 1.45 : 1;
+    const want = tmp2.set(p.x - 4.2 * far, p.y + 3.4 * far, p.z + 4.8 * far);
     if (!G.camPos) G.camPos = camera.position.clone();
     G.camPos.lerp(want, 1 - Math.exp(-dt * 3));
     camera.position.copy(G.camPos);
@@ -397,7 +439,7 @@ canvas.addEventListener('pointermove', (e) => {
     const before = Math.hypot(a.x - b.x, a.y - b.y);
     p.x = e.clientX; p.y = e.clientY;
     const after = Math.hypot(a.x - b.x, a.y - b.y);
-    orbit.dist = clamp(orbit.dist * before / Math.max(1, after), 6, 90);
+    orbit.dist = clamp(orbit.dist * before / Math.max(1, after), 6, 120);
     return;
   }
   orbit.theta -= (e.clientX - p.x) * 0.006;
@@ -412,7 +454,7 @@ const endPointer = (e) => {
 canvas.addEventListener('pointerup', endPointer);
 canvas.addEventListener('pointercancel', (e) => { pointers.delete(e.pointerId); downAt = null; });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-canvas.addEventListener('wheel', (e) => { if (G.state === 'setup' || G.state === 'menu') orbit.dist = clamp(orbit.dist * (1 + Math.sign(e.deltaY) * 0.1), 6, 90); e.preventDefault(); }, { passive: false });
+canvas.addEventListener('wheel', (e) => { if (G.state === 'setup' || G.state === 'menu') orbit.dist = clamp(orbit.dist * (1 + Math.sign(e.deltaY) * 0.1), 6, 120); e.preventDefault(); }, { passive: false });
 
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 // a hit on a placeable surface: the point, plus how far the surface leans about z (degrees) so props sit flush
@@ -432,7 +474,7 @@ function pick(e) {
 function surfaceAt(x, z) {
   mapGroup.updateMatrixWorld(true);
   ray.set(new THREE.Vector3(x, 200, z), new THREE.Vector3(0, -1, 0));
-  const p = surfaceHit(ray.intersectObjects(mapGroup.children, false)[0]);
+  const p = surfaceHit(ray.intersectObjects(staticMeshes, false)[0]);
   return p ? { y: p.y, tilt: p.tilt } : null;
 }
 // the setup's selected tool: a prop id, or 'erase'
@@ -525,7 +567,7 @@ function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 // local testing hooks (localhost only)
 if (TEST) {
   window.__bc = {
-    G, save, orbit, get world() { return world; }, rider, get vehicle() { return vehicle; }, get props() { return props; }, ui, buildWorld, launch, finishRun,
+    G, save, orbit, renderer, scene, camera, get world() { return world; }, rider, get vehicle() { return vehicle; }, get props() { return props; }, ui, buildWorld, launch, finishRun,
     // run the simulation quickly without rendering: seconds of game time
     sim(sec) { const n = Math.round(sec * 60); for (let k = 0; k < n && G.state === 'run'; k++) { simStep(1 / 60); const m = world.motion(rider.ids); G.still = m < 0.35 ? G.still + 1 / 60 : 0; if ((G.t > 2.5 && G.still > 1.2) || G.t > 16 || world.y[rider.id.pelvis] < -15) finishRun(); } },
     coins(n) { save.coins += n; persist(); },
