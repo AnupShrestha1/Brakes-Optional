@@ -101,35 +101,58 @@ export class Vehicle {
     this.def = def; this.world = world;
     const c = Math.cos(tilt), sn = Math.sin(tilt);
     const R = [c, sn, 0, -sn, c, 0, 0, 0, 1];
-    const centre = [s[0] - sn * def.lift, s[1] + c * def.lift, s[2]];
-    this.box = world.addBox(centre, def.h, R, { mass: def.mass, body: VEHICLE_BODY, fr: def.slide ? 0.04 : 0.5, r: 0.04 });
-    this.wheels = def.wheels.map(([x, y, z, r]) => {
-      const p = world.boxPoint(this.box, [x, y, z], [0, 0, 0]);
-      const i = world.add(p[0], p[1], p[2], { mass: 2 + r * 10, r, fr: 0.03, bounce: 0.15, body: VEHICLE_BODY, sphere: true });
-      const pin = world.pin(i, this.box, [x, y, z], { stiff: 0.5, brk: 0.8 });
-      return { i, r, pin, spin: 0, l: [x, y, z] };
+    // One rigid box carries the whole vehicle: its four bottom corners are the wheels (or skids), its
+    // top corners the top of the chassis. Pinned-on wheels wobbled and tipped carts over; this can't.
+    // Everything else is described in chassis coordinates; `off` is where the box centre sits in them.
+    const ws = def.wheels, top = def.h[1];
+    const wr = ws.length ? Math.max(...ws.map((q) => q[3])) : 0.04;
+    const axle = ws.length ? Math.min(...ws.map((q) => q[1])) : -def.h[1] + wr;
+    // wheels in a "+" (office chair) become a square of the same reach; two in a line (bike) get some width
+    let ax = ws.length ? Math.max(...ws.map((q) => Math.abs(q[0]))) : def.h[0] - wr;
+    let az = ws.length ? Math.max(...ws.map((q) => Math.abs(q[2]))) : def.h[2] - wr;
+    if (ws.length === 4 && ws.some((q) => Math.abs(q[0]) < 0.01)) { ax *= 0.75; az *= 0.75; }
+    az = Math.max(az, 0.16);
+    const chy = (top - axle) / 2;
+    this.off = [0, (top + axle) / 2, 0];
+    const lift = def.lift;
+    const chassis = [s[0] - sn * lift, s[1] + c * lift, s[2]];
+    const centre = [chassis[0] - sn * this.off[1], chassis[1] + c * this.off[1], chassis[2]];
+    this.box = world.addBox(centre, [ax + wr * 0.6, chy + wr * 0.6, az + wr * 0.6], R, {
+      mass: def.mass + ws.length * 3, body: VEHICLE_BODY, fr: 0.5, r: 0.05, ch: [ax, chy, az],
+      bottom: { r: wr, fr: def.slide ? 0.05 : 0.025, bounce: 0.12 },
     });
+    this.box.fr = def.slide ? 0.05 : 0.5;
+    this.bottom = this.box.ids.filter((_, k) => !(k & 2));
+    const L = (l) => [l[0] - this.off[0], l[1] - this.off[1], l[2] - this.off[2]];
+    this.wheels = ws.map(([x, y, z, r]) => ({ r, l: L([x, y, z]), spin: 0 }));
     // the rider sits on the seat; hands and feet are pinned where they spawn when the vehicle has grips/pegs
-    const seat = world.boxPoint(this.box, def.seat, [0, 0, 0]);
+    const seat = world.boxPoint(this.box, L(def.seat), [0, 0, 0]);
     const id = rider.spawn(world, seat, def.pose, tilt);
     world.noCollide(VEHICLE_BODY, 1);
     const local = (i) => toLocal(world, this.box, [world.x[i], world.y[i], world.z[i]]);
-    this.pins = [world.pin(id.pelvis, this.box, def.seat, { stiff: 0.5, brk: 0.35, tag: 'seat' })];
+    this.pins = [world.pin(id.pelvis, this.box, L(def.seat), { stiff: 0.5, brk: 0.35, tag: 'seat' })];
+    // and a belt across the chest: with only the pelvis held, the torso balanced on it like an upturned
+    // pendulum and its sway rolled the whole vehicle over
+    this.pins.push(world.pin(id.chest, this.box, local(id.chest), { stiff: 0.5, brk: 0.35, tag: 'belt' }));
     if (def.grips) for (const j of ['haL', 'haR']) this.pins.push(world.pin(id[j], this.box, local(id[j]), { stiff: 0.4, brk: 0.25, tag: 'grip' }));
     if (def.pegs || def.pose === 'legs') for (const j of ['ftL', 'ftR']) this.pins.push(world.pin(id[j], this.box, local(id[j]), { stiff: 0.4, brk: 0.3, tag: 'peg' }));
     this.attached = true;
     this.burn = def.burn || 0;
-    // meshes
-    this.group = new THREE.Group(); def.mesh(this.group); scene.add(this.group);
+    // meshes: the chassis model hangs off the box frame, shifted back to chassis coordinates
+    this.group = new THREE.Group(); scene.add(this.group);
+    const inner = new THREE.Group(); inner.position.set(-this.off[0], -this.off[1], -this.off[2]);
+    def.mesh(inner); this.group.add(inner);
+    this.group.userData.flame = inner.userData.flame;
     const tyre = M('#26262E'), hub = M('#C9CED4');
     this.wheelMeshes = this.wheels.map((w) => {
       const g = new THREE.Group();
       const t = new THREE.Mesh(new THREE.CylinderGeometry(w.r, w.r, Math.max(0.05, w.r * 0.5), 14), tyre); t.rotation.x = Math.PI / 2; t.castShadow = true; g.add(t);
-      const s = new THREE.Mesh(new THREE.BoxGeometry(w.r * 1.6, w.r * 0.25, Math.max(0.06, w.r * 0.55)), hub); g.add(s);
-      scene.add(g); return g;
+      const h = new THREE.Mesh(new THREE.BoxGeometry(w.r * 1.6, w.r * 0.25, Math.max(0.06, w.r * 0.55)), hub); g.add(h);
+      g.position.set(...w.l); this.group.add(g); return g;
     });
-    this.ids = [...this.box.ids, ...this.wheels.map((w) => w.i)];
+    this.ids = [...this.box.ids];
     this._m = new THREE.Matrix4();
+    this._v = [0, 0, 0];
   }
 
   // push from motors/rockets; dt seconds
@@ -138,7 +161,7 @@ export class Vehicle {
     let a = 0;
     // engines only push while someone is aboard and the right way up
     if (!this.attached || R[4] < 0.3) return;
-    if (d.motor && this.wheels.some((wh) => wh.pin.alive && w.contact[wh.i])) a = d.motor;
+    if (d.motor && this.bottom.some((i) => w.contact[i])) a = d.motor;
     if (d.thrust && this.burn > 0) { a = d.thrust; this.burn -= dt; }
     if (!a) return;
     for (const i of this.ids) w.addVel(i, R[0] * a * dt, R[1] * a * dt, R[2] * a * dt);
@@ -159,15 +182,13 @@ export class Vehicle {
     const fwd = new THREE.Vector3(R[0], R[1], R[2]);
     const flame = this.group.userData.flame;
     if (flame) { flame.visible = this.burn > 0; flame.scale.setScalar(0.8 + Math.random() * 0.5); }
+    const v = w.boxVel(B, this._v), sp = v[0] * fwd.x + v[1] * fwd.y + v[2] * fwd.z;
     this.wheels.forEach((wh, k) => {
-      const g = this.wheelMeshes[k];
-      g.position.set(w.x[wh.i], w.y[wh.i], w.z[wh.i]);
-      const v = new THREE.Vector3(w.x[wh.i] - w.px[wh.i], w.y[wh.i] - w.py[wh.i], w.z[wh.i] - w.pz[wh.i]).divideScalar(w.h);
-      wh.spin -= v.dot(fwd) / wh.r * dt;
-      g.quaternion.setFromRotationMatrix(this._m).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), wh.spin));
+      wh.spin -= sp / wh.r * dt;
+      this.wheelMeshes[k].rotation.z = wh.spin;
     });
   }
-  dispose(scene) { scene.remove(this.group); for (const g of this.wheelMeshes) scene.remove(g); }
+  dispose(scene) { scene.remove(this.group); }
 }
 
 function toLocal(world, B, p) {

@@ -67,7 +67,7 @@ export class UI {
         <p class="hint">Tap the map to place the selected prop · drag to look around</p>
       </div>`, 'screen setup-screen');
     const pv = $('.pv', this.el), range = $('.power input', this.el);
-    const showP = () => { pv.textContent = `${Math.round(this.cbs.upg('power') * (0.25 + 0.75 * +range.value))} km/h`; };
+    const showP = () => { pv.textContent = `${Math.round(this.cbs.upg('power') * (0.35 + 0.65 * +range.value))} km/h`; };
     showP();
     range.oninput = () => { showP(); this.cbs.setPower(+range.value); };
     this.el.querySelectorAll('[data-v]').forEach((b) => (b.onclick = () => { this.cbs.audio.click(); this.cbs.pickVehicle(b.dataset.v); this.showSetup(); }));

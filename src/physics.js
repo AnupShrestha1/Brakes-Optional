@@ -60,11 +60,14 @@ export class World {
     const m = (o.mass ?? 10) / 8, rr = o.r ?? 0.03;
     // corner particles sit inside by their radius, so their spheres end flush with the box's faces
     // (a box resting on the ground then isn't spawned sunk into it, which would pop it upwards)
-    const ch = h.map((v) => Math.max(v * 0.5, v - rr));
+    // o.ch sets the corner positions directly; o.bottom = { r, fr, bounce } gives the four bottom corners
+    // their own radius and grip (a vehicle's wheels are its bottom corners)
+    const ch = o.ch || h.map((v) => Math.max(v * 0.5, v - rr));
     for (let k = 0; k < 8; k++) {
       const s = CORNER[k], lx = s[0] * ch[0], ly = s[1] * ch[1], lz = s[2] * ch[2];
+      const bt = o.bottom && !(k & 2) ? o.bottom : null;
       ids.push(this.add(c[0] + R[0] * lx + R[3] * ly + R[6] * lz, c[1] + R[1] * lx + R[4] * ly + R[7] * lz, c[2] + R[2] * lx + R[5] * ly + R[8] * lz,
-        { mass: m, r: o.r ?? 0.03, fr: o.fr ?? 0.6, bounce: o.bounce ?? 0.05, body: o.body }));
+        { mass: m, r: bt?.r ?? rr, fr: bt?.fr ?? o.fr ?? 0.6, bounce: bt?.bounce ?? o.bounce ?? 0.05, body: o.body }));
     }
     const B = { ids, h, ch, body: o.body ?? 0, c: [...c], R: [...R], rad: Math.hypot(...h), alive: true, fr: o.fr ?? 0.6, collide: o.collide !== false, data: o.data };
     this.boxes.push(B);

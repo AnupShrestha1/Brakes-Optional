@@ -155,14 +155,14 @@ function onHit(i, sp, kind, other) {
     const wo = kind === 'box' ? world.w[other.ids[0]] / 8 : kind === 'sphere' ? world.w[other] : 0;
     if (wo > 0) { const mo = 1 / wo, mi = 1 / world.w[i]; sp *= mo / (mo + mi); }
     const h = rider.hit(i, sp);
-    if (h) { G.frameHits.push({ ...h, i, kind, other }); if (h.dmg > 30 && vehicle.attached) G.eject = true; }
+    if (h) { G.frameHits.push({ ...h, i, kind, other }); if (h.dmg > 45 && vehicle.attached) G.eject = true; }
     return;
   }
   // knock a TNT crate hard enough and it goes off (after this substep)
   if (kind === 'box' && other.data && other.data.tnt && sp > 3.5 && G.state === 'run') G.pendingBoom = other.data;
   if (world.body[i] >= 100 && sp > 5 && G.state === 'run') { const P = props.find((q) => q.tnt && q.boxes[0].ids.includes(i)); if (P) G.pendingBoom = P; }
   // the vehicle slamming into something throws the rider off
-  if (world.body[i] === VEHICLE_BODY && sp > 6.5 && G.t > 0.25 && vehicle.attached) G.eject = true;
+  if (world.body[i] === VEHICLE_BODY && sp > 8.5 && G.t > 0.25 && vehicle.attached) G.eject = true;
   const now = performance.now();
   if (sp > 6 && now - lastSound > 60) {
     lastSound = now;
@@ -173,7 +173,7 @@ function onHit(i, sp, kind, other) {
 
 function launch() {
   const st = setupFor(map.id);
-  const speed = upg('power') / 3.6 * (0.25 + 0.75 * st.power);
+  const speed = upg('power') / 3.6 * (0.35 + 0.65 * st.power);
   const tilt = (map.tilt || 0) * Math.PI / 180;
   const vx = Math.cos(tilt) * speed, vy = Math.sin(tilt) * speed;
   for (const i of [...vehicle.ids, ...rider.ids]) world.setVel(i, vx, vy, 0);
@@ -448,7 +448,7 @@ function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 // local testing hooks (localhost only)
 if (TEST) {
   window.__bc = {
-    G, save, get world() { return world; }, rider, get vehicle() { return vehicle; }, get props() { return props; }, ui, buildWorld, launch, finishRun,
+    G, save, orbit, get world() { return world; }, rider, get vehicle() { return vehicle; }, get props() { return props; }, ui, buildWorld, launch, finishRun,
     // run the simulation quickly without rendering: seconds of game time
     sim(sec) { const n = Math.round(sec * 60); for (let k = 0; k < n && G.state === 'run'; k++) { vehicle.drive(1 / 60); world.step(1 / 60); vehicle.checkAttached(); if (G.eject || (vehicle.attached && vehicle.box.R[4] < -0.1)) { G.eject = false; vehicle.eject(); } const rp = riderPos(); for (const P of props) if (updateProp(P, world, 1 / 60, rp) || G.pendingBoom === P) explode(P); G.t += 1 / 60; processHits(); const m = world.motion(rider.ids); G.still = m < 0.35 ? G.still + 1 / 60 : 0; if ((G.t > 2.5 && G.still > 1.2) || G.t > 16 || world.y[rider.id.pelvis] < -15) finishRun(); } },
     coins(n) { save.coins += n; persist(); },

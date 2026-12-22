@@ -10,6 +10,36 @@ function slab(x0, y0, x1, y1, w, c, o = {}) {
   const cx = (x0 + x1) / 2 + Math.sin(a) * t / 2, cy = (y0 + y1) / 2 - Math.cos(a) * t / 2;
   return S([cx, cy, o.z ?? 0], [len, t, w], c, { ...o, r: [0, 0, a * 180 / Math.PI] });
 }
+// a smooth run of slabs: start at (x0, y0) heading at angle a0 (degrees, 0 = flat, negative = down),
+// then each segment [length, turn in degrees] bends gradually over its length
+function path(x0, y0, a0, segs, w, c, o = {}) {
+  const out = [];
+  let x = x0, y = y0, a = a0 * Math.PI / 180;
+  for (const [len, turn] of segs) {
+    const n = Math.max(1, Math.ceil(Math.abs(turn) / 6)), dl = len / n, da = (turn * Math.PI / 180) / n;
+    for (let k = 0; k < n; k++) {
+      const am = a + da / 2, nx = x + Math.cos(am) * dl, ny = y + Math.sin(am) * dl;
+      // overlap a little so wheels never catch on a seam
+      const ex = Math.cos(am) * 0.04, ey = Math.sin(am) * 0.04;
+      out.push(slab(x - ex, y - ey, nx + ex, ny + ey, w, c, o));
+      x = nx; y = ny; a += da;
+    }
+  }
+  out.end = [x, y];
+  return out;
+}
+// steel posts holding up a path, every few metres
+function withPosts(slabs, c) {
+  const out = [...slabs];
+  let last = -99;
+  for (const sl of slabs) {
+    if (sl.p[0] - last < 3.5) continue;
+    last = sl.p[0];
+    const top = sl.p[1] - 0.3;
+    if (top > 0.5) for (const z of [-2.6, 2.6]) out.push(S([sl.p[0], top / 2, z], [0.3, top, 0.3], c));
+  }
+  return out;
+}
 // solid stairs going down along +x from (x0, top)
 function stairs(x0, top, n, run, rise, w, c, c2) {
   const out = [];
@@ -41,16 +71,13 @@ export const MAPS = [
     sky: ['#F2A65A', '#FBE3B8'], fog: ['#F6D7A8', 50, 170], ground: '#C9A66B',
     start: [-4, 30, 0], tilt: 0, focus: [36, 6, 0], view: [30, 26, 52],
     statics: [
-      S([-5, 15, 0], [8, 30, 8], '#7A8794'),                                                // the tower
-      slab(-1, 30, 2, 30, 6, '#E8E4DC'),
-      slab(2, 30, 30, 4, 6, '#E8E4DC', { fr: 0.3 }),                                        // the drop-in
-      slab(30, 4, 36, 4, 6, '#E8E4DC', { fr: 0.3, place: true }),
-      slab(36, 4, 41, 7, 6, '#F2C230', { fr: 0.3 }),                                        // the kicker
-      S([20, 1.5, 0], [44, 3, 6.4], '#5E6873'),                                             // scaffold under it
-      S([64, 2, 0], [18, 4, 10], '#8A6A4A', { place: true }),                               // landing deck, far away
-      slab(73, 4, 82, 0, 10, '#8A6A4A', { place: true }),
-      S([45, -0.5, 0], [200, 1, 90], '#C9A66B', { place: true }),                           // desert floor
-      S([100, 3, 0], [3, 7, 20], '#7A4A30'),                                                // a barn wall to end it
+      S([-4.5, 15, 0], [13, 30, 8], '#7A8794', { place: true }),                         // the tower, flat on top
+      // drop-in: 45 degrees down, a long curve to flat, a run-out, then a kicker that bends up to 30 degrees
+      ...withPosts(path(2, 30, 0, [[3, -45], [22, 0], [14, 45], [5, 0], [6, 30]], 6, '#E8E4DC', { fr: 0.3 }), '#5E6873'),
+      S([62, 2, 0], [16, 4, 10], '#8A6A4A', { place: true }),                             // landing deck across the gap
+      slab(70, 4, 79, 0, 10, '#8A6A4A', { place: true }),
+      S([45, -0.5, 0], [200, 1, 90], '#C9A66B', { place: true }),                         // desert floor
+      S([100, 3, 0], [3, 7, 20], '#7A4A30'),                                              // a barn wall to end it
     ],
     decor: 'desert',
   },
