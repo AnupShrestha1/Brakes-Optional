@@ -57,13 +57,16 @@ export class World {
   // a rigid box centred at c with half sizes h, rotated by R (3x3, columns = local axes); returns the box
   addBox(c, h, R, o = {}) {
     const ids = [];
-    const m = (o.mass ?? 10) / 8;
+    const m = (o.mass ?? 10) / 8, rr = o.r ?? 0.03;
+    // corner particles sit inside by their radius, so their spheres end flush with the box's faces
+    // (a box resting on the ground then isn't spawned sunk into it, which would pop it upwards)
+    const ch = h.map((v) => Math.max(v * 0.5, v - rr));
     for (let k = 0; k < 8; k++) {
-      const s = CORNER[k], lx = s[0] * h[0], ly = s[1] * h[1], lz = s[2] * h[2];
+      const s = CORNER[k], lx = s[0] * ch[0], ly = s[1] * ch[1], lz = s[2] * ch[2];
       ids.push(this.add(c[0] + R[0] * lx + R[3] * ly + R[6] * lz, c[1] + R[1] * lx + R[4] * ly + R[7] * lz, c[2] + R[2] * lx + R[5] * ly + R[8] * lz,
         { mass: m, r: o.r ?? 0.03, fr: o.fr ?? 0.6, bounce: o.bounce ?? 0.05, body: o.body }));
     }
-    const B = { ids, h, body: o.body ?? 0, c: [...c], R: [...R], rad: Math.hypot(...h), alive: true, fr: o.fr ?? 0.6, collide: o.collide !== false, data: o.data };
+    const B = { ids, h, ch, body: o.body ?? 0, c: [...c], R: [...R], rad: Math.hypot(...h), alive: true, fr: o.fr ?? 0.6, collide: o.collide !== false, data: o.data };
     this.boxes.push(B);
     return B;
   }
@@ -118,7 +121,7 @@ export class World {
   // snap the corners back onto a rigid box (shape matching)
   match(B) {
     this.frame(B);
-    const { x, y, z } = this, R = B.R, c = B.c, h = B.h;
+    const { x, y, z } = this, R = B.R, c = B.c, h = B.ch;
     for (let k = 0; k < 8; k++) {
       const s = CORNER[k], lx = s[0] * h[0], ly = s[1] * h[1], lz = s[2] * h[2], i = B.ids[k];
       x[i] = c[0] + R[0] * lx + R[3] * ly + R[6] * lz;
@@ -145,7 +148,7 @@ export class World {
   // move a box-local point by (dx,dy,dz) * share, spread over the corners by trilinear weights
   // returns the generalised inverse mass of that point (for weighting)
   _weights(B, lx, ly, lz, wt) {
-    const h = B.h;
+    const h = B.ch;
     // trilinear weights, extrapolated (not clamped) for points outside the box: still exact for a rigid box,
     // so a pin on an outrigger (feet out front, a seat above) is corrected in one go instead of oscillating
     const u = (lx / h[0] + 1) / 2, v = (ly / h[1] + 1) / 2, q = (lz / h[2] + 1) / 2;

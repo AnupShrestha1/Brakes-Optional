@@ -24,7 +24,7 @@ export const MAPS = [
   {
     id: 'stairs', name: 'Grand Stairs', price: 0, blurb: 'Forty steps of civic architecture.',
     sky: ['#7EC0EE', '#D8ECF8'], fog: ['#CFE6F4', 40, 140], ground: '#8FBF5A',
-    start: [-6, 12, 0], tilt: 0, focus: [14, 3, 0], view: [8, 17, 30],
+    start: [-6, 12, 0], tilt: 0, focus: [8, 5, 0], view: [6, 19, 34],
     statics: [
       S([-7, 6, 0], [14, 12, 10], '#C9C3B8', { place: true }),                              // the top terrace
       ...stairs(0, 12, 24, 0.75, 0.42, 10, '#D8D2C6', '#CFC8BB'),                           // 24 steps down to y = 1.9

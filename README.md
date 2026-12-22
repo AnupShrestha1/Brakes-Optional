@@ -26,7 +26,7 @@ There is no build step: it is plain ES modules and Three.js.
 python .claude/devserver.py
 ```
 
-Then open http://localhost:8080/. On localhost, `?rich` gives test coins, and `window.__bc` exposes test hooks. Neither works anywhere else.
+Then open http://localhost:8080/. On localhost, `?test` switches to a separate test save and exposes test hooks on `window.__bc`; `?test&rich` adds test coins. Neither works anywhere else.
 
 ## Code
 

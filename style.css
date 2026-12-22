@@ -69,6 +69,8 @@ h1, h2, .btn, .lbl, .kicker, .dmg, .total, .pop, .banner, .wallet, .tab { font-f
 .item span { font-size: 11px; line-height: 1.1; text-align: center; color: var(--muted); }
 .item.sel { border-color: var(--yellow); background: #322F22; }
 .item.sel span { color: var(--bone); }
+.item.tool { width: 66px; background: #1E1D24; }
+.item.tool.sel { background: #322F22; }
 .item.tool i { font-style: normal; font-size: 30px; height: 57px; display: grid; place-items: center; color: var(--yellow); }
 .launchrow { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .power { flex: 1; min-width: 200px; display: grid; gap: 2px; }

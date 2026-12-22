@@ -122,7 +122,9 @@ export function spawnProp(scene, world, def, x, y, z, yaw = 0) {
       const bp = at(-Math.sin(ang) * L, 7 - Math.cos(ang) * L, 0);
       const ball = world.add(bp[0], bp[1], bp[2], { mass: 400, r: 0.5, fr: 0.3, bounce: 0.2, body: nextBody++, sphere: true });
       world.link(anchor, ball);
-      P.ball = ball; P.anchor = anchor;
+      // held back until the rider comes near, then let go
+      P.ball = ball; P.anchor = anchor; P.ballW = world.w[ball]; world.w[ball] = 0; P.held = true;
+      P.trigger = at(0, 0, 0);
       const bm = mesh(new THREE.IcosahedronGeometry(0.5, 1), M('#3A3A44')); group.add(bm);
       const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1, 6), M('#77777F')); group.add(chain);
       const beam = mesh(new THREE.BoxGeometry(0.3, 0.3, 3), M('#E8B020')); beam.position.set(...top); beam.quaternion.setFromRotationMatrix(mat4(R)); scene.add(beam);
@@ -137,7 +139,7 @@ export function spawnProp(scene, world, def, x, y, z, yaw = 0) {
 }
 
 // move meshes to the physics; returns true if a TNT crate should go off this frame
-export function updateProp(P, world, dt) {
+export function updateProp(P, world, dt, rider) {
   const m4 = new THREE.Matrix4();
   for (const { B, m } of P.items) {
     if (!B.alive) { m.visible = false; continue; }
@@ -152,6 +154,10 @@ export function updateProp(P, world, dt) {
     P.chain.position.copy(bp).add(ap).multiplyScalar(0.5);
     P.chain.scale.y = bp.distanceTo(ap);
     P.chain.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), ap.clone().sub(bp).normalize());
+  }
+  if (P.held && rider && dt > 0) {
+    const dx = rider[0] - P.trigger[0], dz = rider[2] - P.trigger[2];
+    if (Math.hypot(dx, dz) < 9) { world.w[P.ball] = P.ballW; P.held = false; }
   }
   if (P.tnt && !P.boom && P.boxes[0].alive && dt > 0) {
     const v = world.boxVel(P.boxes[0], [0, 0, 0]);
