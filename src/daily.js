@@ -7,7 +7,7 @@ import { VEHICLES } from './vehicles.js';
 // (measured); the target sits a little above it, so it takes a good bail, some steering or a few props
 const PASSIVE = {
   stairs: { cart: 1758, bin: 1587, bike: 1784, chair: 1384, kart: 2080, sofa: 1064, tub: 1561, rocket: 8481, cannon: 2115 },
-  megaramp: { cart: 1239, bin: 1195, bike: 712, chair: 1372, kart: 2676, sofa: 1367, tub: 1437, rocket: 12162, cannon: 3961 },
+  megaramp: { cart: 3209, bin: 2841, bike: 3364, chair: 2027, kart: 4169, sofa: 3072, tub: 3677, rocket: 12000, cannon: 6596 },
   quarry: { cart: 5705, bin: 6357, bike: 6852, chair: 5907, kart: 4513, sofa: 7816, tub: 5891, rocket: 7282, cannon: 6362 },
   rush: { cart: 6097, bin: 6874, bike: 6115, chair: 5529, kart: 9847, sofa: 6119, tub: 4073, rocket: 12000, cannon: 1441 },
   site: { cart: 3666, bin: 4025, bike: 3825, chair: 3243, kart: 3489, sofa: 2359, tub: 2201, rocket: 12000, cannon: 3178 },

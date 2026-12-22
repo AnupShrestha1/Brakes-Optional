@@ -84,12 +84,16 @@ export const MAPS = [
     statics: [
       S([-4.5, 15, 0], [13, 30, 8], '#7A8794', { place: true }),                         // the tower, flat on top
       // drop-in: 45 degrees down, a long curve to flat, a run-out, then a kicker that bends up to 30 degrees
-      ...withPosts(path(2, 30, 0, [[3, -45], [22, 0], [14, 45], [5, 0], [6, 30]], 6, '#E8E4DC', { fr: 0.3 }), '#5E6873'),
+      ...withPosts(path(2, 30, 0, [[3, -45], [22, 0], [14, 45], [5, 0], [6, 30]], 6, '#E8E4DC', { fr: 0.05 }), '#5E6873'),
       S([62, 2, 0], [16, 4, 10], '#8A6A4A', { place: true }),                             // landing deck across the gap
       slab(70, 4, 79, 0, 10, '#8A6A4A', { place: true }),
+      // a billboard standing on the deck, right where a good jump comes down
+      S([68, 10, 0], [0.6, 9, 9.6], '#F4F1E8'), S([67.65, 12.6, 0], [0.12, 2, 9], '#C8372B'), S([67.65, 8.2, 0], [0.12, 1.2, 7], '#2F6FB8'),
+      S([68.2, 4.9, -4], [0.4, 1.8, 0.4], '#5E6873'), S([68.2, 4.9, 4], [0.4, 1.8, 0.4], '#5E6873'),
       S([45, -0.5, 0], [200, 1, 90], '#C9A66B', { place: true }),                         // desert floor
       S([100, 3, 0], [3, 7, 20], '#7A4A30'),                                              // a barn wall to end it
     ],
+    props: [{ id: 'wall', x: 60, z: 0 }, { id: 'tyres', x: 57, z: 2.5 }, { id: 'car', x: 84, z: -1, yaw: 90 }, { id: 'van', x: 90, z: 1.5, yaw: 90 }],
     decor: 'desert', dust: ['#D8B880', '#C09A60', '#E8D0A0'],
     goals: [{ t: 'dmg', n: 2500, pay: 400 }, { t: 'head', n: 500, pay: 400 }, { t: 'bones', n: 3, pay: 500 }],
   },
