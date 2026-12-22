@@ -168,3 +168,5 @@ h1, h2, .btn, .lbl, .kicker, .dmg, .total, .pop, .banner, .wallet, .tab { font-f
 .next b { color: var(--bone); }
 .next em { color: var(--green); font-style: normal; font-weight: 700; }
 @media (max-width: 600px) { .goal { font-size: 11px; } }
+.replaytag { position: absolute; top: 18px; left: 18px; background: var(--red); color: #fff; font: 800 16px 'Barlow Condensed', sans-serif; text-transform: uppercase; padding: 4px 10px; animation: blink 1.2s steps(2) infinite; }
+@keyframes blink { 50% { opacity: .55; } }

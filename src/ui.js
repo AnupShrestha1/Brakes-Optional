@@ -85,9 +85,15 @@ export class UI {
     this.dmgEl = $('.dmg b', this.el);
     this.bind({ skip: () => this.cbs.skip() });
   }
-  setDamage(v) {
+  showReplay() {
+    this.set(`<div class="dmg"><small>Replay</small><b>0</b></div><div class="replaytag">● Replay · ½ speed</div><button class="btn sm skip" data-a="skip">Skip</button>`, 'screen run-screen replay-screen');
+    this.dmgEl = $('.dmg b', this.el);
+    this.bind({ skip: () => this.cbs.skip() });
+  }
+  setDamage(v, quiet) {
     if (!this.dmgEl) return;
     this.dmgEl.textContent = fmt(v);
+    if (quiet) return;
     this.dmgEl.parentElement.classList.remove('bump'); void this.dmgEl.offsetWidth; this.dmgEl.parentElement.classList.add('bump');
   }
   // a damage number that floats up from where the hit landed
@@ -127,10 +133,10 @@ export class UI {
         ${r.goals.length ? `<div class="newgoals">${r.goals.map((g) => `<div class="ng"><i>✓</i><span>${esc(g.text)}</span><b>${COIN}+${fmt(g.pay)}</b></div>`).join('')}</div>` : ''}
         <div class="parts">${r.parts.map((p) => `<div class="part ${p.broken ? 'broken' : ''}"><span>${esc(p.name)}${p.broken ? ' <i>broken</i>' : ''}</span><div class="bar"><i style="width:${(p.dmg / max * 100).toFixed(0)}%"></i></div><b>${fmt(p.dmg)}</b></div>`).join('')}</div>
         <div class="facts"><span>Biggest hit <b>${fmt(r.best)}</b></span><span>Bones broken <b>${r.bones}</b></span><span>Map best <b>${fmt(Math.max(r.total, r.prevBest))}</b></span></div>
-        <div class="btns"><button class="btn big go" data-a="retry">Again <kbd>R</kbd></button><button class="btn" data-a="setup">Edit setup</button><button class="btn" data-a="shop">Shop</button></div>
+        <div class="btns"><button class="btn big go" data-a="retry">Again <kbd>R</kbd></button>${r.replay ? '<button class="btn" data-a="replay">Replay</button>' : ''}<button class="btn" data-a="setup">Edit setup</button><button class="btn" data-a="shop">Shop</button></div>
         <div class="foot">${r.next ? `<span class="next">Next: <b>${esc(r.next.name)}</b> ${r.wallet >= r.next.price ? '<em>affordable now</em>' : `${COIN}${fmt(r.next.price - r.wallet)} to go`}</span>` : '<span class="next">You own everything!</span>'}${this.wallet()}</div>
       </div>`, 'screen results-screen');
-    this.bind({ retry: () => this.cbs.retry(), setup: () => this.cbs.setup(), shop: () => this.showShop('vehicles', 'setup') });
+    this.bind({ retry: () => this.cbs.retry(), setup: () => this.cbs.setup(), replay: () => this.cbs.replay(), shop: () => this.showShop('vehicles', 'setup') });
   }
 
   // shop: tabs for maps, vehicles, props and upgrades; back returns to where you came from

@@ -275,7 +275,7 @@ function launch() {
     for (const i of rider.ids) world.setVel(i, Math.cos(a) * v, Math.sin(a) * v, 0);
     G.shake = 0.8; audio.boom();
   } else for (const i of [...vehicle.ids, ...rider.ids]) world.setVel(i, vx, vy, 0);
-  G.state = 'run'; G.eject = false; G.vPrev = null; G.t = 0; G.still = 0; G.hits = []; G.best = 0; G.slow = 0; G.timeScale = 1; G.camPos = null;
+  G.state = 'run'; G.eject = false; G.vPrev = null; REC.frames = []; G.t = 0; G.still = 0; G.hits = []; G.best = 0; G.slow = 0; G.timeScale = 1; G.camPos = null;
   ui.showRun();
   audio.whoosh();
   platform.gameplayStart();
@@ -302,11 +302,14 @@ function finishRun() {
   persist();
   if (total > prevBest && prevBest > 0) platform.happytime();
   audio.coin(Math.ceil(coins / 50));
-  ui.showResults({
+  G.lastResult = {
     total, coins, bones, best: Math.round(G.best), record: total > prevBest, prevBest,
     parts: PARTS.map((p) => ({ name: p.name, dmg: Math.round(rider.dmg[p.id]), broken: !!rider.broken[p.id] })),
-    mult: upg('cash'), wallet: save.coins, goals: newGoals, next: nextUnlock(),
-  });
+    mult: upg('cash'), wallet: save.coins, goals: newGoals, next: nextUnlock(), replay: REC.frames.length > 30,
+  };
+  ui.showResults(G.lastResult);
+  // a second look shouldn't replay the goal pop-ups
+  G.lastResult = { ...G.lastResult, goals: [] };
 }
 
 // the cheapest thing not yet owned, to point the player at
@@ -337,8 +340,10 @@ function frame() {
     const py = world.y[rider.id.pelvis];
     if ((G.t > 2.5 && G.still > 1.2) || G.t > 16 || py < -15) finishRun();
   }
-  rider.update(); vehicle.update(G.state === 'run' ? dt * G.timeScale : 0);
+  if (G.state === 'replay') replayFrame(dt);
+  rider.update(); vehicle.update(G.state === 'run' ? dt * G.timeScale : G.state === 'replay' ? dt * 0.5 : 0);
   if (G.state !== 'run') for (const P of props) updateProp(P, world, 0);
+  if (G.state === 'replay') for (const P of props) if (P.boom) P.group.visible = false;
   updateBooms(dt);
   updateCamera(dt);
   ui.frame(dt, camera);
@@ -380,6 +385,46 @@ function simStep(step) {
   const rp = riderPos(); for (const P of props) if (updateProp(P, world, step, rp) || G.pendingBoom === P) explode(P);
   G.t += step;
   processHits();
+  recordFrame();
+}
+
+// ---------- replay: every particle's position, each step, for up to ~18 s ----------
+const REC = { frames: [] };
+function recordFrame() {
+  if (REC.frames.length >= 1100) return;
+  const n = world.n, a = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { a[i * 3] = world.x[i]; a[i * 3 + 1] = world.y[i]; a[i * 3 + 2] = world.z[i]; }
+  REC.frames.push({ t: G.t, a, dmg: rider.total });
+}
+function startReplay() {
+  if (REC.frames.length < 2) return;
+  G.state = 'replay'; G.rt = 0; G.camPos = null; G.look = null; G.shake = 0;
+  ui.showReplay();
+}
+function replayFrame(dt) {
+  const F = REC.frames, last = F[F.length - 1];
+  G.rt += dt * 0.5;   // half speed
+  if (G.rt > last.t + 0.6) { endReplay(); return; }
+  let k = 0;
+  while (k < F.length - 2 && F[k + 1].t < G.rt) k++;
+  const A = F[k], B = F[k + 1], f = Math.max(0, Math.min(1, (G.rt - A.t) / ((B.t - A.t) || 1)));
+  const n = Math.min(world.n, A.a.length / 3);
+  for (let i = 0; i < n; i++) {
+    const j = i * 3;
+    world.x[i] = world.px[i] = A.a[j] + (B.a[j] - A.a[j]) * f;
+    world.y[i] = world.py[i] = A.a[j + 1] + (B.a[j + 1] - A.a[j + 1]) * f;
+    world.z[i] = world.pz[i] = A.a[j + 2] + (B.a[j + 2] - A.a[j + 2]) * f;
+  }
+  for (const bx of world.boxes) world.frame(bx);
+  ui.setDamage(A.dmg + (B.dmg - A.dmg) * f, true);
+}
+function endReplay() {
+  if (G.state !== 'replay') return;
+  const F = REC.frames;
+  // leave everything where the run ended
+  if (F.length) { G.rt = 1e9; const last = F[F.length - 1].a; for (let i = 0; i < Math.min(world.n, last.length / 3); i++) { world.x[i] = world.px[i] = last[i * 3]; world.y[i] = world.py[i] = last[i * 3 + 1]; world.z[i] = world.pz[i] = last[i * 3 + 2]; } for (const bx of world.boxes) world.frame(bx); }
+  G.state = 'results';
+  ui.showResults(G.lastResult);
 }
 const riderPos = () => { const i = rider.id.pelvis; return [world.x[i], world.y[i], world.z[i]]; };
 function explode(P) {
@@ -418,7 +463,7 @@ function resetOrbit() {
   if (camera.aspect < 0.8) orbit.dist *= 1.5;   // portrait phones see less across, so stand further back
 }
 function updateCamera(dt) {
-  if (G.state === 'run' || G.state === 'results') {
+  if (G.state === 'run' || G.state === 'results' || G.state === 'replay') {
     const p = rider.pos('chest', tmp);
     const far = camera.aspect < 0.8 ? 1.45 : 1;
     const want = tmp2.set(p.x - 4.2 * far, p.y + 3.4 * far, p.z + 4.8 * far);
@@ -532,7 +577,8 @@ const ui = new UI({
   setup() { G.state = 'setup'; buildWorld(); ui.showSetup(); },
   launch() { if (G.state === 'setup') { if (ghost) ghost.visible = false; launch(); } },
   retry() { const go = () => { buildWorld(); launch(); }; G.runs++; if (G.runs % 4 === 0) platform.midgame(go); else go(); },
-  skip() { finishRun(); },
+  skip() { if (G.state === 'replay') endReplay(); else finishRun(); },
+  replay() { startReplay(); },
   pickMap(id) { save.map = id; persist(); buildMapScene(mapById(id)); buildWorld(); resetOrbit(); },
   pickVehicle(id) { setupFor(map.id).vehicle = id; persist(); buildWorld(); },
   setPower(v) { setupFor(map.id).power = v; persist(); },
@@ -560,6 +606,7 @@ window.addEventListener('keydown', (e) => {
   audio.unlock();
   if (e.code === 'Space' && G.state === 'setup') { e.preventDefault(); ui.cbs.launch(); }
   else if (e.code === 'KeyR' && (G.state === 'results' || G.state === 'run')) ui.cbs.retry();
+  else if (e.code === 'Escape' && G.state === 'replay') endReplay();
   else if (e.code === 'KeyR' && G.state === 'setup') { tool.yaw = (tool.yaw + 45) % 360; ui.refreshSetup(); }
   else if (e.code === 'Escape' && G.state === 'run') finishRun();
 });
