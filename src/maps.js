@@ -3,7 +3,7 @@
 // A static: { p: centre [x,y,z], s: full size [w,h,d], r: rotation degrees [rx,ry,rz], c: colour, fr, bounce, place }
 // "place: true" marks surfaces props can be put on.
 
-const S = (p, s, c, o = {}) => ({ p, s, c, r: o.r || [0, 0, 0], fr: o.fr ?? 0.6, bounce: o.bounce ?? 0.05, place: o.place ?? false });
+const S = (p, s, c, o = {}) => ({ p, s, c, r: o.r || [0, 0, 0], fr: o.fr ?? 0.6, bounce: o.bounce ?? 0.05, place: o.place ?? false, kick: o.kick });
 // a slab from (x0, y0) to (x1, y1) along x (its top surface passes through both), width w, centred on z
 function slab(x0, y0, x1, y1, w, c, o = {}) {
   const t = o.t ?? 0.4, len = Math.hypot(x1 - x0, y1 - y0), a = Math.atan2(y1 - y0, x1 - x0);
@@ -49,6 +49,16 @@ function stairs(x0, top, n, run, rise, w, c, c2) {
   }
   return out;
 }
+
+// the pinball table: a playfield sloping down along +x from (0, PT.y) at PT.a degrees; pin() puts a box on it,
+// u metres down the slope, z across, turned by yaw, standing hgt tall
+const PT = { y: 26, a: -15 };
+function pin(u, z, w, hgt, d, yaw, c, o = {}) {
+  const a = PT.a * Math.PI / 180, up = hgt / 2;
+  return S([Math.cos(a) * u - Math.sin(a) * up, PT.y + Math.sin(a) * u + Math.cos(a) * up, z], [w, hgt, d], c, { ...o, r: [0, yaw, PT.a] });
+}
+// a bumper: a bouncy block with a lit cap
+const bumper = (u, z, yaw, c) => [pin(u, z, 1.9, 1.3, 1.9, yaw, c, { kick: 15, bounce: 0.5, fr: 0.2 }), pin(u, z, 1.4, 1.42, 1.4, yaw, '#FFE27A', { kick: 15, bounce: 0.5, fr: 0.2 })];
 
 export const MAPS = [
   {
@@ -168,11 +178,31 @@ export const MAPS = [
     decor: 'snow', dust: ['#FFFFFF', '#E4ECF4', '#CAD6E2'],
     goals: [{ t: 'dmg', n: 8000, pay: 1200 }, { t: 'hit', n: 1000, pay: 1000 }, { t: 'head', n: 1500, pay: 1000 }],
   },
+  {
+    id: 'pinball', name: 'Pinball Table', price: 28000, pay: 3, blurb: 'You are the ball. Steer for the bumpers.',
+    sky: ['#1B1238', '#6A2C78'], fog: ['#4A2460', 70, 240], ground: '#2A1C44',
+    cam: 1.9, start: [-6, 26, 0], tilt: 0, focus: [30, 12, 0], view: [22, 46, 50],
+    statics: [
+      S([-6, 13, 0], [12, 26, 16], '#3A2A5E', { place: true }),                            // the plunger lane
+      ...path(0, 26, PT.a, [[60, 0]], 16, '#2F6FB8', { t: 1.5, fr: 0.04, place: true }),
+      pin(30, 8.4, 60, 1.6, 0.8, 0, '#C8372B', { kick: 8, bounce: 0.5, fr: 0.04 }), pin(30, -8.4, 60, 1.6, 0.8, 0, '#C8372B', { kick: 8, bounce: 0.5, fr: 0.04 }), // rails
+      ...bumper(16, 0.7, 45, '#E0387A'), ...bumper(23, -4, 45, '#38B8E0'), ...bumper(23, 4, 45, '#38B8E0'),
+      ...bumper(30, -0.5, 45, '#E0387A'), ...bumper(37, -4.5, 45, '#38B8E0'), ...bumper(37, 4.5, 45, '#38B8E0'), ...bumper(43, 0.4, 45, '#E0387A'),
+      pin(52, 5.6, 6.5, 1.1, 0.7, 28, '#F2C230', { kick: 18, bounce: 0.5, fr: 0.04 }), pin(52, -5.6, 6.5, 1.1, 0.7, -28, '#F2C230', { kick: 18, bounce: 0.5, fr: 0.04 }), // flippers
+      S([80, -0.5, 0], [240, 1, 120], '#2A1C44', { place: true }),                         // the arcade floor
+      S([84, 3, 0], [2, 6, 24], '#4A3A78'),                                                 // the cabinet's back wall
+    ],
+    props: [
+      { id: 'pins', x: 66, z: 0 }, { id: 'tnt', x: 72, z: -2.5 }, { id: 'tnt', x: 72, z: 2.5 }, { id: 'glass', x: 77, z: 0 },
+    ],
+    decor: 'arcade', dust: ['#FFE27A', '#E0387A', '#38B8E0'],
+    goals: [{ t: 'dmg', n: 8000, pay: 2000 }, { t: 'tnt', n: 2, pay: 1500 }, { t: 'bones', n: 4, pay: 1500 }],
+  },
 ];
 // what each goal asks for, for the screens
 export function goalText(g) {
   const n = g.n.toLocaleString('en-US');
   return { dmg: `Deal ${n} damage in one run`, bones: g.n >= 4 ? 'Break every bone' : `Break ${n} bones in one run`, hit: `Land a single hit of ${n}`,
-    head: `${n} damage to the head`, tnt: 'Set off a TNT crate' }[g.t];
+    head: `${n} damage to the head`, tnt: g.n > 1 ? `Set off ${n} TNT crates in one run` : 'Set off a TNT crate' }[g.t];
 }
 export const mapById = (id) => MAPS.find((m) => m.id === id) || MAPS[0];

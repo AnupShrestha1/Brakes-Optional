@@ -242,6 +242,18 @@ function decorate(map, g) {
       const f = new THREE.Mesh(new THREE.BoxGeometry(5.8, 1.2, 0.1), lam(i % 2 ? '#2F6FD8' : '#C8372B'));
       f.position.set(118 + i * 6, 0.6, 15.5); g.add(f);
     }
+  } else if (map.decor === 'arcade') {
+    // arcade cabinets in rows, a back glass with lights behind the start, legs under the table
+    const cab = ['#E0387A', '#38B8E0', '#F2C230', '#6ACB5A', '#8A5AE0'];
+    for (let i = 0; i < 24; i++) {
+      const x = -24 + i * 6.5, h = 14 + rnd() * 6, z = -34 - (i % 2) * 7;
+      const b = new THREE.Mesh(new THREE.BoxGeometry(5, h, 5), lam('#33254F')); b.position.set(x, h / 2, z); g.add(b);
+      const scr = new THREE.Mesh(new THREE.BoxGeometry(3.8, 3.2, 0.3), lam(cab[i % 5])); scr.position.set(x, h * 0.66, z + 2.6); g.add(scr);
+      const top = new THREE.Mesh(new THREE.BoxGeometry(5, 1.4, 0.4), lam(cab[(i + 2) % 5])); top.position.set(x, h - 0.9, z + 2.6); g.add(top);
+    }
+    const back = new THREE.Mesh(new THREE.BoxGeometry(1.5, 14, 18), lam('#4A3A78')); back.position.set(-13, 33, 0); g.add(back);
+    for (let i = 0; i < 9; i++) for (const y of [27.5, 39]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.8, 0.8), lam(i % 2 ? '#FFE27A' : '#E0387A')); l.position.set(-12.1, y, -8 + i * 2); g.add(l); }
+    for (const [x, h] of [[8, 22], [52, 10]]) for (const z of [-7, 7]) { const l = new THREE.Mesh(new THREE.BoxGeometry(1, h, 1), lam('#8A8F98')); l.position.set(x, h / 2, z); g.add(l); }
   } else if (map.decor === 'desert') {
     for (let i = 0; i < 26; i++) {
       const x = -20 + rnd() * 160, z = (rnd() < 0.5 ? -1 : 1) * (14 + rnd() * 40);
@@ -271,7 +283,7 @@ function buildWorld() {
   for (const b of G.booms) scene.remove(b.fire, b.light);
   G.booms = []; G.pendingBoom = null; G.tnt = 0; clearDebris(); IP.ok = false;
   world = new World();
-  for (const s of map.statics) world.addStatic(s.p, s.s.map((v) => v / 2), rot(...s.r), { fr: s.fr, bounce: s.bounce });
+  for (const s of map.statics) world.addStatic(s.p, s.s.map((v) => v / 2), rot(...s.r), { fr: s.fr, bounce: s.bounce }).kick = s.kick;
   // the map's own scenery first (dropped onto the ground where no height is given), then the player's
   const fixed = (map.props || []).map((p) => {
     const g = p.y === undefined ? surfaceAt(p.x, p.z) : { y: p.y, tilt: 0 };
@@ -287,6 +299,8 @@ function buildWorld() {
 // every contact at speed: rider parts take damage, other things make noise
 let lastSound = 0;
 function onHit(i, sp, kind, other) {
+  // a pinball bumper: noted here, fired once the step is over
+  if (kind === 'static' && other.kick && G.state === 'run' && (world.body[i] === RIDER_BODY || (world.body[i] === VEHICLE_BODY && vehicle.attached))) G.bump = other;
   // glass shatters: a tinkle and a spray of shards whenever a pane takes a real knock
   if (sp > 3 && G.state === 'run') {
     const gp = kind === 'box' && other.data && other.data.glass ? other.data : world.body[i] >= 100 ? props.find((q) => q.glass && q.boxes.some((b) => b.ids.includes(i))) : null;
@@ -331,7 +345,7 @@ function launch() {
     for (const i of rider.ids) world.setVel(i, Math.cos(a) * v, Math.sin(a) * v, 0);
     G.shake = 0.8; audio.boom();
   } else for (const i of [...vehicle.ids, ...rider.ids]) world.setVel(i, vx, vy, 0);
-  G.state = 'run'; G.juice = STEER_TIME; G.air = 0; G.spin = 0; G.ang = null; G.tricks = []; drag.x = drag.y = 0; G.eject = false; G.vPrev = null; REC.frames = []; G.t = 0; G.still = 0; G.hits = []; G.best = 0; G.slow = 0; G.timeScale = 1; G.camPos = null;
+  G.state = 'run'; G.juice = STEER_TIME; G.air = 0; G.spin = 0; G.ang = null; G.tricks = []; G.bump = null; G.bumpT = 0; drag.x = drag.y = 0; G.eject = false; G.vPrev = null; REC.frames = []; G.t = 0; G.still = 0; G.hits = []; G.best = 0; G.slow = 0; G.timeScale = 1; G.camPos = null;
   ui.showRun();
   audio.whoosh();
   platform.gameplayStart();
@@ -448,6 +462,7 @@ function simStep(step) {
   vehicle.drive(step);
   world.step(step);
   vehicle.checkAttached();
+  fireBumper();
   trackTricks(step);
   // a sudden stop (or a sudden kick) throws the rider off, whatever the vehicle hit
   if (vehicle.attached) {
@@ -503,6 +518,25 @@ function landTrick() {
   if (G.air >= 1) add(`${G.air.toFixed(1)}s air`, 30 * Math.min(5, G.air));
   if (G.air > 0.4 && flips > 0) add(flips === 1 ? 'Flip' : `${flips}x flip`, 50 * Math.min(6, flips));
   G.air = 0; G.spin = 0; G.ang = null;
+}
+// a bumper punches Buckle straight away from it at a fixed speed, off his ride if need be
+function fireBumper() {
+  const S = G.bump; G.bump = null;
+  if (!S || G.t < (G.bumpT || 0)) return;
+  G.bumpT = G.t + 0.3;
+  if (vehicle.attached) vehicle.eject();
+  const p = rider.id.pelvis, v = world.vel(p, [0, 0, 0]);
+  let dx = world.x[p] - S.c[0], dz = world.z[p] - S.c[2];
+  // long ones (rails, flippers) push straight off their long face, square ones away from the middle
+  if (S.h[0] > S.h[2] * 3) { const side = Math.sign(dx * S.R[6] + dz * S.R[8]) || 1; dx = S.R[6] * side; dz = S.R[8] * side; }
+  dx += 0.3 * Math.hypot(dx, dz);   // with a nudge down the course, so nobody ping-pongs on the spot
+  const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+  const add = Math.max(0, S.kick - (v[0] * dx + v[2] * dz));
+  for (const i of rider.ids) world.addVel(i, dx * add, S.kick * 0.23, dz * add);
+  const i = rider.id.chest, h = rider.hit(i, S.kick);
+  if (h) G.frameHits.push({ ...h, i, kind: 'static', other: S });
+  spray(world.x[p], world.y[p], world.z[p], 12, 4, ['#FFE27A', '#FFFFFF', '#E0387A'], 0.1);
+  audio.boing();
 }
 function bail() {
   if (G.state !== 'run' || !vehicle.attached || G.t < 0.1) return;
@@ -652,7 +686,8 @@ function resetOrbit() {
 function updateCamera(dt) {
   if (G.state === 'run' || G.state === 'results' || G.state === 'replay') {
     const p = rider.pos('chest', tmp);
-    const far = camera.aspect < 0.8 ? 1.45 : 1;
+    // further back once Buckle is loose, so there's something to steer towards
+    const far = (camera.aspect < 0.8 ? 1.45 : 1) * (vehicle.attached ? 1 : 1.4) * (map.cam || 1);
     const want = tmp2.set(p.x - 4.2 * far, p.y + 3.4 * far, p.z + 4.8 * far);
     if (!G.camPos) G.camPos = camera.position.clone();
     G.camPos.lerp(want, 1 - Math.exp(-dt * 3));

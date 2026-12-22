@@ -2,7 +2,9 @@
 
 A ragdoll crash game for the browser. Put Buckle, the crash-test volunteer, on one of nine rides, from a shopping cart and a wheelie bin to a sofa on castors, a rocket sled, or straight out of a human cannon. Then build an obstacle course of crates, walls, TNT and wrecking balls and send it.
 
-There are six maps: Grand Stairs, Mega Ramp, Quarry Cliffs, Rush Hour, Construction Site and Ski Jump.
+There are seven maps: Grand Stairs, Mega Ramp, Quarry Cliffs, Rush Hour, Construction Site, Ski Jump and Pinball Table.
+
+A daily challenge lends you a map and a ride for the day and sets a damage target. Beating it on days in a row pays more.
 
 Every hit hurts, and every hurt pays:
 
@@ -11,6 +13,7 @@ Every hit hurts, and every hurt pays:
 - Coins come from the total damage.
 - Coins unlock new maps, vehicles and props, plus upgrades for launch power, prop slots and payouts.
 - Pricier maps pay more coins for the same damage, up to three times as much.
+- Long air time and whole flips pay a bonus.
 - Each map has three goals that pay a one-time bonus.
 
 Play it at **https://brakes-optional.vercel.app**.
@@ -42,6 +45,7 @@ Then open http://localhost:8080/. On localhost, `?test` switches to a separate t
 | `src/vehicles.js` | The vehicles, their meshes, wheels, motors and rockets. |
 | `src/props.js` | The props and obstacles, including TNT and the wrecking ball. |
 | `src/maps.js` | Map geometry and colours. |
+| `src/daily.js` | The daily challenge: which map, ride and target each date gets, and streaks. |
 | `src/main.js` | The game loop, camera, placing props, scoring, saves and the shop logic. |
 | `src/ui.js` | The screens. |
 | `src/thumbs.js` | Shop pictures rendered from the 3D models. |

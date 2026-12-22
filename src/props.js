@@ -33,7 +33,7 @@ export const PROPS = [
   { id: 'tyres', name: 'Tyre Stack', price: 900, kind: 'stack', blurb: 'Bouncy. Sends you back where you came from.' },
   { id: 'barrier', name: 'Concrete Barrier', price: 1000, kind: 'static', size: [0.6, 0.9, 3], blurb: 'Does not move. At all.' },
   { id: 'tramp', name: 'Trampoline', price: 1500, kind: 'static', size: [2.2, 0.5, 2.2], bounce: 1.25, blurb: 'Boing. Then pain.' },
-  { id: 'bumper', name: 'Pinball Bumper', price: 2500, kind: 'static', size: [0.9, 1.1, 2.4], bounce: 1.6, blurb: 'Two hundred points. And a concussion.' },
+  { id: 'bumper', name: 'Pinball Bumper', price: 2500, kind: 'static', size: [0.9, 1.1, 2.4], bounce: 0.5, kick: 15, blurb: 'Two hundred points. And a concussion.' },
   { id: 'pins', name: 'Giant Pins', price: 2000, kind: 'pins', blurb: 'Bowling, but you are the ball.' },
   { id: 'tnt', name: 'TNT Crate', price: 3000, kind: 'tnt', h: [0.32, 0.32, 0.32], mass: 20, blurb: 'Handle with... no, just hit it.' },
   { id: 'ball', name: 'Wrecking Ball', price: 6000, kind: 'ball', blurb: 'Swinging since before you arrived.' },
@@ -121,7 +121,8 @@ export function spawnProp(scene, world, def, x, y, z, yaw = 0, tilt = 0) {
         for (const s of [-1, 1]) { const stripe = mesh(new THREE.BoxGeometry(len, th + 0.01, 0.12), M('#26262E')); stripe.position.set(...at(0, hgt / 2 - th * Math.cos(ang) / 2, s * (d / 2 - 0.1))); stripe.quaternion.copy(m.quaternion); scene.add(stripe); P.extra.push(stripe); }
       } else {
         const c = at(0, hgt / 2, 0);
-        P.statics.push(world.addStatic(c, [w / 2, hgt / 2, d / 2], [...R], { bounce: def.bounce ?? 0.05, fr: def.bounce ? 0.3 : 0.6 }));
+        const st = world.addStatic(c, [w / 2, hgt / 2, d / 2], [...R], { bounce: def.bounce ?? 0.05, fr: def.bounce ? 0.3 : 0.6 });
+        st.kick = def.kick; P.statics.push(st);
         const g = new THREE.Group();
         if (def.id === 'tramp') {
           const mat = mesh(new THREE.BoxGeometry(w, 0.08, d), M('#2D2D38')); mat.position.y = hgt / 2 - 0.04; g.add(mat);
