@@ -167,11 +167,13 @@ export const MAPS = [
   {
     id: 'ski', name: 'Ski Jump', price: 18000, pay: 3, blurb: 'Sixty metres of in-run. Nobody said anything about skis.',
     sky: ['#3F8FE0', '#CFE4F8'], fog: ['#D6E6F4', 90, 300], ground: '#C8D6E2',
-    start: [-6, 62.5, 0], tilt: 0, focus: [78, 4, 0], view: [70, 62, 112],
+    start: [-6, 62.5, 0], tilt: 0, focus: [68, 26, 0], view: [60, 72, 122],
     statics: [
       S([-8, 31.25, 0], [12, 62.5, 10], '#8A8F98', { place: true }),                     // the start hut's deck
-      ...withPosts(path(-2, 62.5, 0, [[5, -36], [40, 0], [12, 30], [3, 0]], 6, '#F4F8FC', { t: 1.2, fr: 0.3, place: true }), '#5A6470'),
-      ...path(51, 32.1, -8, [[8, -26], [44, 0], [16, 34], [60, 0]], 30, '#F4F8FC', { t: 16, fr: 0.3, place: true }),  // landing hill
+      ...withPosts(path(-2, 62.5, 0, [[5, -36], [40, 0], [12, 30], [3, 0]], 6, '#F4F8FC', { t: 1.2, fr: 0.08, place: true }), '#5A6470'),
+      ...path(51, 32.1, -8, [[8, -26], [44, 0], [16, 34], [60, 0]], 30, '#F4F8FC', { t: 16, fr: 0.08, place: true }),  // landing hill
+      // sponsor boards, staggered so there is no clean line through
+      ...[[114, 0, '#C8372B'], [126, -4.5, '#2F6FD8'], [126, 4.5, '#2F6FD8']].flatMap(([x, z, c]) => [S([x, 1.1, z], [0.6, 2.2, 6], c), S([x - 0.32, 1.3, z], [0.08, 0.7, 5], '#F4F8FC')]),
       S([80, -0.5, 0], [300, 1, 160], '#C8D6E2', { place: true }),                          // the valley floor
       S([166, 4, 0], [8, 8, 26], '#7A5230'), S([166, 8.6, 0], [9.5, 1.2, 27], '#5A3A22'),   // the lodge at the bottom
     ],

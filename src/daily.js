@@ -12,7 +12,7 @@ const PASSIVE = {
   rush: { cart: 6097, bin: 6874, bike: 6115, chair: 5529, kart: 9847, sofa: 6119, tub: 4073, rocket: 12000, cannon: 1441 },
   site: { cart: 3666, bin: 4025, bike: 3825, chair: 3243, kart: 3489, sofa: 2359, tub: 2201, rocket: 12000, cannon: 3178 },
   pinball: { cart: 8000, bin: 8000, bike: 5000, chair: 8000, kart: 6500, sofa: 7000, tub: 5000, rocket: 8000, cannon: 9500 },
-  ski: { cart: 3000, bin: 1995, bike: 2425, chair: 1396, kart: 3134, sofa: 4339, tub: 1890, rocket: 12000, cannon: 6751 },
+  ski: { cart: 4062, bin: 6000, bike: 3500, chair: 3000, kart: 5000, sofa: 7000, tub: 4500, rocket: 12000, cannon: 5500 },
 };
 export function dayKey(d = new Date()) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 function hash(s) { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822507); return (h ^ (h >>> 13)) >>> 0; }

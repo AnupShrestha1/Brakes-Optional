@@ -6,8 +6,35 @@ import { thumb } from './thumbs.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const fmt = (n) => Math.round(n).toLocaleString('en-US');
-const COIN = '<svg class="coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#F2C230" stroke="#9A6A10" stroke-width="2"/><path d="M12 6v12M9 9h4.5a2 2 0 0 1 0 4H10a2 2 0 0 0 0 4h5" fill="none" stroke="#9A6A10" stroke-width="2" stroke-linecap="round"/></svg>';
+// the crash-test marker: the coin, the O in the logo and the mark on Buckle's helmet
+const MARK = '<circle cx="12" cy="12" r="11" fill="#FFD21F"/><path d="M12 1a11 11 0 0 1 11 11H12zM12 23A11 11 0 0 1 1 12h11z" fill="#1B2333"/><circle cx="12" cy="12" r="10.4" fill="none" stroke="#1B2333" stroke-width="1.2"/>';
+const COIN = `<svg class="coin" viewBox="0 0 24 24" aria-hidden="true">${MARK}</svg>`;
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// how hurt a part looks: paper white, through orange, to stamp red
+function hurt(d) {
+  const t = Math.min(1, d / 900), mix = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
+  return `rgb(${t < 0.4 ? mix([255, 255, 255], [255, 170, 60], t / 0.4) : mix([255, 170, 60], [214, 32, 44], (t - 0.4) / 0.6)})`;
+}
+// Buckle as the diagram on a claim form, seen from the front (so his left is on the right). Broken limbs bend
+// where limbs don't.
+function bodySvg(dmg, broken) {
+  const limb = (id, ok, bad, w) => {
+    const pts = broken[id] ? bad : ok, d = 'M' + pts.map((p) => p.join(' ')).join('L');
+    return `<path d="${d}" stroke="#1B2333" stroke-width="${w + 4}"/><path d="${d}" stroke="${hurt(dmg[id])}" stroke-width="${w}"/>`
+      + (broken[id] ? `<path d="M${pts[1][0] - 9} ${pts[1][1] - 9}l18 18m0-18l-18 18" stroke="#1F3FB5" stroke-width="3.5"/>` : '');
+  };
+  return `<svg class="body" viewBox="0 0 140 204" aria-hidden="true"><g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    ${limb('legR', [[58, 118], [52, 152], [50, 188]], [[58, 118], [50, 150], [74, 178]], 17)}
+    ${limb('legL', [[82, 118], [88, 152], [90, 188]], [[82, 118], [92, 148], [120, 164]], 17)}
+    ${limb('armR', [[46, 62], [28, 88], [20, 116]], [[46, 62], [24, 80], [38, 46]], 13)}
+    ${limb('armL', [[94, 62], [112, 88], [120, 116]], [[94, 62], [116, 82], [100, 112]], 13)}</g>
+    <path d="M46 54q24-9 48 0l-4 66q-20 8-40 0z" fill="${hurt(dmg.torso)}" stroke="#1B2333" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M52 56l34 62M88 56l-34 62" stroke="#1B2333" stroke-width="2" opacity=".45"/>
+    <circle cx="70" cy="27" r="21" fill="${hurt(dmg.head)}" stroke="#1B2333" stroke-width="2.5"/>
+    <g transform="translate(60.4 11) scale(.8)">${MARK}</g><path d="M57 37h26" stroke="#1B2333" stroke-width="5" stroke-linecap="round"/></svg>`;
+}
+const LOGO = `<h1 class="logo" aria-label="Brakes Optional"><span>Brakes<i class="tick"></i></span><span><svg viewBox="0 0 24 24" aria-hidden="true">${MARK}</svg>ptional</span><em>no thanks</em></h1>`;
 
 export class UI {
   constructor(cbs) {
@@ -24,16 +51,13 @@ export class UI {
     const s = this.cbs.save, d = this.cbs.dailyInfo();
     this.set(`
       <div class="title">
-        <h1><span>Brakes</span><span>Optional</span></h1>
-        <p class="tag">Crash for cash. Every bruise pays.</p>
+        ${LOGO}
         <div class="menu">
           <button class="btn big go" data-a="play">Play</button>
-          <button class="btn daily ${d.done ? 'done' : ''}" data-a="daily"><b>Daily challenge ${d.done ? '✓' : ''}</b><small>${d.done ? `Done. ${d.streak} day${d.streak === 1 ? '' : 's'} in a row` : `${esc(d.vehicleName)} on ${esc(d.mapName)} ${COIN}${fmt(d.pay)}`}</small></button>
-          <button class="btn" data-a="shop">Shop</button>
-          <button class="btn" data-a="stats">Stats</button>
+          <button class="note ${d.done ? 'done' : ''}" data-a="daily"><b>Daily challenge</b><span>${d.done ? `Done! ${d.streak} day${d.streak === 1 ? '' : 's'} in a row` : `${esc(d.vehicleName)} on ${esc(d.mapName)}`}</span>${d.done ? '' : `<small>Pays ${COIN}${fmt(d.pay)}</small>`}</button>
+          <div class="pair"><button class="btn" data-a="shop">Shop</button><button class="btn" data-a="stats">Stats</button></div>
+          <div class="pair foot">${this.wallet()}<button class="tog ${s.sound ? 'on' : ''}" data-a="snd"><i class="tick"></i>Sound</button><button class="tog ${s.music ? 'on' : ''}" data-a="mus"><i class="tick"></i>Music</button></div>
         </div>
-        ${this.wallet()}
-        <div class="toggles"><button class="tog ${s.sound ? 'on' : ''}" data-a="snd">Sound</button><button class="tog ${s.music ? 'on' : ''}" data-a="mus">Music</button></div>
       </div>`, 'screen menu-screen');
     this.bind({ play: () => this.cbs.play(), daily: () => this.cbs.playDaily(), shop: () => this.showShop('maps', 'menu'), stats: () => this.showStats(),
       snd: (b) => { this.cbs.toggleSound(); b.classList.toggle('on'); }, mus: (b) => { this.cbs.toggleMusic(); b.classList.toggle('on'); } });
@@ -56,18 +80,18 @@ export class UI {
         <button class="btn sm" data-a="shop">Shop</button>
       </div>
       <div class="dock">
-        <div class="goals">${this.cbs.goals().map((g) => `<span class="goal ${g.done ? 'done' : ''}"><i>${g.done ? '✓' : ''}</i>${esc(g.text)}${g.done ? '' : ` <b>${COIN}${fmt(g.pay)}</b>`}</span>`).join('')}</div>
-        <div class="row"><span class="lbl">Ride</span><div class="items">${ownedV.map((v) => `<button class="item ${st.vehicle === v.id ? 'sel' : ''}" data-v="${v.id}" title="${esc(v.name)}"><img alt="" src="${thumb('vehicle', v)}"><span>${esc(v.name)}</span></button>`).join('')}</div></div>
-        <div class="row"><span class="lbl">Props <b class="slots">${st.props.length}/${this.cbs.upg('slots')}</b></span><div class="items">
+        <div class="goals">${this.cbs.goals().map((g) => `<span class="goal ${g.done ? 'done' : ''}"><i class="tick"></i>${esc(g.text)}${g.done ? '' : ` <b>${COIN}${fmt(g.pay)}</b>`}</span>`).join('')}</div>
+        <div class="row"><span class="lbl">Riding</span><div class="items">${ownedV.map((v) => `<button class="item ${st.vehicle === v.id ? 'sel' : ''}" data-v="${v.id}" title="${esc(v.name)}"><img alt="" src="${thumb('vehicle', v)}"><span>${esc(v.name)}</span></button>`).join('')}</div></div>
+        <div class="row"><span class="lbl">Hitting <b class="slots">${st.props.length}/${this.cbs.upg('slots')}</b></span><div class="items">
           <button class="item tool ${tool.id === 'erase' ? 'sel' : ''}" data-p="erase"><i>✕</i><span>Remove</span></button>
           <button class="item tool" data-a="rotate"><i style="transform:rotate(${-tool.yaw}deg)">➜</i><span>Turn ${tool.yaw}°</span></button>
           <button class="item tool" data-a="clear"><i>⟲</i><span>Clear all</span></button>
           ${ownedP.map((p) => `<button class="item ${tool.id === p.id ? 'sel' : ''}" data-p="${p.id}" title="${esc(p.name)}"><img alt="" src="${thumb('prop', p)}"><span>${esc(p.name)}</span></button>`).join('')}</div></div>
         <div class="launchrow">
-          <label class="power"><span>Power <b class="pv"></b></span><input type="range" min="0" max="1" step="0.01" value="${st.power}" aria-label="Launch power"></label>
+          <label class="power"><span>Speed <b class="pv"></b></span><input type="range" min="0" max="1" step="0.01" value="${st.power}" aria-label="Launch speed"></label>
           <button class="btn big go launch" data-a="launch">Launch</button>
         </div>
-        <p class="hint">Tap the map to place the selected prop · drag to look around</p>
+        <p class="hint">Tap the map to place a prop. Drag to look around.</p>
       </div>`, 'screen setup-screen');
     const pv = $('.pv', this.el), range = $('.power input', this.el);
     const showP = () => { pv.textContent = `${Math.round(this.cbs.upg('power') * (0.35 + 0.65 * +range.value))} km/h`; };
@@ -79,13 +103,14 @@ export class UI {
     this.bind({ back: () => this.cbs.menu(), shop: () => this.showShop('props', 'setup'), launch: () => this.cbs.launch(),
       rotate: () => { tool.yaw = (tool.yaw + 45) % 360; this.showSetup(); }, clear: () => { this.cbs.clearProps(); this.showSetup(); },
       prevmap: () => cycle(-1), nextmap: () => cycle(1) });
+    this.showPicked();
   }
   refreshSetup() { if (this.el.classList.contains('setup-screen')) this.showSetup(); }
 
   showRun() {
-    this.set(`<div class="dmg"><small>Damage</small><b>0</b></div><button class="btn sm skip" data-a="skip">Skip</button><div class="banners"></div>
+    this.set(`<div class="dmg"><small>Damage</small><b>0</b></div><div class="hurt">${bodySvg({ head: 0, torso: 0, armL: 0, armR: 0, legL: 0, legR: 0 }, {})}</div><button class="btn sm skip" data-a="skip">Skip</button><div class="banners"></div>
       <button class="btn big go bail" data-a="bail">Bail! <kbd>Space</kbd></button>
-      <div class="steer" hidden><span>Steer: arrow keys or drag</span><div class="bar"><i></i></div></div>`, 'screen run-screen');
+      <div class="steer" hidden><span>${matchMedia('(pointer: coarse)').matches ? 'Drag to steer' : 'Steer: arrow keys or drag'}</span><div class="bar"><i></i></div></div>`, 'screen run-screen');
     this.dmgEl = $('.dmg b', this.el);
     this.bailEl = $('.bail', this.el); this.steerEl = $('.steer', this.el);
     this.bind({ skip: () => this.cbs.skip(), bail: () => this.cbs.bail() });
@@ -97,10 +122,11 @@ export class UI {
     $('i', this.steerEl).style.width = `${(left * 100).toFixed(0)}%`;
   }
   showReplay() {
-    this.set(`<div class="dmg"><small>Replay</small><b>0</b></div><div class="replaytag">● Replay · ½ speed</div><button class="btn sm skip" data-a="skip">Skip</button>`, 'screen run-screen replay-screen');
+    this.set(`<div class="dmg"><small>Replay</small><b>0</b></div><div class="replaytag">Replay at half speed</div><button class="btn sm skip" data-a="skip">Skip</button>`, 'screen run-screen replay-screen');
     this.dmgEl = $('.dmg b', this.el);
     this.bind({ skip: () => this.cbs.skip() });
   }
+  setBody(dmg, broken) { const h = $('.hurt', this.el); if (h) h.innerHTML = bodySvg(dmg, broken); }
   setDamage(v, quiet) {
     if (!this.dmgEl) return;
     this.dmgEl.textContent = fmt(v);
@@ -135,18 +161,24 @@ export class UI {
   }
 
   showResults(r) {
-    const max = Math.max(1, ...r.parts.map((p) => p.dmg));
+    const dmg = Object.fromEntries(r.parts.map((p) => [p.id, p.dmg])), broken = Object.fromEntries(r.parts.map((p) => [p.id, p.broken]));
+    const stamp = r.daily ? (r.daily.won ? 'Daily beaten' : `Needs ${fmt(r.daily.target)}`) : r.record ? 'New record' : r.total < 100 ? 'Barely hurt' : r.bones >= 4 ? 'Write-off' : 'Paid';
+    const cannon = r.ride === 'Human Cannon';
     this.set(`
-      <div class="results panel">
-        <p class="kicker">${r.daily ? (r.daily.won ? 'Daily challenge beaten!' : `Daily target: ${fmt(r.daily.target)}`) : r.record ? 'New record!' : 'Run over'}</p>
-        <div class="total"><small>Total damage</small><b>${fmt(r.total)}</b></div>
-        <div class="earn">${COIN}<b>+${fmt(r.coins)}</b>${r.mapPay > 1 ? `<small>×${r.mapPay} map</small>` : ''}${r.mult > 1 ? `<small>×${r.mult} insurance</small>` : ''}</div>
-        ${r.tricks.length ? `<div class="tricks">${r.tricks.map((t) => `<span>${esc(t.name)} <b>+${fmt(t.coins)}</b></span>`).join('')}</div>` : ''}
-        ${r.goals.length ? `<div class="newgoals">${r.goals.map((g) => `<div class="ng"><i>✓</i><span>${esc(g.text)}</span><b>${COIN}+${fmt(g.pay)}</b></div>`).join('')}</div>` : ''}
-        <div class="parts">${r.parts.map((p) => `<div class="part ${p.broken ? 'broken' : ''}"><span>${esc(p.name)}${p.broken ? ' <i>broken</i>' : ''}</span><div class="bar"><i style="width:${(p.dmg / max * 100).toFixed(0)}%"></i></div><b>${fmt(p.dmg)}</b></div>`).join('')}</div>
-        <div class="facts"><span>Biggest hit <b>${fmt(r.best)}</b></span><span>Bones broken <b>${r.bones}</b></span>${r.daily ? '' : `<span>Map best <b>${fmt(Math.max(r.total, r.prevBest))}</b></span>`}</div>
+      <div class="results sheet pink">
+        <div class="shead"><h2>Damage claim</h2><span class="stamp ${/Barely|Needs/.test(stamp) ? 'blue' : ''}">${esc(stamp)}</span></div>
+        <p class="cause"><span>Cause of accident</span><b>${cannon ? `Was fired out of a cannon at ${esc(r.map)}` : `Took a ${esc(r.ride.toLowerCase())} to ${esc(r.map)} at ${r.kmh} km/h`}</b></p>
+        <div class="injuries">${bodySvg(dmg, broken)}
+          <div class="parts">${r.parts.map((p) => `<div class="part ${p.broken ? 'broken' : ''}"><span>${esc(p.name)}</span><i>${p.broken ? 'broken' : ''}</i><b>${fmt(p.dmg)}</b></div>`).join('')}
+            <div class="part sum"><span>Total damage</span><b>${fmt(r.total)}</b></div>
+          </div>
+        </div>
+        <div class="facts"><span>Biggest hit <b>${fmt(r.best)}</b></span>${r.daily ? '' : `<span>Map best <b>${fmt(Math.max(r.total, r.prevBest))}</b></span>`}${r.tricks.map((t) => `<span>${esc(t.name)} <b>+${fmt(t.coins)}</b></span>`).join('')}</div>
+        ${r.goals.length ? `<div class="newgoals">${r.goals.map((g) => `<div class="goal done"><i class="tick"></i>${esc(g.text)} <b>${COIN}+${fmt(g.pay)}</b></div>`).join('')}</div>` : ''}
+        <div class="payout"><div class="earn"><span>Payout</span><b>${COIN}${fmt(r.coins)}</b>${r.mapPay > 1 || r.mult > 1 ? `<small>includes ${[r.mapPay > 1 ? `×${r.mapPay} map` : '', r.mult > 1 ? `×${r.mult} insurance` : ''].filter(Boolean).join(' and ')}</small>` : ''}</div>
+          <div class="sign"><b class="${broken.armR ? 'x' : ''}">${broken.armR ? 'X' : 'Buckle'}</b><span>Signature</span></div></div>
         <div class="btns"><button class="btn big go" data-a="retry">Again <kbd>R</kbd></button>${r.replay ? '<button class="btn" data-a="replay">Replay</button>' : ''}<button class="btn" data-a="setup">Edit setup</button><button class="btn" data-a="shop">Shop</button></div>
-        <div class="foot">${r.next ? `<span class="next">Next: <b>${esc(r.next.name)}</b> ${r.wallet >= r.next.price ? '<em>affordable now</em>' : `${COIN}${fmt(r.next.price - r.wallet)} to go`}</span>` : '<span class="next">You own everything!</span>'}${this.wallet()}</div>
+        <div class="foot">${r.next ? `<span class="next">${r.wallet >= r.next.price ? `You can afford the <b>${esc(r.next.name)}</b>` : `<b>${esc(r.next.name)}</b> in ${COIN}${fmt(r.next.price - r.wallet)}`}</span>` : '<span class="next">You own everything</span>'}${this.wallet()}</div>
       </div>`, 'screen results-screen');
     this.bind({ retry: () => this.cbs.retry(), setup: () => this.cbs.setup(), replay: () => this.cbs.replay(), shop: () => this.showShop('vehicles', 'setup') });
   }
@@ -161,8 +193,8 @@ export class UI {
         const lv = save.upg[k], maxed = lv >= u.levels.length - 1, price = maxed ? 0 : u.prices[lv + 1];
         return `<div class="card up"><div class="ct"><b>${esc(u.name)}</b><small>${esc(u.blurb)}</small>
           <div class="pips">${u.levels.map((_, i) => `<i class="${i <= lv ? 'on' : ''}"></i>`).join('')}</div>
-          <small>${u.levels[lv]} ${u.unit}${maxed ? ' · max' : ` → ${u.levels[lv + 1]} ${u.unit}`}</small></div>
-          ${maxed ? '<span class="owned">Maxed</span>' : `<button class="btn buy ${save.coins < price ? 'poor' : ''}" data-u="${k}">${COIN}${fmt(price)}</button>`}</div>`;
+          <small>${u.levels[lv]} ${u.unit}${maxed ? '' : `, next ${u.levels[lv + 1]} ${u.unit}`}</small></div>
+          ${maxed ? '<span class="stamp blue">Maxed</span>' : `<button class="btn buy ${save.coins < price ? 'poor' : ''}" data-u="${k}">${COIN}${fmt(price)}</button>`}</div>`;
       }).join('');
     } else {
       const list = { maps: MAPS, vehicles: VEHICLES, props: PROPS.filter((p) => !p.hidden) }[tab], kind = tab === 'maps' ? 'map' : tab === 'vehicles' ? 'vehicle' : 'prop';
@@ -170,11 +202,11 @@ export class UI {
         const own = save.own[tab].includes(it.id);
         return `<div class="card ${own ? 'got' : ''}">${kind !== 'map' ? `<img alt="" src="${thumb(kind, it)}">` : `<img class="mapchip" alt="" src="${this.cbs.mapThumb(it)}">`}
           <div class="ct"><b>${esc(it.name)}</b><small>${esc(it.blurb)}</small>${it.pay > 1 ? `<small class="paytag">Pays ×${it.pay} coins</small>` : ''}</div>
-          ${own ? '<span class="owned">Owned</span>' : `<button class="btn buy ${save.coins < it.price ? 'poor' : ''}" data-b="${it.id}">${COIN}${fmt(it.price)}</button>`}</div>`;
+          ${own ? '<span class="stamp blue">Owned</span>' : `<button class="btn buy ${save.coins < it.price ? 'poor' : ''}" data-b="${it.id}">${COIN}${fmt(it.price)}</button>`}</div>`;
       }).join('');
     }
     this.set(`
-      <div class="shop panel">
+      <div class="shop sheet white">
         <div class="shead"><h2>Shop</h2>${this.wallet()}</div>
         <div class="tabs">${tabs.map(([k, n]) => `<button class="tab ${k === tab ? 'sel' : ''}" data-t="${k}">${n}</button>`).join('')}</div>
         <div class="cards">${cards}</div>
@@ -190,10 +222,12 @@ export class UI {
   showStats() {
     const s = this.cbs.save.stats;
     const rows = [['Runs', fmt(s.runs)], ['Total damage', fmt(s.damage)], ['Biggest single hit', fmt(s.bestHit)], ['Bones broken', fmt(s.bones)], ['Coins earned', fmt(s.coins)]];
-    this.set(`<div class="stats panel"><h2>Stats</h2>${rows.map(([k, v]) => `<div class="srow"><span>${k}</span><b>${v}</b></div>`).join('')}<div class="btns"><button class="btn" data-a="back">Back</button></div></div>`, 'screen stats-screen');
+    this.set(`<div class="stats sheet gold"><div class="shead"><h2>Claims history</h2></div>${rows.map(([k, v]) => `<div class="srow"><span>${k}</span><b>${v}</b></div>`).join('')}<div class="btns"><button class="btn" data-a="back">Back</button></div></div>`, 'screen stats-screen');
     this.bind({ back: () => this.showMenu() });
   }
 
+  // bring the ringed ride and prop into view in their rows
+  showPicked() { for (const e of this.el.querySelectorAll('.item.sel')) { const row = e.parentElement; row.scrollLeft = e.offsetLeft - row.offsetLeft - (row.clientWidth - e.offsetWidth) / 2; } }
   bind(map) {
     this.el.querySelectorAll('[data-a]').forEach((b) => { const f = map[b.dataset.a]; if (f) b.onclick = () => { this.cbs.audio.unlock(); this.cbs.audio.click(); f(b); }; });
   }

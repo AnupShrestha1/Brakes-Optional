@@ -168,7 +168,7 @@ function decorate(map, g) {
   if (map.decor === 'city') {
     const cols = ['#D9CBB4', '#C7B299', '#B8C4CC', '#E0D6C2', '#A9B6BF'];
     for (let i = 0; i < 40; i++) {
-      const side = i % 2 ? 1 : -1, x = -30 + rnd() * 110, z = side * (side > 0 ? 48 + rnd() * 30 : 26 + rnd() * 30), h = 8 + rnd() * 26;
+      const side = i % 2 ? 1 : -1, x = -30 + rnd() * 110, z = side * (side > 0 ? 100 + rnd() * 30 : 26 + rnd() * 30), h = 8 + rnd() * 26;
       const b = new THREE.Mesh(new THREE.BoxGeometry(6 + rnd() * 6, h, 6 + rnd() * 6), lam(cols[i % cols.length]));
       b.position.set(x, h / 2, z); g.add(b);
     }
@@ -385,8 +385,9 @@ function finishRun() {
   if (!D && total > prevBest && prevBest > 0) platform.happytime();
   audio.coin(Math.ceil(coins / 50));
   G.lastResult = {
+    map: map.name, ride: vehicle.def.name, kmh: Math.round(upg('power') * (0.35 + 0.65 * setupFor(map.id).power)),
     total, coins, bones, best: Math.round(G.best), record: !D && total > prevBest, prevBest, daily, tricks: G.tricks,
-    parts: PARTS.map((p) => ({ name: p.name, dmg: Math.round(rider.dmg[p.id]), broken: !!rider.broken[p.id] })),
+    parts: PARTS.map((p) => ({ id: p.id, name: p.name, dmg: Math.round(rider.dmg[p.id]), broken: !!rider.broken[p.id] })),
     mult: upg('cash'), mapPay: map.pay, wallet: save.coins, goals: newGoals, next: nextUnlock(), replay: REC.frames.length > 30,
   };
   ui.showResults(G.lastResult);
@@ -447,7 +448,7 @@ function processHits() {
   const i = top.i;
   ui.popDamage(sum, new THREE.Vector3(world.x[i], world.y[i], world.z[i]), top.part.name);
   spray(world.x[i], world.y[i], world.z[i], Math.min(24, 3 + sum / 12), 2 + Math.min(6, sum / 40), map.dust || ['#B8A88A', '#9A8C72', '#D8CCB0']);
-  ui.setDamage(rider.total);
+  ui.setDamage(rider.total); ui.setBody(rider.dmg, rider.broken);
   audio.thud(Math.min(1, sum / 300));
   if (broke.length) { audio.crack(); for (const b of broke) ui.banner(`${b} broken!`); }
   if (sum > 40) G.shake = Math.min(1, G.shake + sum / 500);   // only real slams shake the camera
@@ -675,15 +676,25 @@ function updateBooms(dt) {
 }
 
 // ---------- camera ----------
-const orbit = { theta: 0, phi: 0.45, dist: 30, target: new THREE.Vector3(), drag: null };
+const orbit = { theta: 0, home: 0, sway: 0, phi: 0.45, dist: 30, target: new THREE.Vector3(), drag: null };
 function resetOrbit() {
   const m = mapById(mapNow());
   orbit.target.set(...m.focus);
   const v = new THREE.Vector3(...m.view).sub(orbit.target);
   orbit.dist = v.length(); orbit.theta = Math.atan2(v.x, v.z); orbit.phi = Math.asin(v.y / orbit.dist);
+  orbit.home = orbit.theta; orbit.sway = 0;
   if (camera.aspect < 0.8) orbit.dist *= 1.5;   // portrait phones see less across, so stand further back
 }
+// in setup the form covers the bottom of the screen: centre the map in what's left above it
+let lift = 0;
+function liftView() {
+  const dock = G.state === 'setup' && document.querySelector('.dock'), y = dock ? Math.round(dock.offsetHeight / 2) : 0;
+  if (y === lift && !y) return;
+  lift = y;
+  if (y) camera.setViewOffset(window.innerWidth, window.innerHeight, 0, y, window.innerWidth, window.innerHeight); else camera.clearViewOffset();
+}
 function updateCamera(dt) {
+  liftView();
   if (G.state === 'run' || G.state === 'results' || G.state === 'replay') {
     const p = rider.pos('chest', tmp);
     // further back once Buckle is loose, so there's something to steer towards
@@ -703,7 +714,8 @@ function updateCamera(dt) {
     camera.lookAt(G.look);
     sun.position.set(p.x + 15, p.y + 30, p.z + 10); sun.target.position.copy(p);
   } else {
-    if (G.state === 'menu') orbit.theta += dt * 0.06;
+    // the title camera sways rather than circling, so it never swings through the scenery
+    if (G.state === 'menu') { orbit.sway += dt * 0.12; orbit.theta = orbit.home + Math.sin(orbit.sway) * 0.45; }
     const t = orbit.target, d = orbit.dist;
     camera.position.set(t.x + Math.sin(orbit.theta) * Math.cos(orbit.phi) * d, t.y + Math.sin(orbit.phi) * d, t.z + Math.cos(orbit.theta) * Math.cos(orbit.phi) * d);
     camera.lookAt(t);
