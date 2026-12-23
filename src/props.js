@@ -38,6 +38,15 @@ export const PROPS = [
   { id: 'spring', name: 'Big Spring', price: 2200, kind: 'zone', size: [1.6, 0.3, 1.6], reach: 0.9, push: [2, 13, 0], once: true, blurb: 'Straight up. The rest is gravity.' },
   { id: 'fan', name: 'Wind Machine', price: 3500, kind: 'zone', size: [1, 3, 3], reach: 0, far: 8, blow: [30, 9, 0], solid: true, blurb: 'Blows Buckle along. Aim it with Turn.' },
   { id: 'cactus', name: 'Cactus', price: 4500, kind: 'static', size: [0.5, 2.4, 0.5], sharp: 1.8, blurb: 'Every hit counts for nearly double.' },
+  { id: 'glove', name: 'Boxing Glove', price: 7000, kind: 'zone', size: [1, 1.9, 1.1], reach: 0, punch: [-17, 8, 0], range: 2.9, solid: true, blurb: 'Knows what you did. Aim it with Turn.' },
+  { id: 'vending', name: 'Vending Machine', price: 5000, kind: 'box', h: [0.42, 0.95, 0.5], mass: 320, blurb: 'Hit it hard enough and it pays you.',
+    mesh(h) {
+      const g = new THREE.Group(), put = (w, y2, d, c, x, y, z) => { const m = mesh(new THREE.BoxGeometry(w, y2, d), M(c)); m.position.set(x, y, z); g.add(m); };
+      put(h[0] * 2, h[1] * 2, h[2] * 2, '#D6202C', 0, 0, 0); put(0.04, 1.2, 0.66, '#1B2333', -h[0], 0.2, 0.1); put(0.05, 0.22, 0.7, '#1B2333', -h[0], -0.7, 0); put(0.05, 0.3, 0.12, '#FFD21F', -h[0], 0.25, -0.38);
+      const cans = ['#3FA7E0', '#FFD21F', '#F7FAFC', '#2E9C5A'];
+      for (let r = 0; r < 4; r++) for (let k = 0; k < 3; k++) put(0.05, 0.18, 0.12, cans[(r + k) % 4], -h[0] - 0.01, 0.65 - r * 0.29, -0.1 + k * 0.2);
+      return g;
+    } },
   { id: 'magnet', name: 'Giant Magnet', price: 9000, kind: 'zone', size: [1, 1.8, 2], reach: 0, pull: 34, range: 7, solid: true, blurb: 'Buckle has a steel plate in his head. Several, now.' },
   { id: 'pins', name: 'Giant Pins', price: 2000, kind: 'pins', blurb: 'Bowling, but you are the ball.' },
   { id: 'tnt', name: 'TNT Crate', price: 3000, kind: 'tnt', h: [0.32, 0.32, 0.32], mass: 20, blurb: 'Handle with... no, just hit it.' },
@@ -176,6 +185,18 @@ export function spawnProp(scene, world, def, x, y, z, yaw = 0, tilt = 0) {
         add(new THREE.BoxGeometry(0.7, 0.7, 0.7), steel, -0.25, 0.1, 0); add(new THREE.BoxGeometry(0.9, 0.12, 2), steel, 0, -hgt / 2 + 0.06, 0); add(new THREE.BoxGeometry(0.2, 0.7, 0.2), steel, -0.2, -1.05, 0);
         const blades = new THREE.Group(); blades.position.set(0.2, 0.1, 0); g.add(blades); P.spin = blades;
         for (let k = 0; k < 4; k++) { const b = mesh(new THREE.BoxGeometry(0.06, 1.15, 0.42), M('#F7FAFC')); const h = new THREE.Group(); b.position.y = 0.62; b.rotation.y = 0.5; h.rotation.x = k * Math.PI / 2; h.add(b); blades.add(h); }
+      } else if (def.id === 'glove') {
+        const steel = M('#5A6470'), red = M('#D6202C');
+        add(new THREE.BoxGeometry(0.8, 0.9, 1), M('#1F3FB5'), 0.1, 0.45, 0); add(new THREE.BoxGeometry(0.06, 0.95, 1.05), M('#FFD21F'), -0.3, 0.45, 0);
+        add(new THREE.BoxGeometry(0.5, 1, 0.5), steel, 0.15, -0.45, 0); add(new THREE.BoxGeometry(1, 0.1, 1.1), steel, 0, -0.9, 0);
+        // the arm is a stack of rings that stretches; the glove rides on its end
+        const arm = new THREE.Group(), fist = new THREE.Group(); arm.position.set(-0.3, 0.45, 0); fist.position.set(-0.5, 0.45, 0); g.add(arm, fist);
+        for (let k = 0; k < 7; k++) { const q = mesh(new THREE.TorusGeometry(0.2, 0.035, 5, 10), M('#C6CED6')); q.rotation.y = Math.PI / 2; q.position.x = -(k + 0.5) / 7; arm.add(q); }
+        const ball = mesh(new THREE.IcosahedronGeometry(0.4, 1), red); ball.scale.set(1, 0.95, 1.05); ball.position.x = -0.32; fist.add(ball);
+        const thumb = mesh(new THREE.IcosahedronGeometry(0.17, 1), red); thumb.position.set(-0.4, 0.2, 0.36); fist.add(thumb);
+        const cuff = mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.16, 10), M('#F7FAFC')); cuff.rotation.z = Math.PI / 2; cuff.position.x = 0.04; fist.add(cuff);
+        P.arm = arm; P.fist = fist; P.punches = [];
+        stretch(P, -1);
       } else {
         const red = M('#D6202C'), tip = M('#E4EAF0');
         // a horseshoe with its tips towards the rider
@@ -246,6 +267,11 @@ export function updateProp(P, world, dt, rider) {
 }
 
 // what a zone does to someone at p this step: a change in speed [x, y, z], or null. t = run time in seconds
+// how far out the glove is at time t: out in a blink, back at its leisure
+export function stretch(P, t) {
+  let k = 0; for (const h of P.punches) { const d = t - h; if (d >= 0 && d < 0.9) k = d < 0.06 ? d / 0.06 : 1 - (d - 0.06) / 0.84; }
+  P.fist.position.x = -0.45 - k * 1.9; P.arm.scale.x = 0.15 + k * 1.9;
+}
 export function zonePush(P, p, t, dt) {
   const def = P.def, { R, o } = P.zone, dx = p[0] - o[0], dy = p[1] - o[1], dz = p[2] - o[2];
   const out = (v, k) => [0, 1, 2].map((i) => (R[i] * v[0] + R[3 + i] * v[1] + R[6 + i] * v[2]) * k);
@@ -260,6 +286,11 @@ export function zonePush(P, p, t, dt) {
   if (def.blow) {   // a fan: a widening stream in front of it
     if (x < 0 || x > def.far || Math.abs(z) > 1.4 + x * 0.12 || y < -0.5 || y > 3.6 + x * 0.3) return null;
     return out(def.blow, (1 - x / def.far * 0.7) * dt);
+  }
+  if (def.punch) {   // the glove: reaches out towards whoever walks up to it
+    if (x > 0 || x < -def.range || Math.abs(z) > 0.95 || y < -0.3 || y > 2.7 || t - P.zone.last < 1.5) return null;
+    P.zone.last = t; P.punches.push(t);
+    return out(def.punch, 1);
   }
   if (Math.abs(x) > def.size[0] / 2 + 0.2 || Math.abs(z) > def.size[2] / 2 + 0.2 || y < -0.3 || y > def.size[1] + def.reach) return null;
   if (t - P.zone.last < 0.6) return null;

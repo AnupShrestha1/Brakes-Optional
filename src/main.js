@@ -6,7 +6,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { World, rot } from './physics.js';
 import { Rider, RIDER_BODY, PARTS } from './rider.js';
 import { Vehicle, VEHICLES, vehicleById, VEHICLE_BODY } from './vehicles.js';
-import { PROPS, propById, spawnProp, updateProp, removeProp, zonePush } from './props.js';
+import { PROPS, propById, spawnProp, updateProp, removeProp, zonePush, stretch } from './props.js';
 import { MAPS, mapById, goalText } from './maps.js';
 import { collect } from './milestones.js';
 import { pack, fromAddress } from './challenge.js';
@@ -427,6 +427,8 @@ function onHit(i, sp, kind, other) {
   // knock a TNT crate hard enough and it goes off (after this substep)
   if (kind === 'box' && other.data && other.data.tnt && sp > 3.5 && G.state === 'run') G.pendingBoom = other.data;
   if (world.body[i] >= 100 && sp > 5 && G.state === 'run') { const P = props.find((q) => q.tnt && q.boxes[0].ids.includes(i)); if (P) G.pendingBoom = P; }
+  // a vending machine pays out once when something hits it properly
+  if (sp > 5 && G.state === 'run') { const P = kind === 'box' && other.data && other.data.def.id === 'vending' ? other.data : world.body[i] >= 100 ? props.find((q) => q.def.id === 'vending' && q.boxes[0].ids.includes(i)) : null; if (P && !P.paid) { P.paid = true; G.snack = P; } }
   // jumped off with the ride about to smash: that's the way to do it
   if (sp > 7 && G.state === 'run' && G.t > G.bailAt && G.t - G.bailAt < 0.5 && (world.body[i] === VEHICLE_BODY || (kind === 'box' && other.body === VEHICLE_BODY))) { G.bailAt = -9; G.nick = true; }
   // the vehicle slamming into something throws the rider off
@@ -451,7 +453,7 @@ function launch() {
     for (const i of rider.ids) world.setVel(i, Math.cos(a) * v, Math.sin(a) * v, 0);
     G.shake = 0.8; audio.boom();
   } else for (const i of [...vehicle.ids, ...rider.ids]) world.setVel(i, vx, vy, 0);
-  G.bailAt = -9; G.nick = false;
+  G.bailAt = -9; G.nick = false; G.snack = null;
   for (const P of props) if (P.drive) { P.drive.z = P.drive.z0; P.drive.honk = -9; }   // every run meets the same traffic
   G.state = 'run'; G.juice = STEER_TIME; G.air = 0; G.spin = 0; G.ang = null; G.tricks = []; G.maxAir = 0; G.maxFlips = 0; G.airSum = 0; G.flipSum = 0; G.top = 0; G.bump = null; G.bumpT = 0; G.gusts = 0; drag.x = drag.y = 0; G.eject = false; G.vPrev = null; REC.frames = []; G.t = 0; G.still = 0; G.idle = 0; G.hitAt = 0; G.slowAt = -9; G.hits = []; G.best = 0; G.slow = 0; G.timeScale = 1; G.camPos = null; G.camV = null;
   ui.showRun();
@@ -585,6 +587,7 @@ function frame() {
   if (blend) blendIn(Math.min(1, acc * 60));
   rider.update(); vehicle.update(G.state === 'run' ? dt * G.timeScale : G.state === 'replay' ? dt * 0.5 : 0);
   for (const P of props) updateProp(P, world, 0);
+  for (const P of props) if (P.punches) stretch(P, G.state === 'replay' ? G.rt : G.state === 'run' || G.state === 'results' ? G.t : -1);
   if (G.state === 'replay') for (const P of props) if (P.boom) P.group.visible = false;
   updateBooms(dt);
   updateDebris(G.state === 'run' ? dt * G.timeScale : G.state === 'replay' ? dt * 0.5 : dt);
@@ -679,6 +682,7 @@ function simStep(step) {
   if (G.eject || (vehicle.attached && !vehicle.padded && vehicle.box.R[4] < -0.1)) { G.eject = false; if (vehicle.attached) { vehicle.eject(); audio.whoosh(); } }
   const rp = riderPos(); for (const P of props) if (updateProp(P, world, step, rp) || G.pendingBoom === P) explode(P);
   G.t += step;
+  if (G.snack) { const c = Math.round(50 * map.pay), q = G.snack.boxes[0].c; G.snack = null; G.tricks.push({ name: 'Exact change', coins: c }); ui.banner(`Exact change +${c}`, 'trick'); audio.coin(2); spray(q[0], q[1] + 0.5, q[2], 24, 6, ['#FFD21F', '#F7B955', '#3FA7E0', '#FFFFFF'], 0.1); }
   if (G.nick) { G.nick = false; const c = Math.round(120 * map.pay); G.tricks.push({ name: 'Last-second bail', coins: c }); ui.banner(`Last-second bail +${c}`, 'trick'); audio.coin(2); }
   processHits();
   recordFrame();
@@ -775,6 +779,14 @@ function zones(step) {
     if (!P.zone) continue;
     const dv = zonePush(P, P.def.once ? q : p, G.t, step);
     if (!dv) continue;
+    if (P.def.punch) {
+      if (vehicle.attached) vehicle.eject();
+      const w = world.vel(rider.id.pelvis, [0, 0, 0]);
+      for (const i of rider.ids) world.addVel(i, dv[0] - w[0], dv[1] - w[1] * 0.5, dv[2] - w[2]);
+      const i = rider.id.chest, h = rider.hit(i, 19, G.t); if (h) G.frameHits.push({ ...h, i, kind: 'static', other: P.statics[0] });
+      audio.boing(); audio.thud(1); spray(p[0], p[1], p[2], 18, 6, ['#FFD21F', '#FFFFFF', '#D6202C'], 0.1); ui.banner('Knockout!', 'trick');
+      continue;
+    }
     for (const i of rider.ids) world.addVel(i, dv[0], dv[1], dv[2]);
     if (vehicle.attached) { for (const i of vehicle.ids) world.addVel(i, dv[0], dv[1], dv[2]); G.vPrev = null; }   // a shove, not a crash: stay on
     if (P.def.once) { if (P.def.id === 'spring') audio.boing(); else audio.whoosh(); spray(q[0], q[1], q[2], 10, 4, ['#FFD21F', '#FFFFFF'], 0.09); }
