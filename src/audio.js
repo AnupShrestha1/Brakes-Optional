@@ -1,27 +1,47 @@
 // Sound, all synthesised: thuds and crunches for hits (louder for harder hits), cracks for broken bones,
 // clangs for metal, booms for TNT, a jingle for coins, and a light background beat.
 
-let ctx = null, master = null, sfx = null, music = null, noiseBuf = null;
+let ctx = null, master = null, sfx = null, music = null, noiseBuf = null, roll = null, wind = null;
 export const audio = {
   sound: true, music: true, muted: false,
   unlock() {
     if (!ctx) {
       try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
-      master = ctx.createGain(); master.connect(ctx.destination);
+      master = ctx.createGain();
+      // a limiter, so a pile-up of hits is loud rather than crackly
+      const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -10; lim.ratio.value = 12; lim.attack.value = 0.002; lim.release.value = 0.12;
+      master.connect(lim); lim.connect(ctx.destination);
       sfx = ctx.createGain(); sfx.connect(master);
       music = ctx.createGain(); music.gain.value = 0.32; music.connect(master);
       noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
       const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      roll = loop('lowpass', 180); wind = loop('bandpass', 500);
       this.apply();
       startMusic();
     }
     if (ctx.state === 'suspended') ctx.resume();
   },
+  pause(on) { if (ctx) { if (on) ctx.suspend(); else ctx.resume(); } },
   apply() {
     if (!ctx) return;
     master.gain.value = this.muted ? 0 : 1;
     sfx.gain.value = this.sound ? 0.8 : 0;
     music.gain.value = this.music ? 0.32 : 0;
+  },
+  // the ride itself: wheels rumbling on the ground and wind rushing past, by speed (m/s); 0, false for silence
+  ride(speed, rolling) {
+    if (!ctx) return;
+    const t = ctx.currentTime, k = Math.min(1, speed / 28);
+    roll.g.gain.setTargetAtTime(rolling ? Math.min(0.5, 0.06 + k * 0.7) * Math.min(1, speed / 2) : 0, t, 0.05);
+    roll.f.frequency.setTargetAtTime(120 + k * 520, t, 0.08);
+    wind.g.gain.setTargetAtTime(k * k * 0.42, t, 0.12);
+    wind.f.frequency.setTargetAtTime(350 + k * 1100, t, 0.12);
+  },
+  // a rubber stamp on a desk
+  stamp() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    noise(t, 0.06, 1200, 0.6, 'lowpass'); tone(t, 130, 55, 0.12, 0.7, 'sine');
   },
   // a body hit: k = 0..1 how hard
   thud(k) {
@@ -80,6 +100,13 @@ export const audio = {
   buy() { if (!ctx) return; const t = ctx.currentTime; [523, 659, 784, 1047].forEach((f, i) => tone(t + i * 0.08, f, f, 0.14, 0.18, 'square')); },
 };
 
+// endless noise through a filter, silent until its gain is raised
+function loop(type, freq) {
+  const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+  s.buffer = noiseBuf; s.loop = true; f.type = type; f.frequency.value = freq; g.gain.value = 0;
+  s.connect(f); f.connect(g); g.connect(sfx); s.start();
+  return { f, g };
+}
 function tone(t, f0, f1, dur, vol, type) {
   const o = ctx.createOscillator(), g = ctx.createGain();
   o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);

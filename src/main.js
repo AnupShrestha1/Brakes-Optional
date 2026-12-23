@@ -65,14 +65,16 @@ function setupFor(mapId) {
 // ---------- renderer ----------
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+const TOUCH = matchMedia('(pointer: coarse)').matches;   // phones and tablets start lighter
+const baseRatio = Math.min(TOUCH ? 1.5 : 2, window.devicePixelRatio || 1);
+renderer.setPixelRatio(baseRatio);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 600);
 const hemi = new THREE.HemisphereLight('#FFFFFF', '#7A6A55', 1.6); scene.add(hemi);
 const sun = new THREE.DirectionalLight('#FFF4E0', 2.4);
-sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+sun.castShadow = true; sun.shadow.mapSize.setScalar(TOUCH ? 1024 : 2048);
 Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 140 });
 scene.add(sun, sun.target);
 function resize() {
@@ -370,7 +372,7 @@ function launch() {
     for (const i of rider.ids) world.setVel(i, Math.cos(a) * v, Math.sin(a) * v, 0);
     G.shake = 0.8; audio.boom();
   } else for (const i of [...vehicle.ids, ...rider.ids]) world.setVel(i, vx, vy, 0);
-  G.state = 'run'; G.juice = STEER_TIME; G.air = 0; G.spin = 0; G.ang = null; G.tricks = []; G.bump = null; G.bumpT = 0; drag.x = drag.y = 0; G.eject = false; G.vPrev = null; REC.frames = []; G.t = 0; G.still = 0; G.idle = 0; G.hitAt = 0; G.slowAt = -9; G.hits = []; G.best = 0; G.slow = 0; G.timeScale = 1; G.camPos = null;
+  G.state = 'run'; G.juice = STEER_TIME; G.air = 0; G.spin = 0; G.ang = null; G.tricks = []; G.bump = null; G.bumpT = 0; drag.x = drag.y = 0; G.eject = false; G.vPrev = null; REC.frames = []; G.t = 0; G.still = 0; G.idle = 0; G.hitAt = 0; G.slowAt = -9; G.hits = []; G.best = 0; G.slow = 0; G.timeScale = 1; G.camPos = null; G.camV = null;
   ui.showRun();
   audio.whoosh();
   platform.gameplayStart();
@@ -416,6 +418,7 @@ function finishRun() {
     mult: upg('cash'), mapPay: map.pay, wallet: save.coins, goals: newGoals, next: nextUnlock(), replay: REC.frames.length > 30,
   };
   ui.showResults(G.lastResult);
+  setTimeout(() => { if (G.state === 'results') audio.stamp(); }, 560);   // as the stamp comes down
   // a second look shouldn't replay the goal pop-ups
   G.lastResult = { ...G.lastResult, goals: [] };
 }
@@ -435,13 +438,33 @@ function runOver(dt) {
   return (G.t > 1.5 && (G.still > 0.6 || (G.idle > 1.2 && G.t - G.hitAt > 1.2))) || G.t > 16 || world.y[rider.id.pelvis] < -15;
 }
 
+// ---------- keeping it smooth on slow devices ----------
+// If frames are slow for a second and a half, draw less: fewer pixels, then no shadows. If that didn't make
+// frames quicker, the drawing wasn't what held them up (a 30 Hz screen, say): put it back and leave it alone.
+const Q = { level: 0, n: 0, sum: 0, before: 0, settled: false };
+function setQuality(l) {
+  Q.level = l;
+  renderer.setPixelRatio(baseRatio * (l > 0 ? 0.7 : 1)); resize();
+  sun.castShadow = l < 2;
+}
+function watchSpeed(ms) {
+  if (Q.settled || ms > 250) return;   // over 250 ms is a hidden tab or a hiccup, not a slow device
+  Q.n++; Q.sum += ms;
+  if (Q.n < 90) return;
+  const avg = Q.sum / Q.n; Q.n = 0; Q.sum = 0;
+  if (Q.before && avg > Q.before * 0.88) { setQuality(Q.level - 1); Q.settled = true; return; }
+  Q.before = 0;
+  if (avg > 23 && Q.level < 2) { Q.before = avg; setQuality(Q.level + 1); }
+}
+
 // ---------- the frame loop ----------
 const clock = new THREE.Clock();
 let acc = 0;
 const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
 function frame() {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.05, clock.getDelta());
+  const real = clock.getDelta(), dt = Math.min(0.05, real);
+  if (G.state === 'run') watchSpeed(real * 1000);
   if (G.state === 'run') {
     // slow motion after a big hit
     if (G.slow > 0) { G.slow -= dt; G.timeScale += (0.35 - G.timeScale) * Math.min(1, dt * 12); } else G.timeScale += (1 - G.timeScale) * Math.min(1, dt * 7);
@@ -464,10 +487,17 @@ function frame() {
   updateCamera(dt);
   if (blend) blendOut();
   ui.frame(dt, camera);
+  rideSound();
   if (G.state === 'run') ui.setControls(vehicle.attached, G.juice / STEER_TIME);
   renderer.render(scene, camera);
 }
 
+const vSnd = [0, 0, 0];
+function rideSound() {
+  if (G.state !== 'run') { audio.ride(0, false); return; }
+  const v = world.vel(rider.id.pelvis, vSnd), on = vehicle.attached && vehicle.bottom.some((i) => world.contact[i]);
+  audio.ride(Math.hypot(v[0], v[1], v[2]) * G.timeScale, on);
+}
 function processHits() {
   if (!G.frameHits.length) return;
   let sum = 0, top = null, broke = [];
@@ -761,12 +791,12 @@ function updateCamera(dt) {
     // further back once Buckle is loose, so there's something to steer towards
     const far = (camera.aspect < 0.8 ? 1.45 : 1) * (vehicle.attached ? 1 : 1.4) * (map.cam || 1);
     // lead him by his speed: a camera that only chases ends up looking at where he was
-    if (!G.camV) G.camV = new THREE.Vector3();
     const live = G.state === 'run', v = live ? world.vel(rider.id.pelvis, vCam) : vCam.fill(0), k = 1 - Math.exp(-dt * 5);
+    if (!G.camV) G.camV = new THREE.Vector3(...v);
     for (const [j, q] of [[0, 'x'], [1, 'y'], [2, 'z']]) G.camV[q] += (v[j] * (live ? G.timeScale : 1) - G.camV[q]) * k;
     const want = tmp2.set(p.x - 4.2 * far, p.y + 3.4 * far, p.z + 4.8 * far).addScaledVector(G.camV, 0.33);
     if (!G.camPos) { G.camPos = G.snap ? want.clone() : camera.position.clone(); G.snap = false; }
-    G.camPos.lerp(want, 1 - Math.exp(-dt * 3));
+    G.camPos.lerp(want, 1 - Math.exp(-dt * (3 + (live ? 7 * Math.max(0, 1 - G.t) : 0))));   // quick off the mark, then loose
     camera.position.copy(G.camPos);
     // a smooth wobble rather than a new random spot every frame (which looks like jitter on fast screens)
     if (G.shake > 0) {
@@ -924,6 +954,7 @@ const ui = new UI({
 });
 window.addEventListener('keyup', (e) => keys.delete(e.code));
 window.addEventListener('blur', () => keys.clear());
+document.addEventListener('visibilitychange', () => audio.pause(document.hidden));   // no wind howling from a hidden tab
 window.addEventListener('keydown', (e) => {
   audio.unlock();
   keys.add(e.code);
@@ -961,7 +992,7 @@ if (TEST) {
     G, save, orbit, renderer, scene, camera, debris, deb, blendTest(f) { blendIn(f); rider.update(); vehicle.update(0); updateCamera(1 / 60); blendOut(); }, get world() { return world; }, rider, get vehicle() { return vehicle; }, get props() { return props; }, ui, buildWorld, launch, finishRun,
     // run the simulation quickly without rendering: seconds of game time
     sim(sec) { const n = Math.round(sec * 60); for (let k = 0; k < n && G.state === 'run'; k++) { simStep(1 / 60); if (runOver(1 / 60)) finishRun(); } },
-    keys, bail,
+    keys, bail, Q, watchSpeed,
     coins(n) { save.coins += n; persist(); },
   };
 }
