@@ -383,7 +383,7 @@ function buildWorld() {
   world = new World(); if (map.g) world.g = map.g;
   // the ground goes on far beyond the map, so nobody steers off the edge of the world
   world.addStatic([40, -5.05, 0], [500, 5, 500], rot(0, 0, 0), { fr: 0.6 });
-  for (const s of map.statics) world.addStatic(s.p, s.s.map((v) => v / 2), rot(...s.r), { fr: s.fr, bounce: s.bounce }).kick = s.kick;
+  for (const s of map.statics) Object.assign(world.addStatic(s.p, s.s.map((v) => v / 2), rot(...s.r), { fr: s.fr, bounce: s.bounce }), { kick: s.kick, track: s.fr <= 0.12 && !s.kick });
   // the map's own scenery first (dropped onto the ground where no height is given), then the player's
   const fixed = (map.props || []).map((p) => {
     const g = p.y === undefined ? surfaceAt(p.x, p.z) : { y: p.y, tilt: 0 };
@@ -431,7 +431,7 @@ function onHit(i, sp, kind, other) {
   if (sp > 7 && G.state === 'run' && G.t > G.bailAt && G.t - G.bailAt < 0.5 && (world.body[i] === VEHICLE_BODY || (kind === 'box' && other.body === VEHICLE_BODY))) { G.bailAt = -9; G.nick = true; }
   // the vehicle slamming into something throws the rider off
   // at once, not at the end of the step: otherwise the straps bring the rider to a gentle stop with the vehicle
-  if ((world.body[i] === VEHICLE_BODY || (kind === 'box' && other.body === VEHICLE_BODY)) && sp > 8.5 && G.t > 0.25 && vehicle.attached) { vehicle.eject(); audio.whoosh(); }
+  if ((world.body[i] === VEHICLE_BODY || (kind === 'box' && other.body === VEHICLE_BODY)) && sp > (kind === 'static' && other.track && vehicle.box.R[4] > 0.55 ? 13 : 8.5) && G.t > 0.25 && vehicle.attached) { vehicle.eject(); audio.whoosh(); }
   const now = performance.now();
   if (sp > 6 && now - lastSound > 60) {
     lastSound = now;
@@ -658,7 +658,9 @@ function simStep(step) {
     world.boxVel(vehicle.box, vNow);
     if (G.vPrev && G.t > 0.05) {
       const dv = Math.hypot(vNow[0] - G.vPrev[0], vNow[1] - G.vPrev[1], vNow[2] - G.vPrev[2]);
-      if (dv > (vehicle.def.hop ? 10 : 5) * G.timeScale) { G.eject = true; if (!G.bump) carryOn(G.vPrev, vNow); }
+      // coming down on its wheels and still rolling is a landing, not a crash
+      const kept = Math.hypot(...vNow) / (Math.hypot(...G.vPrev) || 1), landed = vehicle.box.R[4] > 0.55 && kept > 0.65;
+      if (dv > (vehicle.def.hop || landed ? 10 : 5) * G.timeScale) { G.eject = true; if (!G.bump) carryOn(G.vPrev, vNow); }
     }
     G.vPrev = [...vNow];
   }
@@ -695,7 +697,7 @@ function steerInput() {
 function steerRider(step) {
   const riding = vehicle.attached;
   if (riding && G.t > 0.1) {
-    vehicle.faceTravel(step);
+    vehicle.faceTravel(step); vehicle.balance(step);
     // off the side of the course and onto rough ground: the ride digs in and Buckle carries on without it
     const c = vehicle.box.c;
     if (c[1] < 1.6 && Math.abs(c[2]) > 14) { vehicle.eject(); audio.whoosh(); for (const i of vehicle.ids) world.setVel(i, 0, 1, 0); return; }

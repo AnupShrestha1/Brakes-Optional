@@ -303,6 +303,21 @@ export class Vehicle {
     for (const i of this.ids) w.addVel(i, -a * (w.z[i] - B.c[2]), 0, a * (w.x[i] - B.c[0]));
   }
 
+  // off the ground, a ride keeps its nose along its path instead of somersaulting off every lip, so it lands
+  // on its wheels and jumping off stays the player's choice. A real tumble (well past level) is left alone
+  balance(dt) {
+    const w = this.world, B = this.box, R = B.R, up = [R[3], R[4], R[5]], was = this.prevUp; this.prevUp = up;
+    if (!was || this.def.hop || this.def.cannon || up[1] < 0.1) return;
+    let on = 0; for (const i of this.bottom) if (w.contact[i]) on++;
+    if (on > 2) return;
+    const v = w.boxVel(B, this._v), h = Math.hypot(v[0], v[2]);
+    if (h < 3) return;
+    const a = Math.max(-0.95, Math.min(0.6, Math.atan2(v[1], h))), s = -Math.sin(a) / h, t = [v[0] * s, Math.cos(a), v[2] * s];
+    const x = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
+    const e = x(up, t), r = x(was, up), k = [0, 1, 2].map((i) => (45 * e[i] - 10 * r[i] / dt) * dt), c = B.c;
+    for (const i of [...this.ids, ...this.crew]) { const d = x(k, [w.x[i] - c[0], w.y[i] - c[1], w.z[i] - c[2]]); w.addVel(i, d[0], d[1], d[2]); }
+  }
+
   // whether the rider is still held by the seat; once the seat pin goes, every pin lets go
   checkAttached() {
     if (!this.attached) return false;
