@@ -108,12 +108,12 @@ export class UI {
   refreshSetup() { if (this.el.classList.contains('setup-screen')) this.showSetup(); }
 
   showRun() {
-    this.set(`<div class="dmg"><small>Damage</small><b>0</b></div><div class="hurt">${bodySvg({ head: 0, torso: 0, armL: 0, armR: 0, legL: 0, legR: 0 }, {})}</div><button class="btn sm skip" data-a="skip">Skip</button><div class="banners"></div>
+    this.set(`<div class="dmg"><small>Damage</small><b>0</b></div><div class="hurt">${bodySvg({ head: 0, torso: 0, armL: 0, armR: 0, legL: 0, legR: 0 }, {})}</div><div class="runbtns"><button class="btn sm" data-a="retry">Again</button><button class="btn sm" data-a="skip">Skip</button></div><div class="banners"></div>
       <button class="btn big go bail" data-a="bail">Bail! <kbd>Space</kbd></button>${this.cbs.save.stats.runs < 3 ? '<p class="scribble tip">Jump off, then steer him into things</p>' : ''}
       <div class="steer" hidden><span>${matchMedia('(pointer: coarse)').matches ? 'Drag to steer' : 'Steer: arrow keys or drag'}</span><div class="bar"><i></i></div></div>`, 'screen run-screen');
     this.dmgEl = $('.dmg b', this.el);
     this.bailEl = $('.bail', this.el); this.steerEl = $('.steer', this.el);
-    this.bind({ skip: () => this.cbs.skip(), bail: () => this.cbs.bail() });
+    this.bind({ skip: () => this.cbs.skip(), retry: () => this.cbs.retry(), bail: () => this.cbs.bail() });
   }
   // Bail while riding; once off, how much steering is left
   setControls(riding, left) {

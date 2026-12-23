@@ -103,6 +103,7 @@ function buildMapGroup(map) {
     m.updateMatrixWorld(true);
     (Math.max(...st.s) >= 60 ? parts.ground : st.place ? parts.place : parts.solid).push(m);
   }
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(1000, 0.1, 1000), new THREE.MeshLambertMaterial({ color: map.ground })); floor.position.set(40, -0.1, 0); group.add(floor);
   for (const [k, list] of Object.entries(parts)) {
     if (!list.length) continue;
     const merged = mergeMeshes(list);
@@ -286,6 +287,8 @@ function buildWorld() {
   for (const b of G.booms) scene.remove(b.fire, b.light);
   G.booms = []; G.pendingBoom = null; G.tnt = 0; clearDebris(); IP.ok = false;
   world = new World();
+  // the ground goes on far beyond the map, so nobody steers off the edge of the world
+  world.addStatic([40, -5.05, 0], [500, 5, 500], rot(0, 0, 0), { fr: 0.6 });
   for (const s of map.statics) world.addStatic(s.p, s.s.map((v) => v / 2), rot(...s.r), { fr: s.fr, bounce: s.bounce }).kick = s.kick;
   // the map's own scenery first (dropped onto the ground where no height is given), then the player's
   const fixed = (map.props || []).map((p) => {
@@ -319,7 +322,7 @@ function onHit(i, sp, kind, other) {
     const wo = kind === 'box' ? world.w[other.ids[0]] / 8 : kind === 'sphere' ? world.w[other] : 0;
     if (wo > 0) { const mo = 1 / wo, mi = 1 / world.w[i]; sp *= mo / (mo + mi); }
     sp = Math.min(sp, 34);   // a safety cap: nothing in the game should hit harder than this
-    const h = rider.hit(i, sp);
+    const h = rider.hit(i, sp, G.t);
     if (h) { G.frameHits.push({ ...h, i, kind, other }); if (h.dmg > 45 && vehicle.attached) G.eject = true; }
     return;
   }
@@ -348,7 +351,7 @@ function launch() {
     for (const i of rider.ids) world.setVel(i, Math.cos(a) * v, Math.sin(a) * v, 0);
     G.shake = 0.8; audio.boom();
   } else for (const i of [...vehicle.ids, ...rider.ids]) world.setVel(i, vx, vy, 0);
-  G.state = 'run'; G.juice = STEER_TIME; G.air = 0; G.spin = 0; G.ang = null; G.tricks = []; G.bump = null; G.bumpT = 0; drag.x = drag.y = 0; G.eject = false; G.vPrev = null; REC.frames = []; G.t = 0; G.still = 0; G.hits = []; G.best = 0; G.slow = 0; G.timeScale = 1; G.camPos = null;
+  G.state = 'run'; G.juice = STEER_TIME; G.air = 0; G.spin = 0; G.ang = null; G.tricks = []; G.bump = null; G.bumpT = 0; drag.x = drag.y = 0; G.eject = false; G.vPrev = null; REC.frames = []; G.t = 0; G.still = 0; G.idle = 0; G.hitAt = 0; G.slowAt = -9; G.hits = []; G.best = 0; G.slow = 0; G.timeScale = 1; G.camPos = null;
   ui.showRun();
   audio.whoosh();
   platform.gameplayStart();
@@ -405,6 +408,14 @@ function nextUnlock() {
   return all.length ? { name: all[0][1].name, price: all[0][1].price, kind: all[0][0] } : null;
 }
 
+// over once Buckle lies still, or has only been sliding along unhurt for a while, or time is up, or he's off the map
+function runOver(dt) {
+  const m = world.motion(rider.ids);
+  G.still = m < 0.35 ? G.still + dt : 0;
+  G.idle = m < 2.5 && !vehicle.attached ? G.idle + dt : 0;
+  return (G.t > 1.5 && (G.still > 0.6 || (G.idle > 1.2 && G.t - G.hitAt > 1.2))) || G.t > 16 || world.y[rider.id.pelvis] < -15;
+}
+
 // ---------- the frame loop ----------
 const clock = new THREE.Clock();
 let acc = 0;
@@ -414,17 +425,14 @@ function frame() {
   const dt = Math.min(0.05, clock.getDelta());
   if (G.state === 'run') {
     // slow motion after a big hit
-    if (G.slow > 0) { G.slow -= dt; G.timeScale += (0.22 - G.timeScale) * Math.min(1, dt * 12); } else G.timeScale += (1 - G.timeScale) * Math.min(1, dt * 4);
+    if (G.slow > 0) { G.slow -= dt; G.timeScale += (0.35 - G.timeScale) * Math.min(1, dt * 12); } else G.timeScale += (1 - G.timeScale) * Math.min(1, dt * 7);
     acc += dt;
     while (acc >= 1 / 60) {
       acc -= 1 / 60;
       simStep((1 / 60) * G.timeScale);
     }
     // the run ends once everything is still, or after a while, or if Buckle leaves the map
-    const m = world.motion(rider.ids);
-    G.still = m < 0.35 ? G.still + dt : 0;
-    const py = world.y[rider.id.pelvis];
-    if ((G.t > 2.5 && G.still > 1.2) || G.t > 16 || py < -15) finishRun();
+    if (runOver(dt)) finishRun();
   }
   if (G.state === 'replay') replayFrame(dt);
   const blend = G.state === 'run' && IP.ok && IP.n === world.n;
@@ -455,7 +463,11 @@ function processHits() {
   audio.thud(Math.min(1, sum / 300));
   if (broke.length) { audio.crack(); for (const b of broke) ui.banner(`${b} broken!`); }
   if (sum > 40) G.shake = Math.min(1, G.shake + sum / 500);   // only real slams shake the camera
-  if (sum > 110 && G.t > 0.3) G.slow = 0.5;
+  G.hitAt = G.t;
+  // slow motion is for the slams worth seeing, and not over and over
+  if (sum > 220 && G.t > 0.3 && G.t - G.slowAt > 2) { G.slow = 0.3; G.slowAt = G.t; }
+  // every good hit buys a little more steering
+  if (sum > 60) G.juice = Math.min(STEER_TIME, G.juice + Math.min(0.6, sum / 400));
 }
 
 // one fixed step of the run
@@ -485,7 +497,7 @@ function simStep(step) {
 }
 
 // ---------- playing the run: bail off the ride, then steer Buckle through the air ----------
-const STEER_TIME = 2.5, STEER_ACC = 14;      // seconds of steering per run, and how hard it pushes (m/s2)
+const STEER_TIME = 3, STEER_ACC = 16, RIDE_ACC = 9;   // seconds of steering in the tank, and how hard it pushes off and on a ride (m/s2)
 const keys = new Set(), drag = { x: 0, y: 0 };
 // what the player is asking for: x = screen right, y = away from the camera, length up to 1
 function steerInput() {
@@ -496,13 +508,16 @@ function steerInput() {
   return [x, y, Math.min(1, l)];
 }
 function steerRider(step) {
-  if (vehicle.attached || G.juice <= 0) return;
+  const riding = vehicle.attached;
+  if (riding && G.t > 0.1) vehicle.faceTravel(step);
+  if (!riding && G.juice <= 0) return;
   const [x, y, l] = steerInput();
   if (l < 0.15) return;
-  G.juice = Math.max(0, G.juice - step * l);
+  if (!riding) G.juice = Math.max(0, G.juice - step * l);
   // the run camera always looks along (0.66, -0.75) on the ground plane, so screen directions are fixed
-  const dv = STEER_ACC * step, vx = (x * 0.75 + y * 0.66) * dv, vz = (x * 0.66 - y * 0.75) * dv;
+  const dv = (riding ? RIDE_ACC : STEER_ACC) * step, vx = (x * 0.75 + y * 0.66) * dv, vz = (x * 0.66 - y * 0.75) * dv;
   for (const i of rider.ids) world.addVel(i, vx, 0, vz);
+  if (riding) for (const i of vehicle.ids) world.addVel(i, vx, 0, vz);
 }
 // style: time in the air and whole flips, paid in coins when Buckle comes down
 function trackTricks(step) {
@@ -537,7 +552,7 @@ function fireBumper() {
   const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
   const add = Math.max(0, S.kick - (v[0] * dx + v[2] * dz));
   for (const i of rider.ids) world.addVel(i, dx * add, S.kick * 0.23, dz * add);
-  const i = rider.id.chest, h = rider.hit(i, S.kick);
+  const i = rider.id.chest, h = rider.hit(i, S.kick, G.t);
   if (h) G.frameHits.push({ ...h, i, kind: 'static', other: S });
   spray(world.x[p], world.y[p], world.z[p], 12, 4, ['#FFE27A', '#FFFFFF', '#E0387A'], 0.1);
   audio.boing();
@@ -700,14 +715,19 @@ function shiftView() {
   shift = key;
   if (key) camera.setViewOffset(w, h, x, y, w, h); else camera.clearViewOffset();
 }
+const vCam = [0, 0, 0];
 function updateCamera(dt) {
   shiftView();
   if (G.state === 'run' || G.state === 'results' || G.state === 'replay') {
     const p = rider.pos('chest', tmp);
     // further back once Buckle is loose, so there's something to steer towards
     const far = (camera.aspect < 0.8 ? 1.45 : 1) * (vehicle.attached ? 1 : 1.4) * (map.cam || 1);
-    const want = tmp2.set(p.x - 4.2 * far, p.y + 3.4 * far, p.z + 4.8 * far);
-    if (!G.camPos) G.camPos = camera.position.clone();
+    // lead him by his speed: a camera that only chases ends up looking at where he was
+    if (!G.camV) G.camV = new THREE.Vector3();
+    const live = G.state === 'run', v = live ? world.vel(rider.id.pelvis, vCam) : vCam.fill(0), k = 1 - Math.exp(-dt * 5);
+    for (const [j, q] of [[0, 'x'], [1, 'y'], [2, 'z']]) G.camV[q] += (v[j] * (live ? G.timeScale : 1) - G.camV[q]) * k;
+    const want = tmp2.set(p.x - 4.2 * far, p.y + 3.4 * far, p.z + 4.8 * far).addScaledVector(G.camV, 0.33);
+    if (!G.camPos) { G.camPos = G.snap ? want.clone() : camera.position.clone(); G.snap = false; }
     G.camPos.lerp(want, 1 - Math.exp(-dt * 3));
     camera.position.copy(G.camPos);
     // a smooth wobble rather than a new random spot every frame (which looks like jitter on fast screens)
@@ -717,7 +737,7 @@ function updateCamera(dt) {
       G.shake = Math.max(0, G.shake - dt * 2.5);
     }
     if (!G.look) G.look = p.clone();
-    G.look.lerp(p, 1 - Math.exp(-dt * 8));
+    G.look.lerp(tmp2.copy(p).addScaledVector(G.camV, 0.2), 1 - Math.exp(-dt * 8));
     camera.lookAt(G.look);
     sun.position.set(p.x + 15, p.y + 30, p.z + 10); sun.target.position.copy(p);
   } else if (G.state === 'menu') {
@@ -835,7 +855,7 @@ const ui = new UI({
   menu() { if (G.daily) { G.daily = null; buildMapScene(mapById(save.map)); } G.state = 'menu'; if (ghost) ghost.visible = false; buildWorld(); resetOrbit(); ui.showMenu(); },
   setup() { G.state = 'setup'; buildWorld(); ui.showSetup(); },
   launch() { if (G.state === 'setup') { if (ghost) ghost.visible = false; launch(); } },
-  retry() { const go = () => { buildWorld(); launch(); }; G.runs++; if (G.runs % 4 === 0) platform.midgame(go); else go(); },
+  retry() { const go = () => { buildWorld(); launch(); G.snap = true; G.look = null; G.camV = null; }; const mid = G.state === 'run'; if (mid) finishRun(); G.runs++; if (G.runs % 4 === 0 && !mid) platform.midgame(go); else go(); },   // a restart mid-run still pays for the damage so far
   skip() { if (G.state === 'replay') endReplay(); else finishRun(); },
   replay() { startReplay(); },
   bail() { bail(); },
@@ -871,7 +891,7 @@ window.addEventListener('keydown', (e) => {
   keys.add(e.code);
   if (G.state === 'run' && (e.code === 'Space' || e.code.startsWith('Arrow'))) { e.preventDefault(); if (e.code === 'Space' && !e.repeat) bail(); return; }
   if (e.code === 'Space' && G.state === 'setup') { e.preventDefault(); ui.cbs.launch(); }
-  else if (e.code === 'KeyR' && (G.state === 'results' || G.state === 'run')) ui.cbs.retry();
+  else if ((e.code === 'KeyR' && (G.state === 'results' || G.state === 'run')) || (e.code === 'Space' && G.state === 'results' && !e.repeat && document.querySelector('.results'))) { e.preventDefault(); ui.cbs.retry(); }
   else if (e.code === 'Escape' && G.state === 'replay') endReplay();
   else if (e.code === 'KeyR' && G.state === 'setup') { tool.yaw = (tool.yaw + 45) % 360; ui.refreshSetup(); }
   else if (e.code === 'Escape' && G.state === 'run') finishRun();
@@ -902,7 +922,7 @@ if (TEST) {
   window.__bc = {
     G, save, orbit, renderer, scene, camera, debris, deb, blendTest(f) { blendIn(f); rider.update(); vehicle.update(0); updateCamera(1 / 60); blendOut(); }, get world() { return world; }, rider, get vehicle() { return vehicle; }, get props() { return props; }, ui, buildWorld, launch, finishRun,
     // run the simulation quickly without rendering: seconds of game time
-    sim(sec) { const n = Math.round(sec * 60); for (let k = 0; k < n && G.state === 'run'; k++) { simStep(1 / 60); const m = world.motion(rider.ids); G.still = m < 0.35 ? G.still + 1 / 60 : 0; if ((G.t > 2.5 && G.still > 1.2) || G.t > 16 || world.y[rider.id.pelvis] < -15) finishRun(); } },
+    sim(sec) { const n = Math.round(sec * 60); for (let k = 0; k < n && G.state === 'run'; k++) { simStep(1 / 60); if (runOver(1 / 60)) finishRun(); } },
     keys, bail,
     coins(n) { save.coins += n; persist(); },
   };

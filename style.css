@@ -112,7 +112,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @keyframes bump { 40% { transform: scale(1.2); color: var(--red); } }
 .hurt { position: absolute; left: 14px; top: 14px; width: 92px; background: var(--pink); border-radius: 4px; padding: 8px 8px 4px; transform: rotate(-2deg); }
 .body { display: block; width: 100%; height: auto; }
-.skip { position: absolute; top: 14px; right: 14px; pointer-events: auto; }
+.skip, .runbtns { position: absolute; top: 14px; right: 14px; pointer-events: auto; }
+.runbtns { display: flex; gap: 8px; }
 .banners { position: absolute; top: 118px; left: 0; right: 0; display: grid; justify-items: center; gap: 12px; }
 .setup-screen > .banner { position: absolute; top: 84px; left: 50%; translate: -50% 0; }
 .banner { font: 400 24px/1 var(--poster); color: var(--red); background: rgba(247, 250, 252, .93); border: 4px solid currentColor; border-radius: 5px; padding: 9px 14px; animation: stampdown 2.2s forwards; }

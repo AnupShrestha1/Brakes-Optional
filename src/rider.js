@@ -119,22 +119,26 @@ export class Rider {
     this.partOf = {};
     for (const part of PARTS) for (const j of part.joints) this.partOf[id[j]] = part;
     this.dmg = Object.fromEntries(PARTS.map((p) => [p.id, 0]));
-    this.broken = {};
+    this.broken = {}; this.last = {};
     this.total = 0;
     for (const p of PARTS) this.mats[p.id].color.copy(this.base[p.id]);
     this.ids = Object.values(id);
     return id;
   }
 
-  // an impact on particle i at speed sp (m/s); returns {dmg, part, broke} or null
-  hit(i, sp) {
+  // an impact on joint i at speed sp (m/s) at time t; returns {dmg, part, broke} or null.
+  // One slam touches a joint in many substeps (more when he's pinched): within a tenth of a second only the
+  // hardest touch counts, so a later, harder one adds just the difference.
+  hit(i, sp, t = 0) {
     const part = this.partOf[i];
     if (!part || sp < 4) return null;
-    const dmg = Math.pow(sp - 4, 1.5) * 6 * part.mult;
+    const full = Math.pow(sp - 4, 1.5) * 6 * part.mult, L = this.last[i];
+    const dmg = L && t - L.t < 0.1 ? full - L.full : full;
     if (dmg < 1) return null;
+    this.last[i] = { t, full };
     this.dmg[part.id] += dmg; this.total += dmg;
     let broke = false;
-    if (part.limb && !this.broken[part.id] && dmg > BREAK_HIT) {
+    if (part.limb && !this.broken[part.id] && full > BREAK_HIT) {
       this.broken[part.id] = true; broke = true;
       for (const L of this.limits[part.id]) L.alive = false; // a broken limb flops about
     }

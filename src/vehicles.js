@@ -103,8 +103,8 @@ export const VEHICLES = [
     },
   },
   {
-    id: 'rocket', name: 'Rocket Sled', price: 12000, blurb: 'Two and a half seconds of pure thrust.',
-    h: [0.95, 0.12, 0.32], mass: 80, lift: 0.13, seat: [-0.25, 0.22, 0], pose: 'legs', grips: true, pegs: false, thrust: 16, burn: 2.5, slide: true,
+    id: 'rocket', name: 'Rocket Sled', price: 12000, blurb: 'Two seconds of pure thrust.',
+    h: [0.95, 0.12, 0.32], mass: 80, lift: 0.13, seat: [-0.25, 0.22, 0], pose: 'legs', grips: true, pegs: false, thrust: 11, burn: 2, slide: true,
     wheels: [],
     mesh(g) {
       const body = M('#C8372B'), steel = M('#9AA3AD'), dark = M('#26262E');
@@ -233,6 +233,18 @@ export class Vehicle {
       const qx = w.x[i] - c[0], qy = w.y[i] - c[1], qz = w.z[i] - c[2];
       w.addVel(i, a * (fy * qz - fz * qy), a * (fz * qx - fx * qz), a * (fx * qy - fy * qx));
     }
+  }
+
+  // turns the ride to face the way it's going while it rolls, so steering looks like steering
+  faceTravel(dt) {
+    const w = this.world, B = this.box, R = B.R, v = w.boxVel(B, this._v), sp = Math.hypot(v[0], v[2]);
+    if (sp < 2 || R[4] < 0.5 || !this.bottom.some((i) => w.contact[i])) { this.prevYaw = null; return; }
+    const err = Math.atan2(v[2] * R[0] - v[0] * R[2], v[0] * R[0] + v[2] * R[2]);   // from heading to travel
+    if (Math.abs(err) > 1.2) { this.prevYaw = null; return; }                        // spun out: leave it be
+    const yaw = Math.atan2(R[2], R[0]), rate = this.prevYaw == null ? 0 : (yaw - this.prevYaw) / dt;
+    this.prevYaw = yaw;
+    const a = (40 * err - 9 * rate) * dt;
+    for (const i of this.ids) w.addVel(i, -a * (w.z[i] - B.c[2]), 0, a * (w.x[i] - B.c[0]));
   }
 
   // whether the rider is still held by the seat; once the seat pin goes, every pin lets go
