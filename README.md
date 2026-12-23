@@ -11,8 +11,9 @@ Every hit hurts, and every hurt pays:
 - Damage is scored per body part.
 - Big hits break bones.
 - Coins come from the total damage.
+- The worst hit of every run is photographed at ground level and clipped to the damage claim as Exhibit A. Click it for the replay.
 - Coins unlock new maps, vehicles and props, plus upgrades for launch power, prop slots and payouts.
-- Pricier maps pay more coins for the same damage, up to three times as much.
+- Pricier maps pay more coins for the same damage, up to ten times as much.
 - Long air time and whole flips pay a bonus.
 - **Challenge a friend** on the results screen copies a link to your exact course, with your damage as the score to beat. The course travels in the link itself.
 - Career milestones on the Stats page pay out as the totals climb.

@@ -453,7 +453,7 @@ function launch() {
     for (const i of rider.ids) world.setVel(i, Math.cos(a) * v, Math.sin(a) * v, 0);
     G.shake = 0.8; audio.boom();
   } else for (const i of [...vehicle.ids, ...rider.ids]) world.setVel(i, vx, vy, 0);
-  G.bailAt = -9; G.nick = false; G.snack = null;
+  G.bailAt = -9; G.nick = false; G.snack = null; G.photo = G.say = false;
   for (const P of props) if (P.drive) { P.drive.z = P.drive.z0; P.drive.honk = -9; }   // every run meets the same traffic
   G.state = 'run'; G.juice = STEER_TIME; G.air = 0; G.spin = 0; G.ang = null; G.tricks = []; G.maxAir = 0; G.maxFlips = 0; G.airSum = 0; G.flipSum = 0; G.top = 0; G.bump = null; G.bumpT = 0; G.gusts = 0; drag.x = drag.y = 0; G.eject = false; G.vPrev = null; REC.frames = []; G.t = 0; G.still = 0; G.idle = 0; G.hitAt = 0; G.slowAt = -9; G.hits = []; G.best = 0; G.slow = 0; G.timeScale = 1; G.camPos = null; G.camV = null;
   ui.showRun();
@@ -509,7 +509,7 @@ function finishRun() {
     map: map.name, ride: vehicle.def.name, kmh: Math.round(launchKmh()),
     total, coins, bones, best: Math.round(G.best), record: !D && total > prevBest, prevBest, daily, tricks: G.tricks,
     parts: PARTS.map((p) => ({ id: p.id, name: p.name, dmg: Math.round(rider.dmg[p.id]), broken: !!rider.broken[p.id] })),
-    mult: upg('cash'), mapPay: rate, wallet: save.coins, goals: newGoals, near, next: nextUnlock(), replay: REC.frames.length > 30,
+    mult: upg('cash'), mapPay: rate, wallet: save.coins, goals: newGoals, near, next: nextUnlock(), photo: G.photo ? photo.toDataURL('image/jpeg', 0.86) : null, replay: REC.frames.length > 30,
   };
   ui.showResults(G.lastResult);
   setTimeout(() => { if (G.state === 'results') audio.stamp(); }, 560);   // as the stamp comes down
@@ -597,6 +597,31 @@ function frame() {
   rideSound();
   if (G.state === 'run') ui.setControls(vehicle.attached, G.juice / STEER_TIME);
   renderer.render(scene, camera);
+  if (G.say) takePhoto();
+}
+
+// evidence for the claim: at the worst hit a second camera, down at Buckle's level, takes one picture
+const photo = document.createElement('canvas'), press = new THREE.PerspectiveCamera(38, 1.5, 0.1, 400); photo.width = 384; photo.height = 256;
+function takePhoto() {
+  G.say = false;
+  const p = rider.id.chest, at = new THREE.Vector3(world.x[p], world.y[p], world.z[p]), d = new THREE.Vector3(), things = [...staticMeshes, vehicle.group];
+  let best = null, room = 0;
+  // the first angle with a clear view, or failing that the clearest
+  for (const [x, y, z] of [[-1, 0.7, 3.4], [2, 0.8, 3], [-1, 0.7, -3.4], [2, 0.8, -3], [3.4, 1, 0], [-3.4, 1.2, 0], [0.6, 3, 2]]) {
+    d.set(x, y, z).normalize(); ray.set(at, d); ray.far = 4.2;
+    const hit = ray.intersectObjects(things, true)[0], r = hit ? hit.distance : 4.2;
+    if (r > room) { room = r; best = d.clone(); }
+    if (!hit) break;
+  }
+  ray.far = Infinity;
+  press.position.copy(at).addScaledVector(best, Math.max(1.2, Math.min(4, room - 0.25))); press.lookAt(at.x, at.y - 0.1, at.z);
+  const W = window.innerWidth, H = window.innerHeight, h = Math.min(H, W / 1.5), w = h * 1.5, k = canvas.height / H;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.setViewport(0, 0, w, h); renderer.render(scene, press);
+  photo.getContext('2d').drawImage(canvas, 0, canvas.height - h * k, w * k, h * k, 0, 0, photo.width, photo.height);
+  renderer.setViewport(0, 0, W, H); renderer.render(scene, camera);
+  renderer.shadowMap.autoUpdate = true;
+  G.photo = true;
 }
 
 const vSnd = [0, 0, 0];
@@ -611,6 +636,7 @@ function processHits() {
   for (const h of G.frameHits) { sum += h.dmg; if (!top || h.dmg > top.dmg) top = h; if (h.broke) broke.push(h.part.name); }
   G.frameHits.length = 0;
   if (sum < 3) return;
+  if (sum > 60 && sum >= G.best) G.say = true;   // say cheese
   G.best = Math.max(G.best, sum);
   const i = top.i;
   ui.popDamage(sum, new THREE.Vector3(world.x[i], world.y[i], world.z[i]), top.part.name);

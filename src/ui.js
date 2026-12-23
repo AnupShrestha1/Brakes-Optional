@@ -189,8 +189,8 @@ export class UI {
             <div class="part sum"><span>Total damage</span><b>${fmt(r.total)}</b></div>
           </div>
         </div></div>
-        <div class="half"><div class="facts"><span>Biggest hit <b>${fmt(r.best)}</b></span>${r.daily ? '' : `<span>Map best <b>${fmt(Math.max(r.total, r.prevBest))}</b></span>`}${r.tricks.length ? `<span>${r.tricks.length > 1 ? `${r.tricks.length} tricks` : esc(r.tricks[0].name)} <b>+${fmt(r.tricks.reduce((a, t) => a + t.coins, 0))}</b></span>` : ''}</div>
-        ${r.near ? `<p class="near"><span>${r.near.k > 0.8 ? 'So close' : 'Next goal'}</span><b>${esc(r.near.text)}</b><i>got ${r.near.got}</i></p>` : ''}
+        <div class="half"><div class="proof">${r.photo ? `<button class="photo" data-a="replay" aria-label="Replay"><img alt="Buckle at the moment of the worst hit" src="${r.photo}"><span>Exhibit A</span></button>` : ''}<div class="told"><div class="facts"><span>Biggest hit <b>${fmt(r.best)}</b></span>${r.daily ? '' : `<span>Map best <b>${fmt(Math.max(r.total, r.prevBest))}</b></span>`}${r.tricks.length ? `<span>${r.tricks.length > 1 ? `${r.tricks.length} tricks` : esc(r.tricks[0].name)} <b>+${fmt(r.tricks.reduce((a, t) => a + t.coins, 0))}</b></span>` : ''}</div>
+        ${r.near ? `<p class="near"><span>${r.near.k > 0.8 ? 'So close' : 'Next goal'}</span><b>${esc(r.near.text)}</b><i>got ${r.near.got}</i></p>` : ''}</div></div>
         ${r.goals.length ? `<div class="newgoals">${r.goals.map((g) => `<div class="goal done"><i class="tick"></i>${esc(g.text)} <b>${COIN}+${fmt(g.pay)}</b></div>`).join('')}</div>` : ''}
         <div class="payout"><div class="earn"><span>Payout</span><b>${COIN}${fmt(r.coins)}</b>${r.mapPay > 1 || r.mult > 1 ? `<small>includes ${[r.mapPay > 1 ? `×${r.mapPay} map` : '', r.mult > 1 ? `×${r.mult} insurance` : ''].filter(Boolean).join(' and ')}</small>` : ''}</div>
           <div class="sign"><b class="${broken.armR ? 'x' : ''}">${broken.armR ? 'X' : 'Buckle'}</b><span>Signature</span></div></div>
