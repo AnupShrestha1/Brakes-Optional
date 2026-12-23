@@ -184,16 +184,17 @@ export const MAPS = [
     goals: [{ t: 'dmg', n: 5000, pay: 700 }, { t: 'hit', n: 2000, pay: 800 }, { t: 'head', n: 1500, pay: 700 }, { t: 'top', n: 85, pay: 900 }, { t: 'flip', n: 1, pay: 1000 }, { t: 'dmg', n: 10000, pay: 1500 }],
   },
   {
-    id: 'site', name: 'Construction Site', price: 12000, pay: 3.25, blurb: 'Hard hats required. Not provided.',
+    id: 'site', name: 'Construction Site', price: 12000, pay: 2.5, blurb: 'Hard hats required. Not provided.',
     sky: ['#8FB8DE', '#DCEAF4'], fog: ['#D4E2EC', 45, 150], ground: '#A88A62',
-    start: [-6, 14, 0], tilt: 0, focus: [14, 5, 0], view: [12, 18, 38],
+    start: [-6, 14, 0], tilt: 0, focus: [27, 3, 0], view: [25, 25, 50],
     statics: [
       S([-7, 7, 0], [14, 14, 12], '#B9B4AA', { place: true }),                            // a half-built floor, open at the end
       S([-7, 3.5, 0], [13.6, 0.3, 11.6], '#A39C90'),
       ...[2.5, 6.5, 10.5].flatMap((x) => [S([x, 4.6, -2.6], [0.12, 9.2, 0.12], '#C8C8D0'), S([x, 4.6, 2.6], [0.12, 9.2, 0.12], '#C8C8D0')]), // scaffold poles
-      S([6.5, 4.6, 0], [8.2, 0.16, 5.4], '#B8834A', { place: true }),                     // scaffold planks
-      S([6.5, 9.2, 0], [8.2, 0.16, 5.4], '#B8834A', { place: true }),
-      slab(14, 0, 22, 3, 5, '#8A6A4A', { place: true }),                                  // a dirt ramp
+      slab(2.4, 5.6, 11, 3.8, 5.4, '#B8834A', { t: 0.16, fr: 0.08, place: true }),         // scaffold planks, not quite level
+      slab(2.4, 10.2, 11, 8.2, 5.4, '#B8834A', { t: 0.16, fr: 0.08, place: true }),
+      slab(14, 0, 22, 3, 5, '#8A6A4A', { fr: 0.08, place: true }),                        // a muddy ramp: slide back and the pad sends you up again
+      ...[['#D6202C', 1.5, -7], ['#1F3FB5', 1.5, 0], ['#F7B955', 1.5, 7], ['#2E9C5A', 4.5, -4], ['#E8DCC4', 4.5, 4], ['#D6202C', 7.5, 0]].map(([c, y, z]) => S([58, y, z], [3, 2.9, 6.8], c)),   // stacked site offices
       S([24, 1.5, 0], [4, 3, 5], '#8A6A4A', { place: true }),
       S([34, -4.5, 0], [12, 1, 12], '#5E4A36', { place: true }),                          // the foundation pit, 4 m deep
       S([34, -2.5, 9.5], [12, 5, 7], '#A88A62', { place: true }), S([34, -2.5, -9.5], [12, 5, 7], '#A88A62', { place: true }),
@@ -201,11 +202,11 @@ export const MAPS = [
       S([40, -0.5, 30], [120, 1, 34], '#A88A62'), S([40, -0.5, -30], [120, 1, 34], '#A88A62'),
     ],
     props: [
-      { id: 'girder', x: 5, z: -1, y: 4.68 }, { id: 'girder', x: 7, z: 1, y: 9.28, yaw: 20 }, { id: 'wall', x: 25.6, z: 0, y: 3 },
-      { id: 'ball', x: 31, z: 0, yaw: 0 }, { id: 'barrel', x: 44, z: 2 }, { id: 'barrel', x: 44, z: -1 }, { id: 'tnt', x: 34, z: 0, y: -4 },
+      { id: 'girder', x: 5, z: -1.6, y: 5.3 }, { id: 'boost', x: 16.4, z: 0 }, { id: 'boost', x: 21.2, z: 0 }, { id: 'boost', x: 23.7, z: 0, y: 3 }, { id: 'wall', x: 25.6, z: 0, y: 3 },
+      { id: 'ball', x: 31, z: 0, yaw: 0 }, { id: 'barrel', x: 44, z: 2 }, { id: 'barrel', x: 44, z: -1 }, { id: 'tnt', x: 34, z: 0, y: -4 }, { id: 'tnt', x: 37.6, z: 1.2, y: -4 }, { id: 'tnt', x: 37.6, z: -1.2, y: -4 },
     ],
     decor: 'site', dust: ['#A07850', '#806040', '#C09870'],
-    goals: [{ t: 'tnt', n: 1, pay: 500 }, { t: 'dmg', n: 5000, pay: 900 }, { t: 'bones', n: 4, pay: 1000 }, { t: 'hit', n: 2200, pay: 1200 }, { t: 'tnt', n: 3, pay: 1400 }, { t: 'dmg', n: 9000, pay: 1800 }],
+    goals: [{ t: 'tnt', n: 1, pay: 500 }, { t: 'dmg', n: 5000, pay: 900 }, { t: 'bones', n: 4, pay: 1000 }, { t: 'hit', n: 2200, pay: 1200 }, { t: 'tnt', n: 3, pay: 1400 }, { t: 'dmg', n: 12000, pay: 1800 }],
   },
   {
     id: 'ski', name: 'Ski Jump', price: 18000, pay: 3.5, blurb: 'Sixty metres of in-run. Nobody said anything about skis.',
@@ -248,7 +249,7 @@ export const MAPS = [
     goals: [{ t: 'dmg', n: 8000, pay: 2000 }, { t: 'tnt', n: 2, pay: 1500 }, { t: 'bones', n: 4, pay: 1500 }, { t: 'head', n: 2500, pay: 2200 }, { t: 'top', n: 100, pay: 2200 }, { t: 'dmg', n: 14000, pay: 3500 }],
   },
   {
-    id: 'kitchen', name: 'Giant Kitchen', price: 40000, pay: 6, blurb: 'Buckle is the size of a teaspoon. The floor is a long way down.',
+    id: 'kitchen', name: 'Giant Kitchen', price: 40000, pay: 5.5, blurb: 'Buckle is the size of a teaspoon. The floor is a long way down.',
     sky: ['#F6E3B4', '#FFF6DC'], fog: ['#FBEBC4', 90, 280], ground: '#E9DFC8',
     cam: 1.3, start: [-6, 34, 0], tilt: 0, focus: [42, 14, 0], view: [36, 46, 74],
     statics: [
@@ -265,7 +266,7 @@ export const MAPS = [
       S([104, 1.1, 0], [7, 2.2, 7], '#D6426A', { place: true }), S([104, 2.25, 0], [5.8, 0.12, 5.8], '#8A5A2E'),   // the cat's dinner
     ],
     props: [
-      { id: 'mug', x: 60, z: 4 }, { id: 'can', x: 76, z: -1.5 }, { id: 'can', x: 76, z: 1.5 }, { id: 'can', x: 80, z: 0 }, { id: 'can', x: 80, z: -3.5 }, { id: 'can', x: 80, z: 3.5 },
+      { id: 'boost', x: 57.5, z: 0 }, { id: 'mug', x: 60, z: 4 }, { id: 'can', x: 76, z: -1.5 }, { id: 'can', x: 76, z: 1.5 }, { id: 'can', x: 80, z: 0 }, { id: 'can', x: 80, z: -3.5 }, { id: 'can', x: 80, z: 3.5 },
       { id: 'glass', x: 86, z: 0 }, { id: 'mug', x: 97, z: 2 }, { id: 'mug', x: 97, z: -2 },
     ],
     decor: 'kitchen', dust: ['#FFFFFF', '#FFE98A', '#D6203C'],
