@@ -15,6 +15,7 @@ const PASSIVE = {
   kitchen: { cart: 4094, bin: 944, bike: 4937, chair: 3512, kart: 1660, sofa: 1966, tub: 4267, rocket: 7792, cannon: 4055, hopper: 2195, ejector: 4722, glider: 6059 },
   coaster: { cart: 7627, bin: 3585, bike: 5484, chair: 5197, kart: 6670, sofa: 5910, tub: 4180, rocket: 8721, cannon: 7723, hopper: 6260, ejector: 6366, glider: 10311 },
   moon: { cart: 7445, bin: 8659, bike: 9001, chair: 10636, hopper: 3957, kart: 8596, sofa: 10613, tub: 8183, ejector: 7207, glider: 9907, rocket: 7642, cannon: 2762 },
+  tower: { cart: 21584, bin: 21001, bike: 12361, chair: 19003, hopper: 19248, kart: 21732, sofa: 13142, tub: 22794, ejector: 17611, glider: 17398, rocket: 18125, cannon: 17192 },
   ski: { cart: 3588, bin: 6992, bike: 5397, chair: 2942, kart: 4679, sofa: 3455, tub: 5517, rocket: 9140, cannon: 8826, hopper: 4934, ejector: 4881, glider: 2364 },
 };
 export function dayKey(d = new Date()) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
@@ -23,7 +24,7 @@ function hash(s) { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.ch
 export function dailyFor(day) {
   const h = hash('brakes ' + day), map = MAPS[h % MAPS.length], v = VEHICLES[(h >>> 8) % VEHICLES.length];
   const passive = PASSIVE[map.id]?.[v.id] ?? 2000;
-  return { day, map: map.id, vehicle: v.id, mapName: map.name, vehicleName: v.name, target: Math.ceil(Math.max(1500, Math.min(12000, passive * 1.35)) / 100) * 100 };
+  return { day, map: map.id, vehicle: v.id, mapName: map.name, vehicleName: v.name, target: Math.ceil(Math.max(1500, Math.min(map.id === 'tower' ? 26000 : 12000, passive * 1.35)) / 100) * 100 };
 }
 // days in a row including today if it is done, else up to yesterday
 export function streak(sv, today) {

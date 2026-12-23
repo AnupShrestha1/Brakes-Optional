@@ -307,6 +307,25 @@ function decorate(map, g) {
     for (let i = 0; i <= 5; i++) add(new THREE.BoxGeometry(0.3, 9.4, 0.3), white, 96 + i * 18, 4.7, -13);
     for (let i = 0; i < 16; i++) add(new THREE.IcosahedronGeometry(0.9, 1), lam(cols[i % 5]), 10 + rnd() * 150, 12 + rnd() * 34, -16 - rnd() * 12);
     for (let i = 0; i < 22; i++) { const x = -30 + rnd() * 230, z = -58 - rnd() * 30; add(new THREE.CylinderGeometry(0.4, 0.5, 3, 5), lam('#7A5A3A'), x, 1.5, z); add(new THREE.IcosahedronGeometry(3 + rnd() * 1.5, 0), lam('#4E9A48'), x, 5, z); }
+  } else if (map.decor === 'tower') {
+    const bx = (x, y, z, w, h, d, c) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lam(c)); m.position.set(x, y, z); g.add(m); return m; };
+    for (const q of map.paint) bx(...q.p, ...q.s, q.c).rotation.z = q.r[2] * Math.PI / 180;
+    // a band of windows on every floor, and pillars over them
+    for (let y = 5; y < 88; y += 5) bx(-9, y, 0, 18.16, 2.3, 13.16, y % 3 ? '#33507A' : '#F7D58A');
+    for (let y = 5; y < 114; y += 4) bx(26, y, 0, 18.16, 2.6, 19.16, y % 7 ? '#A9D3EC' : '#FFF1C2');
+    for (let y = 5; y < 82; y += 5) for (let k = 0; k < 4; k++) bx(2.4 + k * 4.07, y, -9, 2.1, 2.5, 0.16, (y + k) % 4 ? '#5E7690' : '#FFF1C2');
+    for (const s of [-1, 1]) { for (let k = 0; k < 5; k++) bx(-17 + k * 4, 45, s * 6.5, 0.9, 90, 0.5, '#C9785A'); for (let k = 0; k < 4; k++) bx(-0.05, 45, -5.4 + k * 3.6, 0.5, 90, 0.9, '#C9785A'); }
+    // the roof behind the start: a water tank and a mast
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.8, 3.4, 9), lam('#8A6A4A')); tank.position.set(-15.4, 93.6, -4); tank.castShadow = true; g.add(tank);
+    const lid = new THREE.Mesh(new THREE.ConeGeometry(2.1, 1.4, 9), lam('#5A4A44')); lid.position.set(-15.4, 96, -4); g.add(lid);
+    for (const s of [-1, 1]) for (const t of [-1, 1]) bx(-15.4 + s, 91, -4 + t, 0.2, 2, 0.2, '#3A3A44');
+    // the city behind, and lines on the road
+    const cols = ['#B8C4CC', '#D9B48F', '#9AA6B4', '#C7A0A0', '#7F97AE'];
+    for (let i = 0; i < 34; i++) {
+      const w = 12 + rnd() * 8, h = 22 + rnd() * 62, x = -100 + (i % 17) * 14, z = -34 - Math.floor(i / 17) * 26 - rnd() * 8, c = cols[i % 5];
+      bx(x, h / 2, z, w, h, 14, c); for (let y = 6; y < h - 3; y += 9) bx(x, y, z, w + 0.1, 2.4, 14.1, '#5E7690');
+    }
+    for (let i = 0; i < 6; i++) bx(8.5, 0.03, -5 + i * 7, 0.3, 0.06, 3.2, '#F7FAFC');
   } else if (map.decor === 'moon') {
     const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
     const glow = (c) => new THREE.MeshBasicMaterial({ color: c, fog: false }), dust = lam('#9296A4'), rim = lam('#B4B8C4'), white = lam('#F7FAFC');
@@ -653,9 +672,10 @@ function steerRider(step) {
   if (riding) { turnRide(l < 0.15 ? 0 : x, step); return; }
   if (l < 0.15) return;
   G.juice = Math.max(0, G.juice - step * l);
-  // the run camera always looks along (0.66, -0.75) on the ground plane, so screen directions are fixed
+  // the run camera always looks the same way on a map, so screen directions are fixed: (fx, fz) is into the screen
+  const [cx, , cz] = map.from || FROM, cl = Math.hypot(cx, cz), fx = -cx / cl, fz = -cz / cl;
   const dv = STEER_ACC * step;
-  let vx = (x * 0.75 + y * 0.66) * dv, vz = (x * 0.66 - y * 0.75) * dv;
+  let vx = (y * fx - x * fz) * dv, vz = (x * fx + y * fz) * dv;
   // he can be pushed any way, but only up to a speed: steering aims him, the map does the hurting
   const p = rider.id.pelvis, v = world.vel(p, vNow), l2 = Math.hypot(vx, vz) || 1, along = (v[0] * vx + v[2] * vz) / l2;
   const k = Math.max(0, Math.min(1, (STEER_MAX - along) / 4)); vx *= k; vz *= k;
@@ -897,17 +917,22 @@ function shiftView() {
   if (key) camera.setViewOffset(w, h, x, y, w, h); else camera.clearViewOffset();
 }
 const vCam = [0, 0, 0];
+// where the run camera sits, seen from Buckle (a map can have its own)
+const FROM = [-4.2, 3.4, 4.8];
 function updateCamera(dt) {
   shiftView();
   if (G.state === 'run' || G.state === 'results' || G.state === 'replay') {
     const p = rider.pos('chest', tmp);
     // further back once Buckle is loose, so there's something to steer towards
     const far = (camera.aspect < 0.8 ? 1.45 : 1) * (vehicle.attached ? 1 : 1.4) * (map.cam || 1);
+    const from = map.from || FROM;
     // lead him by his speed: a camera that only chases ends up looking at where he was
     const live = G.state === 'run', v = live ? world.vel(rider.id.pelvis, vCam) : vCam.fill(0), k = 1 - Math.exp(-dt * 5);
     if (!G.camV) G.camV = new THREE.Vector3(...v);
     for (const [j, q] of [[0, 'x'], [1, 'y'], [2, 'z']]) G.camV[q] += (v[j] * (live ? G.timeScale : 1) - G.camV[q]) * k;
-    const want = tmp2.set(p.x - 4.2 * far, p.y + 3.4 * far, p.z + 4.8 * far).addScaledVector(G.camV, 0.33);
+    const want = tmp2.set(p.x + from[0] * far, p.y + from[1] * far, p.z + from[2] * far).addScaledVector(G.camV, 0.33);
+    // between two towers the camera stays out in the open, not inside a wall
+    if (map.lane && p.y < map.lane.below) { want.x = clamp(want.x, map.lane.x[0], map.lane.x[1]); want.z = Math.max(want.z, map.lane.z); }
     if (!G.camPos) { G.camPos = G.snap ? want.clone() : camera.position.clone(); G.snap = false; }
     G.camPos.lerp(want, 1 - Math.exp(-dt * (3 + (live ? 7 * Math.max(0, 1 - G.t) : 0))));   // quick off the mark, then loose
     camera.position.copy(G.camPos);

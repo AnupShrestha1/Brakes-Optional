@@ -82,6 +82,16 @@ const castle = (x) => [
 // moon base: a launch rail
 const RAIL = path(0, 24, 0, [[4, -28], [26, 0], [12, 28], [16, 0], [10, 24]], 7, '#E4E8F0', { t: 0.5, fr: 0.03, place: true });
 
+// the skyscraper: things sticking out of two facing towers. side -1 is the near tower (its wall at x = 0), 1 the far one (x = ALLEY).
+// each slopes down towards the alley, so nobody ever comes to rest on one
+const ALLEY = 17;
+const jut = (side, y, reach, w, z, tilt, t, c, o = {}) => { const a = tilt * Math.PI / 180, x = side < 0 ? Math.cos(a) * reach / 2 : ALLEY - Math.cos(a) * reach / 2; return S([x, y - Math.sin(a) * reach / 2, z], [reach, t, w], c, { fr: 0.12, ...o, r: [0, 0, side * tilt] }); };
+// a striped awning: one bouncy sheet (seams between strips would throw him sideways); the stripes are only painted on
+const AWN = 14, awning = (side, y) => jut(side, y, 5.4, AWN, 0, 28, 0.35, '#F7FAFC', { kick: 13, bounce: 0.5 });
+const stripes = (side, y, c) => [-3, -2, -1, 0, 1, 2, 3].map((k) => jut(side, y, 5.44, 1, k * 2, 28, 0.41, c));
+// a window cleaner's platform, hung badly, with its ropes
+const cradle = (side, y, z) => [jut(side, y, 5, 12, z, 36, 0.4, '#F7B955', { fr: 0.01, bounce: 0.25 }), ...[-5.6, 5.6].map((d) => S([side < 0 ? 3.4 : ALLEY - 3.4, y + 9, z + d], [0.1, 20, 0.1], '#3A3A44'))];
+
 // goals: the first three not yet done are shown; new ones go at the end (what's done is saved by position)
 export const MAPS = [
   {
@@ -290,6 +300,25 @@ export const MAPS = [
     ],
     decor: 'moon', dust: ['#C6CCD8', '#A4A8B6', '#FFFFFF'],
     goals: [{ t: 'dmg', n: 8000, pay: 3500 }, { t: 'air', n: 6, pay: 3000 }, { t: 'tnt', n: 2, pay: 3500 }, { t: 'flip', n: 3, pay: 4000 }, { t: 'hit', n: 3000, pay: 4000 }, { t: 'dmg', n: 16000, pay: 7000 }],
+  },
+  {
+    id: 'tower', name: 'Skyscraper', price: 100000, pay: 10, blurb: 'Ninety metres, straight down, with plenty to hit on the way.',
+    sky: ['#3E7CC4', '#FBD9B0'], fog: ['#F0D4B8', 130, 380], ground: '#4A4A52',
+    cam: 1.15, from: [-1.2, 2.6, 6.6], lane: { below: 90.5, x: [3, ALLEY - 3], z: 11 }, start: [-10, 90, 0], tilt: 0, focus: [9, 50, 0], view: [-40, 82, 92],
+    statics: [
+      S([-9, 45, 0], [18, 90, 13], '#C9785A', { place: true }),                            // the near tower
+      S([ALLEY + 9, 58, 0], [18, 116, 19], '#5F87A8'),                                     // the far one, taller
+      awning(1, 77), ...cradle(-1, 65, 0), awning(1, 52), jut(-1, 39, 5, 13, 0, 34, 0.6, '#E8DCC4', { fr: 0.01, bounce: 0.25 }), ...cradle(1, 27, 0), awning(-1, 14),
+      S([ALLEY / 2, 42, -16], [ALLEY, 84, 14], '#D8C3A0'),                                  // a building closes off the back
+      S([8, -0.5, 0], [150, 1, 90], '#4A4A52', { place: true }),                            // the street
+      S([1.5, 0.1, 0], [3, 0.3, 40], '#B9B4AA'), S([ALLEY - 1.5, 0.1, 0], [3, 0.3, 40], '#B9B4AA'),
+    ],
+    props: [
+      { id: 'glass', x: -3, z: 0 }, { id: 'bus', x: 8.5, z: -1, yaw: 90, y: 0 }, { id: 'tnt', x: 5, z: 1, y: 0 }, { id: 'tnt', x: 12, z: -2, y: 0 }, { id: 'car', x: 9, z: 11, yaw: 90, y: 0 }, { id: 'barrel', x: 5, z: -5, y: 0 },
+    ],
+    paint: [...stripes(1, 77, '#D6202C'), ...stripes(1, 52, '#1F3FB5'), ...stripes(-1, 14, '#2E9C5A')],
+    decor: 'tower', dust: ['#D8C8B8', '#9AA6B4', '#F7FAFC'],
+    goals: [{ t: 'dmg', n: 18000, pay: 4500 }, { t: 'air', n: 3.5, pay: 4000 }, { t: 'top', n: 130, pay: 4500 }, { t: 'flip', n: 2, pay: 5000 }, { t: 'head', n: 5000, pay: 5000 }, { t: 'dmg', n: 28000, pay: 9000 }],
   },
 ];
 // what each goal asks for, for the screens
