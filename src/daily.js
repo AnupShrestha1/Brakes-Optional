@@ -6,7 +6,7 @@ import { VEHICLES } from './vehicles.js';
 // damage each ride does on each map with the starting launch power when nobody touches the controls
 // (measured); the target sits a third above it, so it takes a good bail, some steering or a few props
 const PASSIVE = {
-  stairs: { cart: 1312, bin: 1712, bike: 1610, chair: 1350, kart: 1751, sofa: 985, tub: 1577, rocket: 4245, cannon: 2115, hopper: 3031, ejector: 949, glider: 3548 },
+  stairs: { cart: 2521, bin: 1201, bike: 2259, chair: 1150, kart: 1905, sofa: 1975, tub: 2261, rocket: 6709, cannon: 1950, hopper: 2997, ejector: 2530, glider: 11176 },
   megaramp: { cart: 2656, bin: 3238, bike: 3198, chair: 2107, kart: 3681, sofa: 2971, tub: 2532, rocket: 5849, cannon: 6596, hopper: 4044, ejector: 3098, glider: 9978 },
   quarry: { cart: 5690, bin: 6809, bike: 6234, chair: 5792, kart: 2677, sofa: 7702, tub: 5664, rocket: 9235, cannon: 6362, hopper: 5754, ejector: 6896, glider: 1045 },
   rush: { cart: 7865, bin: 6296, bike: 5579, chair: 5603, kart: 6357, sofa: 7520, tub: 5535, rocket: 11689, cannon: 5740, hopper: 5160, ejector: 5894, glider: 6145 },

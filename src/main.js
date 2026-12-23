@@ -917,7 +917,7 @@ function updateDebris(dt) {
   }
   debris.instanceMatrix.needsUpdate = true;
 }
-function clearDebris() { deb.life.fill(0); updateDebris(0); }
+function clearDebris() { deb.life.fill(0); debM.makeScale(0, 0, 0); for (let k = 0; k < DEB_N; k++) debris.setMatrixAt(k, debM); debris.instanceMatrix.needsUpdate = true; }
 
 function updateBooms(dt) {
   for (const b of G.booms) {

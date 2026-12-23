@@ -45,7 +45,7 @@ function stairs(x0, top, n, run, rise, w, c, c2) {
   const out = [];
   for (let k = 0; k < n; k++) {
     const t = top - (k + 1) * rise, h = t + 2;
-    out.push(S([x0 + (k + 0.5) * run, t - h / 2, 0], [run, h, w], k % 2 ? c : c2, { place: true }));
+    out.push(S([x0 + (k + 0.5) * run, t - h / 2, 0], [run, h, w], k % 2 ? c : c2, { place: true, fr: 0.25 }));
   }
   return out;
 }
@@ -100,18 +100,21 @@ export const MAPS = [
   {
     id: 'stairs', name: 'Grand Stairs', price: 0, pay: 1, blurb: 'Forty steps of civic architecture.',
     sky: ['#7EC0EE', '#D8ECF8'], fog: ['#CFE6F4', 40, 140], ground: '#8FBF5A',
-    start: [-6, 12, 0], tilt: 0, focus: [8, 5, 0], view: [6, 19, 34],
+    start: [-6, 12, 0], tilt: 0, focus: [17, 5, 0], view: [15, 22, 40],
     statics: [
       S([-7, 6, 0], [14, 12, 10], '#C9C3B8', { place: true }),                              // the top terrace
       ...stairs(0, 12, 24, 0.75, 0.42, 10, '#D8D2C6', '#CFC8BB'),                           // 24 steps down to y = 1.9
       S([32, 0.9, 0], [28, 2, 16], '#B9B3A8', { place: true }),                             // the plaza
       S([47, 2.6, 0], [2, 3.4, 16], '#A39C90'),                                             // the wall at the end
+      S([62, 9, 0], [14, 18, 34], '#D8D2C6'), S([62, 18.6, 0], [16, 1.4, 36], '#B9B3A8'),   // the town hall behind it
+      ...[-12, -7, 7, 12].map((z) => S([53.6, 8.5, z], [1.6, 17, 1.6], '#F1ECE0')), S([54.8, 3.2, 0], [0.5, 6.4, 4], '#7A4A30'),
       S([20, -0.5, 0], [140, 1, 80], '#8FBF5A', { place: true }),                           // grass
       S([9, 8, -5.6], [20, 0.5, 0.4], '#9C958A', { r: [0, 0, -29] }),                       // balustrades
       S([9, 8, 5.6], [20, 0.5, 0.4], '#9C958A', { r: [0, 0, -29] }),
     ],
+    props: [{ id: 'spring', x: 18.9, z: 0 }, { id: 'glass', x: 27, z: 0 }, { id: 'tnt', x: 33, z: 0 }, { id: 'tnt', x: 33, z: 1.5 }, { id: 'barrel', x: 35, z: -1.5 }, { id: 'barrel', x: 31, z: -3 }, { id: 'pins', x: 39, z: 0 }],
     decor: 'city', dust: ['#C8C0B0', '#A8A090', '#E0D8C8'],
-    goals: [{ t: 'dmg', n: 800, pay: 150 }, { t: 'bones', n: 2, pay: 200 }, { t: 'hit', n: 150, pay: 250 }, { t: 'flip', n: 1, pay: 300 }, { t: 'top', n: 80, pay: 400 }, { t: 'dmg', n: 3000, pay: 600 }],
+    goals: [{ t: 'dmg', n: 800, pay: 150 }, { t: 'bones', n: 2, pay: 200 }, { t: 'hit', n: 150, pay: 250 }, { t: 'flip', n: 1, pay: 300 }, { t: 'top', n: 80, pay: 400 }, { t: 'dmg', n: 5000, pay: 800 }],
   },
   {
     id: 'megaramp', name: 'Mega Ramp', price: 1500, pay: 1.25, blurb: 'A forty-metre drop-in, a kicker and a very wide gap.',
