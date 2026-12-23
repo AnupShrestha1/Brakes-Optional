@@ -65,6 +65,17 @@ export const VEHICLES = [
     },
   },
   {
+    id: 'hopper', name: 'Space Hopper', price: 1500, blurb: 'Orange, inflatable, unstoppable. Bounces the whole way.',
+    h: [0.42, 0.34, 0.42], mass: 16, lift: 0.46, seat: [-0.05, 0.5, 0], pose: 'legs', grips: true, pegs: false, hop: 5, slide: true,
+    wheels: [],
+    mesh(g) {
+      const orange = M('#F28A2E'), dark = M('#1B2333'), white = M('#F7FAFC');
+      part(g, new THREE.IcosahedronGeometry(0.5, 1), orange, 0, 0.03, 0).scale.set(1, 0.92, 1);
+      for (const z of [-0.14, 0.14]) { part(g, new THREE.ConeGeometry(0.07, 0.36, 6), orange, 0.24, 0.55, z, z * 1.6, 0, -0.25); part(g, new THREE.IcosahedronGeometry(0.085, 0), white, 0.44, 0.16, z); part(g, new THREE.IcosahedronGeometry(0.045, 0), dark, 0.51, 0.16, z); }
+      part(g, box(0.03, 0.05, 0.34), dark, 0.49, -0.08, 0);
+    },
+  },
+  {
     id: 'kart', name: 'Go-Kart', price: 2500, blurb: 'A lawnmower engine with ambition. Keeps pushing.',
     h: [0.72, 0.1, 0.4], mass: 90, lift: 0.25, seat: [-0.18, 0.2, 0], pose: 'legs', grips: true, pegs: false, motor: 7,
     wheels: [[0.56, -0.08, 0.46, 0.15], [0.56, -0.08, -0.46, 0.15], [-0.56, -0.08, 0.46, 0.17], [-0.56, -0.08, -0.46, 0.17]],
@@ -100,6 +111,32 @@ export const VEHICLES = [
       part(g, box(1.4, 0.05, 0.6), water, 0, 0.2, 0);
       for (const [x, z] of [[0.6, 0.3], [0.6, -0.3], [-0.6, 0.3], [-0.6, -0.3]]) part(g, box(0.08, 0.14, 0.08), gold, x, -0.3, z);
       part(g, cyl(0.03, 0.3), gold, 0.74, 0.35, 0);
+    },
+  },
+  {
+    id: 'ejector', name: 'Ejector Seat', price: 7500, blurb: 'Press Bail. Regret it for the next four seconds.',
+    h: [0.4, 0.14, 0.36], mass: 60, lift: 0.36, seat: [-0.04, 0.26, 0], pose: 'legs', grips: false, pegs: false, fling: 15,
+    wheels: [[0.36, -0.2, 0.32, 0.1], [0.36, -0.2, -0.32, 0.1], [-0.36, -0.2, 0.32, 0.1], [-0.36, -0.2, -0.32, 0.1]],
+    mesh(g) {
+      const olive = M('#6E7A5A'), dark = M('#1B2333'), yellow = M('#FFD21F'), steel = M('#9AA3AD');
+      part(g, box(0.8, 0.1, 0.7), steel, 0, -0.08, 0); part(g, box(0.6, 0.16, 0.56), olive, 0, 0.06, 0);
+      part(g, box(0.14, 0.95, 0.56), olive, -0.34, 0.5, 0, 0, 0, 0.12); part(g, box(0.16, 0.24, 0.4), dark, -0.42, 1.02, 0, 0, 0, 0.12);
+      for (const z of [-0.33, 0.33]) { part(g, box(0.06, 1.1, 0.06), steel, -0.46, 0.45, z, 0, 0, 0.12); part(g, cyl(0.07, 0.5, 8), M('#D6202C'), -0.5, 0.2, z * 0.6); }
+      for (let k = 0; k < 4; k++) part(g, box(0.1, 0.1, 0.08), k % 2 ? dark : yellow, 0.32, 0.12, -0.12 + k * 0.08);
+    },
+  },
+  {
+    id: 'glider', name: 'Hang Glider', price: 9000, blurb: 'Technically flying. Technically.',
+    h: [0.6, 0.1, 0.34], mass: 22, lift: 0.3, seat: [-0.1, 0.22, 0], pose: 'legs', grips: true, pegs: false, glide: true,
+    wheels: [[0.5, -0.14, 0.3, 0.12], [-0.4, -0.14, 0.36, 0.12], [0.5, -0.14, -0.3, 0.12], [-0.4, -0.14, -0.36, 0.12]],
+    mesh(g) {
+      const steel = M('#9AA3AD'), a = new THREE.MeshLambertMaterial({ color: '#E0387A', flatShading: true, side: THREE.DoubleSide }), b = new THREE.MeshLambertMaterial({ color: '#FFD21F', flatShading: true, side: THREE.DoubleSide });
+      part(g, box(1.2, 0.06, 0.5), steel, 0, 0, 0);
+      for (const z of [-0.24, 0.24]) { part(g, cyl(0.025, 1.5, 6), steel, 0.35, 0.75, z, 0, 0, -0.16); part(g, cyl(0.025, 1.5, 6), steel, -0.35, 0.75, z, 0, 0, 0.16); }
+      for (const s of [-1, 1]) {
+        const tri = (p, m) => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); q.computeVertexNormals(); part(g, q, m, 0, 0, 0); };
+        tri([1.15, 1.6, 0, -0.75, 1.62, 0, -0.35, 1.5, s * 1.25], a); tri([1.15, 1.6, 0, -0.35, 1.5, s * 1.25, -0.85, 1.4, s * 2.3], b);
+      }
     },
   },
   {
@@ -166,6 +203,7 @@ export class Vehicle {
     // the rider sits on the seat; hands and feet are pinned where they spawn when the vehicle has grips/pegs
     const seat = world.boxPoint(this.box, L(def.seat), [0, 0, 0]);
     const id = rider.spawn(world, seat, def.pose, tilt + (def.aim || 0) * Math.PI / 180);
+    this.crew = rider.ids;
     world.noCollide(VEHICLE_BODY, 1);
     const local = (i) => toLocal(world, this.box, [world.x[i], world.y[i], world.z[i]]);
     this.pins = [world.pin(id.pelvis, this.box, L(def.seat), { stiff: 0.5, brk: 0.35, tag: 'seat' })];
@@ -205,6 +243,12 @@ export class Vehicle {
     this.steady(dt);
     // engines only push while someone is aboard and the right way up
     if (!this.attached || R[4] < 0.3) return;
+    const down = this.bottom.some((i) => w.contact[i]);
+    if (d.hop) {   // off again each time it touches down
+      this.rest = (this.rest || 0) - dt;
+      if (down && this.rest <= 0) { this.rest = 0.55; this.hopped = true; const q = this._v; for (const i of [...this.ids, ...this.crew]) { w.vel(i, q); w.setVel(i, q[0] + 0.8, Math.max(q[1], 0) * 0.3 + d.hop, q[2]); } }
+    }
+    if (d.glide && !down) this.glide(dt);
     if (d.motor && this.bottom.some((i) => w.contact[i])) {
       // an engine runs out of puff towards its top speed (20 m/s); slopes can still add more
       const v = w.boxVel(this.box, this._v), fwd = v[0] * R[0] + v[1] * R[1] + v[2] * R[2];
@@ -213,6 +257,18 @@ export class Vehicle {
     if (d.thrust && this.burn > 0) { a = d.thrust; this.burn -= dt; }
     if (!a) return;
     for (const i of this.ids) w.addVel(i, R[0] * a * dt, R[1] * a * dt, R[2] * a * dt);
+  }
+
+  // wings: the faster it goes, the more of Buckle's weight they carry, and the nose follows the way it's flying
+  glide(dt) {
+    const w = this.world, B = this.box, R = B.R, v = w.boxVel(B, this._v), sp = Math.hypot(v[0], v[2]);
+    const up = Math.min(v[1] < -9 ? 12 : 6.5, sp * 0.5) * dt, on = sp < 30 && v[1] < 0 ? Math.min(7, -v[1]) * dt / (sp || 1) : 0;   // height turns into speed
+    for (const i of [...this.ids, ...this.crew]) w.addVel(i, v[0] * on, up, v[2] * on);
+    // pitch towards the flight path about the sideways axis (R[6..8])
+    const want = Math.atan2(v[1], sp || 1) * 0.6, pitch = Math.asin(Math.max(-1, Math.min(1, R[1]))), rate = this.prevPitch == null ? 0 : (pitch - this.prevPitch) / dt;
+    this.prevPitch = pitch;
+    const a = (60 * (want - pitch) - 12 * Math.max(-8, Math.min(8, rate))) * dt, zx = R[6], zy = R[7], zz = R[8], c = B.c;
+    for (const i of B.ids) { const qx = w.x[i] - c[0], qy = w.y[i] - c[1], qz = w.z[i] - c[2]; w.addVel(i, a * (zy * qz - zz * qy), a * (zz * qx - zx * qz), a * (zx * qy - zy * qx)); }
   }
 
   // Keeps a ridden vehicle from slowly rolling onto its side: a rider pinned high on a narrow chassis

@@ -417,6 +417,8 @@ function finishRun() {
   const got = { dmg: total, bones, hit: Math.round(G.best), head: Math.round(rider.dmg.head), tnt: G.tnt || 0, air: G.maxAir, flip: G.maxFlips, top: G.top };
   const newGoals = [];
   if (!D) (map.goals || []).forEach((g, k) => { if (!done[k] && got[g.t] >= g.n) { done[k] = true; newGoals.push({ text: goalText(g), pay: g.pay }); } });
+  // the unfinished goal this run came closest to
+  const near = D ? null : (map.goals || []).filter((g, k) => !done[k]).map((g) => ({ text: goalText(g), k: got[g.t] / g.n, got: g.t === 'air' ? got.air.toFixed(1) : Math.floor(got[g.t]).toLocaleString('en-US') })).sort((a, b) => b.k - a.k)[0] || null;
   const trickCoins = G.tricks.reduce((a, t) => a + t.coins, 0);
   let daily = null;
   if (D) {
@@ -439,7 +441,7 @@ function finishRun() {
     map: map.name, ride: vehicle.def.name, kmh: Math.round(upg('power') * (0.35 + 0.65 * setupFor(map.id).power)),
     total, coins, bones, best: Math.round(G.best), record: !D && total > prevBest, prevBest, daily, tricks: G.tricks,
     parts: PARTS.map((p) => ({ id: p.id, name: p.name, dmg: Math.round(rider.dmg[p.id]), broken: !!rider.broken[p.id] })),
-    mult: upg('cash'), mapPay: map.pay, wallet: save.coins, goals: newGoals, next: nextUnlock(), replay: REC.frames.length > 30,
+    mult: upg('cash'), mapPay: map.pay, wallet: save.coins, goals: newGoals, near, next: nextUnlock(), replay: REC.frames.length > 30,
   };
   ui.showResults(G.lastResult);
   setTimeout(() => { if (G.state === 'results') audio.stamp(); }, 560);   // as the stamp comes down
@@ -559,6 +561,7 @@ function simStep(step) {
   snapshotPrev();
   steerRider(step);
   vehicle.drive(step);
+  if (vehicle.hopped) { vehicle.hopped = false; G.vPrev = null; audio.boing(); }
   world.step(step);
   vehicle.checkAttached();
   fireBumper();
@@ -569,7 +572,7 @@ function simStep(step) {
     world.boxVel(vehicle.box, vNow);
     if (G.vPrev && G.t > 0.05) {
       const dv = Math.hypot(vNow[0] - G.vPrev[0], vNow[1] - G.vPrev[1], vNow[2] - G.vPrev[2]);
-      if (dv > 5 * G.timeScale) { G.eject = true; if (!G.bump) carryOn(G.vPrev, vNow); }
+      if (dv > (vehicle.def.hop ? 10 : 5) * G.timeScale) { G.eject = true; if (!G.bump) carryOn(G.vPrev, vNow); }
     }
     G.vPrev = [...vNow];
   }
@@ -683,7 +686,9 @@ function fireBumper() {
 function bail() {
   if (G.state !== 'run' || !vehicle.attached || G.t < 0.1) return;
   vehicle.eject(); audio.whoosh();
-  for (const i of rider.ids) world.addVel(i, 2, 6, 0);
+  const up = vehicle.def.fling || 6;
+  for (const i of rider.ids) world.addVel(i, 2, up, 0);
+  if (vehicle.def.fling) { const c = vehicle.box.c; audio.boom(); spray(c[0], c[1] + 0.4, c[2], 24, 6, ['#FFD21F', '#F28A2E', '#FFFFFF'], 0.12); }
 }
 
 // ---------- smooth drawing: physics runs at a fixed 60 steps a second, but the screen may refresh at

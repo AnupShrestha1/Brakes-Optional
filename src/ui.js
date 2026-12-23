@@ -174,20 +174,21 @@ export class UI {
     this.set(`
       <div class="results sheet pink">
         <div class="shead"><h2>Damage claim</h2><span class="stamp ${/Barely|Needs/.test(stamp) ? 'blue' : ''}">${esc(stamp)}</span></div>
-        <p class="cause"><span>Cause of accident</span><b>${cannon ? `Was fired out of a cannon at ${esc(r.map)}` : `Took a ${esc(r.ride.toLowerCase())} to ${esc(r.map)} at ${r.kmh} km/h`}</b></p>
+        <p class="cause"><span>Cause of accident</span><b>${cannon ? `Was fired out of a cannon at ${esc(r.map)}` : `Took ${/^[aeiou]/i.test(r.ride) ? 'an' : 'a'} ${esc(r.ride.toLowerCase())} to ${esc(r.map)} at ${r.kmh} km/h`}</b></p>
         <div class="injuries">${bodySvg(dmg, broken)}
           <div class="parts">${r.parts.map((p) => `<div class="part ${p.broken ? 'broken' : ''}"><span>${esc(p.name)}</span><i>${p.broken ? 'broken' : ''}</i><b>${fmt(p.dmg)}</b></div>`).join('')}
             <div class="part sum"><span>Total damage</span><b>${fmt(r.total)}</b></div>
           </div>
         </div>
-        <div class="facts"><span>Biggest hit <b>${fmt(r.best)}</b></span>${r.daily ? '' : `<span>Map best <b>${fmt(Math.max(r.total, r.prevBest))}</b></span>`}${r.tricks.map((t) => `<span>${esc(t.name)} <b>+${fmt(t.coins)}</b></span>`).join('')}</div>
+        <div class="facts"><span>Biggest hit <b>${fmt(r.best)}</b></span>${r.daily ? '' : `<span>Map best <b>${fmt(Math.max(r.total, r.prevBest))}</b></span>`}${r.tricks.length ? `<span>${r.tricks.length > 1 ? `${r.tricks.length} tricks` : esc(r.tricks[0].name)} <b>+${fmt(r.tricks.reduce((a, t) => a + t.coins, 0))}</b></span>` : ''}</div>
+        ${r.near ? `<p class="near"><span>${r.near.k > 0.8 ? 'So close' : 'Next goal'}</span><b>${esc(r.near.text)}</b><i>got ${r.near.got}</i></p>` : ''}
         ${r.goals.length ? `<div class="newgoals">${r.goals.map((g) => `<div class="goal done"><i class="tick"></i>${esc(g.text)} <b>${COIN}+${fmt(g.pay)}</b></div>`).join('')}</div>` : ''}
         <div class="payout"><div class="earn"><span>Payout</span><b>${COIN}${fmt(r.coins)}</b>${r.mapPay > 1 || r.mult > 1 ? `<small>includes ${[r.mapPay > 1 ? `×${r.mapPay} map` : '', r.mult > 1 ? `×${r.mult} insurance` : ''].filter(Boolean).join(' and ')}</small>` : ''}</div>
           <div class="sign"><b class="${broken.armR ? 'x' : ''}">${broken.armR ? 'X' : 'Buckle'}</b><span>Signature</span></div></div>
         <div class="btns"><button class="btn big go" data-a="retry">Again <kbd>R</kbd></button>${r.replay ? '<button class="btn" data-a="replay">Replay</button>' : ''}<button class="btn" data-a="setup">Edit setup</button><button class="btn" data-a="shop">Shop</button></div>
         <div class="foot">${r.next ? `<span class="next">${r.wallet >= r.next.price ? `You can afford the <b>${esc(r.next.name)}</b>` : `<b>${esc(r.next.name)}</b> in ${COIN}${fmt(r.next.price - r.wallet)}`}</span>` : '<span class="next">You own everything</span>'}${this.wallet()}</div>
       </div>`, 'screen results-screen');
-    this.bind({ retry: () => this.cbs.retry(), setup: () => this.cbs.setup(), replay: () => this.cbs.replay(), shop: () => this.showShop('vehicles', 'setup') });
+    this.bind({ retry: () => this.cbs.retry(), setup: () => this.cbs.setup(), replay: () => this.cbs.replay(), shop: () => this.showShop(r.next && r.wallet >= r.next.price ? r.next.kind : 'vehicles', 'setup') });
   }
 
   // shop: tabs for maps, vehicles, props and upgrades; back returns to where you came from
