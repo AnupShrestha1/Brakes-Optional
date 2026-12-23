@@ -11,6 +11,7 @@ import { MAPS, mapById, goalText } from './maps.js';
 import { dailyFor, dailyPay, dayKey, streak } from './daily.js';
 import { sceneThumb } from './thumbs.js';
 import { audio } from './audio.js';
+import { OUTFITS, outfitById } from './outfits.js';
 import { UI } from './ui.js';
 import { platform } from './platform.js';
 
@@ -31,10 +32,12 @@ function loadSave() {
   try { s = JSON.parse(platform.load(SAVE_KEY) || 'null'); } catch { s = null; }
   if (!s || typeof s !== 'object') s = {};
   s.coins = Number.isFinite(s.coins) ? s.coins : 0;
-  s.own = Object.assign({ maps: ['stairs'], vehicles: ['cart'], props: ['crate', 'cone'] }, s.own || {});
-  for (const k of ['maps', 'vehicles', 'props']) if (!Array.isArray(s.own[k])) s.own[k] = [];
+  s.own = Object.assign({ maps: ['stairs'], vehicles: ['cart'], props: ['crate', 'cone'], outfits: ['jumpsuit'] }, s.own || {});
+  for (const k of ['maps', 'vehicles', 'props', 'outfits']) if (!Array.isArray(s.own[k])) s.own[k] = [];
   if (!s.own.maps.includes('stairs')) s.own.maps.push('stairs');
   if (!s.own.vehicles.includes('cart')) s.own.vehicles.push('cart');
+  if (!s.own.outfits.includes('jumpsuit')) s.own.outfits.push('jumpsuit');
+  if (!s.own.outfits.includes(s.outfit)) s.outfit = 'jumpsuit';
   s.upg = Object.assign({ power: 0, slots: 0, cash: 0 }, s.upg || {});
   s.best = s.best || {};
   s.stats = Object.assign({ runs: 0, damage: 0, bestHit: 0, bones: 0, coins: 0 }, s.stats || {});
@@ -271,7 +274,7 @@ function decorate(map, g) {
 function mulberry(a) { return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 // ---------- a run: world, props, vehicle, rider ----------
-const rider = new Rider(scene);
+const rider = new Rider(scene); rider.setOutfit(outfitById(save.outfit));
 let world = null, vehicle = null, props = [], map = null;
 const G = { state: 'menu', t: 0, slow: 0, timeScale: 1, still: 0, hits: [], frameHits: [], best: 0, shake: 0, booms: [], runs: 0 };
 
@@ -676,25 +679,29 @@ function updateBooms(dt) {
 }
 
 // ---------- camera ----------
-const orbit = { theta: 0, home: 0, sway: 0, phi: 0.45, dist: 30, target: new THREE.Vector3(), drag: null };
+const orbit = { theta: 0, sway: 0, phi: 0.45, dist: 30, target: new THREE.Vector3(), drag: null };
 function resetOrbit() {
   const m = mapById(mapNow());
   orbit.target.set(...m.focus);
   const v = new THREE.Vector3(...m.view).sub(orbit.target);
   orbit.dist = v.length(); orbit.theta = Math.atan2(v.x, v.z); orbit.phi = Math.asin(v.y / orbit.dist);
-  orbit.home = orbit.theta; orbit.sway = 0;
   if (camera.aspect < 0.8) orbit.dist *= 1.5;   // portrait phones see less across, so stand further back
 }
-// in setup the form covers the bottom of the screen: centre the map in what's left above it
-let lift = 0;
-function liftView() {
-  const dock = G.state === 'setup' && document.querySelector('.dock'), y = dock ? Math.round(dock.offsetHeight / 2) : 0;
-  if (y === lift && !y) return;
-  lift = y;
-  if (y) camera.setViewOffset(window.innerWidth, window.innerHeight, 0, y, window.innerWidth, window.innerHeight); else camera.clearViewOffset();
+// the screens cover part of the view, so shift the picture to what's left: above the form in setup; beside the
+// title on wide screens, above it on tall ones
+let shift = '';
+function shiftView() {
+  const w = window.innerWidth, h = window.innerHeight;
+  let x = 0, y = 0;
+  if (G.state === 'setup') { const dock = document.querySelector('.dock'); y = dock ? Math.round(dock.offsetHeight / 2) : 0; }
+  else if (G.state === 'menu') { if (w > h) x = -Math.round(w * 0.2); else y = Math.round(h * 0.3); }
+  const key = x || y ? [x, y, w, h].join() : '';
+  if (key === shift) return;
+  shift = key;
+  if (key) camera.setViewOffset(w, h, x, y, w, h); else camera.clearViewOffset();
 }
 function updateCamera(dt) {
-  liftView();
+  shiftView();
   if (G.state === 'run' || G.state === 'results' || G.state === 'replay') {
     const p = rider.pos('chest', tmp);
     // further back once Buckle is loose, so there's something to steer towards
@@ -713,9 +720,15 @@ function updateCamera(dt) {
     G.look.lerp(p, 1 - Math.exp(-dt * 8));
     camera.lookAt(G.look);
     sun.position.set(p.x + 15, p.y + 30, p.z + 10); sun.target.position.copy(p);
+  } else if (G.state === 'menu') {
+    // the title is a portrait of Buckle, waiting on his ride, in whatever he's wearing
+    orbit.sway += dt * 0.25;
+    const [sx, sy, sz] = map.start, a = 0.75 + Math.sin(orbit.sway) * 0.3;
+    camera.position.set(sx + Math.sin(a) * 4.6, sy + 1.7, sz + Math.cos(a) * 4.6);
+    camera.lookAt(sx, sy + 0.95, sz);
+    sun.position.set(sx + 15, sy + 30, sz + 12); sun.target.position.set(sx, sy, sz);
+    G.look = null;
   } else {
-    // the title camera sways rather than circling, so it never swings through the scenery
-    if (G.state === 'menu') { orbit.sway += dt * 0.12; orbit.theta = orbit.home + Math.sin(orbit.sway) * 0.45; }
     const t = orbit.target, d = orbit.dist;
     camera.position.set(t.x + Math.sin(orbit.theta) * Math.cos(orbit.phi) * d, t.y + Math.sin(orbit.phi) * d, t.z + Math.cos(orbit.theta) * Math.cos(orbit.phi) * d);
     camera.lookAt(t);
@@ -814,7 +827,7 @@ function hover(e) {
 
 // ---------- screens ----------
 const ui = new UI({
-  save, UPGRADES, VEHICLES, PROPS, MAPS, upg, tool, audio,
+  save, UPGRADES, VEHICLES, PROPS, MAPS, OUTFITS, upg, tool, audio,
   play() { G.state = 'setup'; buildWorld(); resetOrbit(); orbit.phi = Math.max(orbit.phi, 0.35); ui.showSetup(); },
   dailyInfo() { const d = dailyFor(dayKey()), st = streak(save.daily, d.day); return { ...d, done: save.daily.day === d.day, streak: st, pay: dailyPay(d, st) }; },
   isDaily: () => G.daily,
@@ -830,8 +843,9 @@ const ui = new UI({
   pickVehicle(id) { setupFor(map.id).vehicle = id; persist(); buildWorld(); },
   setPower(v) { setupFor(map.id).power = v; persist(); },
   clearProps() { setupFor(map.id).props = []; persist(); buildWorld(); },
+  wear(id) { save.outfit = id; persist(); rider.setOutfit(outfitById(id)); },
   buy(kind, id) {
-    const list = { maps: MAPS, vehicles: VEHICLES, props: PROPS }[kind], item = list.find((x) => x.id === id);
+    const list = { maps: MAPS, vehicles: VEHICLES, props: PROPS, outfits: OUTFITS }[kind], item = list.find((x) => x.id === id);
     if (!item || save.own[kind].includes(id) || save.coins < item.price) return false;
     save.coins -= item.price; save.own[kind].push(id); persist(); audio.buy();
     return true;

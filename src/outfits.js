@@ -1,0 +1,58 @@
+// What Buckle wears. Looks only: an outfit never changes the damage, so scores stay comparable.
+// Colours per body part, plus wear(head, body, lam), which adds pieces to the head and chest groups
+// (both face +x, y up; the head is a ball of radius 0.15 at the origin).
+import * as THREE from '../vendor/three.module.min.js';
+
+const put = (g, geo, m, x, y, z, rz = 0, rx = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, 0, rz); o.castShadow = true; g.add(o); return o; };
+const box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
+const cyl = (a, b, h, n = 10) => new THREE.CylinderGeometry(a, b, h, n);
+const cone = (r, h, n = 7) => new THREE.ConeGeometry(r, h, n);
+
+export const OUTFITS = [
+  { id: 'jumpsuit', name: 'Test Jumpsuit', price: 0, blurb: 'Standard issue. Washed twice.', suit: '#F28A2E', head: '#F4F1EA', dark: '#2A2A33',
+    wear(h, b, lam) { put(h, box(0.31, 0.04, 0.05), lam('#F2C230'), 0, 0.11, 0); } },
+  { id: 'office', name: 'Business Casual', price: 800, blurb: 'He has a nine o\'clock. He will not make it.', suit: '#2F4468', legs: '#2F4468', head: '#E8B48C', dark: '#1E1E26',
+    wear(h, b, lam) {
+      const k = lam('#26262E');
+      put(h, cyl(0.21, 0.21, 0.025, 14), k, 0, 0.09, 0); put(h, cyl(0.125, 0.14, 0.13, 12), k, 0, 0.16, 0); put(h, cyl(0.142, 0.142, 0.03, 12), lam('#C8372B'), 0, 0.115, 0);
+      put(b, box(0.03, 0.2, 0.13), lam('#F7FAFC'), 0.165, 0.04, 0); put(b, box(0.03, 0.22, 0.05), lam('#C8372B'), 0.185, 0.02, 0);
+    } },
+  { id: 'chicken', name: 'Chicken Suit', price: 2500, blurb: 'Cannot fly. Will be made to.', suit: '#F7F3E4', legs: '#F2A02E', head: '#F7F3E4', dark: '#F2A02E',
+    wear(h, b, lam) {
+      const red = lam('#D6202C'), w = lam('#F7F3E4');
+      for (const [x, s] of [[0.07, 0.05], [0, 0.065], [-0.07, 0.05]]) put(h, new THREE.IcosahedronGeometry(s, 0), red, x, 0.17, 0);
+      put(h, cone(0.05, 0.13, 5), lam('#F2A02E'), 0.2, -0.02, 0, -Math.PI / 2); put(h, new THREE.IcosahedronGeometry(0.035, 0), red, 0.15, -0.11, 0);
+      for (const [y, r] of [[-0.12, 0.5], [-0.05, 0.9], [-0.19, 0.2]]) put(b, cone(0.07, 0.3, 4), w, -0.25, y, 0, Math.PI / 2 - r);
+    } },
+  { id: 'banana', name: 'Banana', price: 4000, blurb: 'Slips on himself.', suit: '#FFD93B', head: '#FFD93B', dark: '#6B4A2A',
+    wear(h, b, lam) {
+      const y = lam('#FFD93B');
+      put(h, cyl(0.09, 0.15, 0.2, 7), y, -0.02, 0.17, 0, 0.12); put(h, cyl(0.035, 0.09, 0.14, 7), y, -0.065, 0.32, 0, 0.35); put(h, cyl(0.03, 0.035, 0.07, 6), lam('#6B4A2A'), -0.105, 0.42, 0, 0.4);
+    } },
+  { id: 'skeleton', name: 'Skeleton', price: 7500, blurb: 'Saves the X-ray department some time.', suit: '#23232B', limbs: '#F4F1EA', head: '#F4F1EA', dark: '#23232B',
+    wear(h, b, lam) {
+      const w = lam('#F4F1EA');
+      for (const [y, z] of [[0.12, 0.26], [0.05, 0.24], [-0.02, 0.2], [-0.09, 0.15]]) put(b, box(0.03, 0.035, z), w, 0.165, y, 0);
+      put(b, box(0.035, 0.32, 0.035), w, 0.17, -0.03, 0); put(h, box(0.06, 0.06, 0.14), w, 0.1, -0.13, 0);
+    } },
+  { id: 'knight', name: 'Sir Dents-a-Lot', price: 12000, blurb: 'Full plate armour. It does not help.', suit: '#9AA6B4', head: '#B8C4CE', dark: '#4A5462',
+    wear(h, b, lam) {
+      const r = lam('#C8372B');
+      put(h, box(0.34, 0.03, 0.04), lam('#D8A93A'), 0, 0.12, 0);
+      for (const [x, y, s] of [[-0.02, 0.21, 0.07], [-0.1, 0.23, 0.08], [-0.19, 0.18, 0.075], [-0.25, 0.09, 0.06]]) put(h, new THREE.IcosahedronGeometry(s, 0), r, x, y, 0);
+      put(b, box(0.03, 0.24, 0.06), r, 0.17, 0.02, 0); put(b, box(0.031, 0.06, 0.2), r, 0.17, 0.06, 0);
+    } },
+  { id: 'astronaut', name: 'Astronaut', price: 20000, blurb: 'One small step. Forty large ones.', suit: '#EEF2F6', head: '#EEF2F6', dark: '#5A6470', visor: false,
+    wear(h, b, lam) {
+      put(h, new THREE.IcosahedronGeometry(0.2, 1), lam('#EEF2F6'), -0.02, 0.01, 0); put(h, new THREE.IcosahedronGeometry(0.155, 1), lam('#F2A93A'), 0.07, 0.01, 0);
+      put(b, box(0.16, 0.42, 0.34), lam('#C6CED6'), -0.24, 0, 0); put(b, box(0.05, 0.12, 0.18), lam('#5A6470'), 0.18, 0, 0);
+      put(b, box(0.06, 0.03, 0.04), lam('#D6202C'), 0.19, 0.03, -0.04); put(b, box(0.06, 0.03, 0.04), lam('#2F6FD8'), 0.19, 0.03, 0.04);
+    } },
+  { id: 'gold', name: 'Solid Gold Buckle', price: 50000, blurb: 'What the insurance money was for.', suit: '#F2B92E', head: '#FFD75A', dark: '#A87412',
+    wear(h, b, lam) {
+      const g = lam('#FFD75A'); put(h, cyl(0.14, 0.13, 0.06, 10), g, 0, 0.14, 0);
+      for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; put(h, cone(0.035, 0.1, 4), g, Math.cos(a) * 0.115, 0.21, Math.sin(a) * 0.115); }
+      put(h, new THREE.IcosahedronGeometry(0.03, 0), lam('#D6202C'), 0.14, 0.14, 0);
+    } },
+];
+export const outfitById = (id) => OUTFITS.find((o) => o.id === id) || OUTFITS[0];

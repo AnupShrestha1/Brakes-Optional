@@ -4,6 +4,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { World } from './physics.js';
 import { spawnProp, updateProp } from './props.js';
+import { Rider } from './rider.js';
 
 let r = null, scene = null, cam = null;
 const cache = new Map();
@@ -27,6 +28,8 @@ export function thumb(kind, def) {
     const tyre = new THREE.MeshLambertMaterial({ color: '#26262E', flatShading: true });
     for (const [x, y, z, rad] of def.wheels) { const t = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, Math.max(0.05, rad * 0.5), 14), tyre); t.rotation.x = Math.PI / 2; t.position.set(x, y, z); holder.add(t); }
     const flame = holder.userData.flame; if (flame) flame.visible = false;
+  } else if (kind === 'outfit') {
+    const buckle = new Rider(holder); buckle.setOutfit(def); buckle.spawn(new World(400), [0, 0, 0], 'sit'); buckle.update();
   } else {
     // build the prop in a scratch world and copy its meshes
     const tmp = new THREE.Scene(), w = new World(400);
@@ -39,6 +42,7 @@ export function thumb(kind, def) {
   const rad = Math.max(size.x, size.y, size.z) * 0.62 + 0.05;
   cam.position.set(c.x + rad * 1.5, c.y + rad * 1.1, c.z + rad * 2.1);
   cam.lookAt(c);
+  if (kind === 'outfit') { cam.position.set(1.75, 0.95, 1.25); cam.lookAt(0.03, 0.55, 0); }   // a portrait: head and chest
   r.render(scene, cam);
   const url = r.domElement.toDataURL('image/png');
   scene.remove(holder);

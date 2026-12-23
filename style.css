@@ -132,7 +132,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /* the sheets: continuous form paper, with feed holes down both sides */
 .results-screen, .shop-screen, .stats-screen { position: absolute; inset: 0; align-items: center; justify-content: center; padding: 14px; background: rgba(27, 35, 51, .38); }
-.sheet { --paper: var(--white); width: min(640px, 100%); max-height: 100%; overflow-y: auto; scrollbar-width: none; display: grid; gap: 13px; padding: 20px 42px 18px;
+.sheet { --paper: var(--white); width: min(640px, 100%); max-height: 100%; overflow: hidden auto; scrollbar-width: none; display: grid; gap: 13px; padding: 20px 42px 18px;
   background: radial-gradient(circle at 13px 14px, #3A4256 4.6px, #0000 5.2px) 0 0 / 26px 28px repeat-y local, radial-gradient(circle at 13px 14px, #3A4256 4.6px, #0000 5.2px) 100% 0 / 26px 28px repeat-y local,
     linear-gradient(90deg, #0000 27px, var(--rule) 27px 28.5px, #0000 28.5px calc(100% - 28.5px), var(--rule) calc(100% - 28.5px) calc(100% - 27px), #0000 calc(100% - 27px)), var(--paper); }
 .sheet::-webkit-scrollbar { display: none; }
@@ -175,7 +175,15 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .pips { display: flex; gap: 5px; margin: 5px 0; } .pips i { width: 24px; height: 14px; border: 2px solid var(--ink); } .pips i.on { background: var(--pen); }
 .srow { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1.5px solid var(--rule); padding: 5px 0; } .srow b { font: 700 23px/1.1 var(--hand); color: var(--pen); }
 
+/* notes to a new player, in the same ballpoint */
+.scribble { margin: 0; font: 700 19px/1.15 var(--hand); color: var(--pen); transform: rotate(-2deg); }
+.scribble.tip { position: absolute; bottom: 106px; left: 50%; transform: translateX(-50%) rotate(-2deg); white-space: nowrap; background: var(--white); border-radius: 4px; padding: 7px 14px 4px; }
+/* the claim's stamp comes down once the sheet is up */
+.results .stamp { animation: thump .28s .35s backwards cubic-bezier(.3, 0, .7, 1); }
+@keyframes thump { from { transform: rotate(-14deg) scale(2.6); opacity: 0; } 75% { transform: rotate(-4deg) scale(.92); opacity: 1; } }
+
 @media (max-width: 760px) {
+  .launchrow .scribble { grid-column: 1 / -1; }
   .dock { grid-template-columns: minmax(0, 1fr); padding: 18px 12px 12px; gap: 6px; }
   .launchrow { grid-column: 1; grid-row: auto; grid-template-columns: minmax(0, 1fr) auto; border: 0; padding: 0; align-items: center; }
   .goals { gap: 2px 14px; padding-bottom: 6px; } .goal { font-size: 12px; }
@@ -184,11 +192,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .lbl { width: 50px; font-size: 12.5px; }
 }
 @media (max-width: 520px) {
-  .menu-screen { justify-content: center; } .title { justify-items: center; } .logo { font-size: 13vw; }
+  .menu-screen { justify-content: center; align-items: flex-end; padding-bottom: 26px; } .title { justify-items: center; gap: 26px; } .logo { font-size: 13vw; }
   .sheet { padding: 16px 34px 14px; gap: 10px; } .sheet h2 { font-size: 23px; } .stamp { font-size: 13px; padding: 5px 7px; }
   .injuries { grid-template-columns: 92px minmax(0, 1fr); gap: 12px; } .part { grid-template-columns: minmax(0, 1fr) auto 50px; font-size: 13.5px; gap: 6px; } .part i { font-size: 14px; } .part.sum b { font-size: 28px; }
   .cause b { font-size: 18px; } .sign { width: 110px; } .btn { padding: 8px 11px; font-size: 13px; } .btns .btn.big { font-size: 21px; padding: 11px 18px; }
-  .card { grid-template-columns: 62px minmax(0, 1fr) auto; gap: 9px; } .card img { width: 62px; height: 46px; } .tab { padding: 7px 8px; font-size: 13px; }
+  .card { grid-template-columns: 62px minmax(0, 1fr) auto; gap: 9px; } .card img { width: 62px; height: 46px; } .tabs { gap: 2px; } .tab { padding: 7px 5px; font-size: 12px; }
   .hurt { width: 66px; } .dmg { min-width: 130px; padding: 10px 14px 18px; } .dmg b { font-size: 32px; }
   .mapsel b { font-size: 15px; } .wallet { font-size: 15px; padding: 7px 9px; }
 }

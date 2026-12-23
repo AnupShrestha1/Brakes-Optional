@@ -2,6 +2,7 @@
 // Damage is counted per body part from impact speeds; a hard enough hit breaks a limb (it goes floppy).
 
 import * as THREE from '../vendor/three.module.min.js';
+import { OUTFITS } from './outfits.js';
 
 export const RIDER_BODY = 1;
 
@@ -46,10 +47,11 @@ export class Rider {
     this.group = new THREE.Group();
     scene.add(this.group);
     const mat = (c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true });
-    this.base = { suit: new THREE.Color('#F28A2E'), dark: new THREE.Color('#2A2A33'), helmet: new THREE.Color('#F4F1EA') };
+    this.lam = mat;
+    this.base = Object.fromEntries(PARTS.map((p) => [p.id, new THREE.Color()]));   // each part's unhurt colour
     this.mats = {};
-    for (const p of PARTS) this.mats[p.id] = mat(p.id === 'head' ? this.base.helmet : this.base.suit);
-    this.darkMat = mat(this.base.dark);
+    for (const p of PARTS) this.mats[p.id] = mat(this.base[p.id]);
+    this.darkMat = mat('#2A2A33');
     const caps = (r, len, m) => { const g = new THREE.CapsuleGeometry(r, len, 3, 8); const o = new THREE.Mesh(g, m); o.castShadow = true; this.group.add(o); return o; };
     // segments: [from, to, radius, material key]
     this.segs = [
@@ -61,11 +63,12 @@ export class Rider {
       const len = Math.hypot(...[0, 1, 2].map((i) => J[a][i] - J[b][i]));
       return { a, b, mesh: caps(r, Math.max(0.01, len - r), this.mats[k]) };
     });
-    // head: helmet with a dark visor and a stripe; hands and boots
+    // head: a ball with a dark visor; the outfit adds the rest. Hands and boots
     const head = new THREE.Group();
     const hm = new THREE.Mesh(new THREE.IcosahedronGeometry(0.15, 1), this.mats.head); hm.castShadow = true; head.add(hm);
-    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.22), this.darkMat); visor.position.set(0.11, 0, 0); head.add(visor);
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.04, 0.05), mat('#F2C230')); stripe.position.set(0, 0.11, 0); head.add(stripe);
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.22), this.darkMat); visor.position.set(0.11, 0, 0); head.add(visor); this.visor = visor;
+    this.hat = new THREE.Group(); head.add(this.hat);
+    this.body = new THREE.Group(); this.group.add(this.body);   // what's worn on the chest
     this.head = head; this.group.add(head);
     this.ends = ['haL', 'haR', 'ftL', 'ftR'].map((j) => {
       const m = new THREE.Mesh(j[0] === 'h' ? new THREE.IcosahedronGeometry(0.065, 0) : new THREE.BoxGeometry(0.22, 0.1, 0.11), this.darkMat);
@@ -74,6 +77,18 @@ export class Rider {
     // crash-test marker discs on the shoulders
     this.discs = ['shL', 'shR'].map((j) => { const d = new THREE.Mesh(new THREE.CircleGeometry(0.06, 12), mat('#F2C230')); this.group.add(d); return { j, m: d }; });
     this._v = new THREE.Vector3(); this._u = new THREE.Vector3(0, 1, 0); this._q = new THREE.Quaternion();
+    this.setOutfit(OUTFITS[0]);
+  }
+
+  setOutfit(o) {
+    for (const p of PARTS) {
+      const limb = p.id !== 'head' && p.id !== 'torso';
+      this.base[p.id].set(p.id === 'head' ? o.head : (p.id.startsWith('leg') && o.legs) || (limb && o.limbs) || o.suit);
+      this.mats[p.id].color.copy(this.base[p.id]);
+    }
+    this.darkMat.color.set(o.dark); this.visor.visible = o.visor !== false;
+    for (const g of [this.hat, this.body]) { for (const m of g.children) { m.geometry.dispose(); m.material.dispose(); } g.clear(); }
+    o.wear(this.hat, this.body, this.lam);
   }
 
   // put the rider into the world: pelvis at p (world), pose name; returns joint ids
@@ -106,7 +121,7 @@ export class Rider {
     this.dmg = Object.fromEntries(PARTS.map((p) => [p.id, 0]));
     this.broken = {};
     this.total = 0;
-    for (const p of PARTS) this.mats[p.id].color.copy(p.id === 'head' ? this.base.helmet : this.base.suit);
+    for (const p of PARTS) this.mats[p.id].color.copy(this.base[p.id]);
     this.ids = Object.values(id);
     return id;
   }
@@ -153,13 +168,14 @@ export class Rider {
     const fwd = new THREE.Vector3().crossVectors(up, side).normalize();
     const m = new THREE.Matrix4().makeBasis(fwd, up, side);
     this.head.quaternion.setFromRotationMatrix(m);
+    this.pos('chest', this.body.position); this.body.quaternion.copy(this.head.quaternion);
     for (const e of this.ends) { this.pos(e.j, e.m.position); e.m.quaternion.copy(this.head.quaternion); }
     for (const d of this.discs) { this.pos(d.j, d.m.position); d.m.position.addScaledVector(side, d.j === 'shR' ? 0.09 : -0.09); d.m.lookAt(d.m.position.clone().addScaledVector(side, d.j === 'shR' ? 1 : -1)); }
     // bruises: parts go from suit colour towards purple as they take damage
     const bruise = new THREE.Color('#6B2F8F');
     for (const p of PARTS) {
       const k = Math.min(0.85, this.dmg[p.id] / 900);
-      this.mats[p.id].color.copy(p.id === 'head' ? this.base.helmet : this.base.suit).lerp(bruise, k);
+      this.mats[p.id].color.copy(this.base[p.id]).lerp(bruise, k);
     }
   }
 }

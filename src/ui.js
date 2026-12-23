@@ -87,7 +87,7 @@ export class UI {
           <button class="item tool" data-a="rotate"><i style="transform:rotate(${-tool.yaw}deg)">➜</i><span>Turn ${tool.yaw}°</span></button>
           <button class="item tool" data-a="clear"><i>⟲</i><span>Clear all</span></button>
           ${ownedP.map((p) => `<button class="item ${tool.id === p.id ? 'sel' : ''}" data-p="${p.id}" title="${esc(p.name)}"><img alt="" src="${thumb('prop', p)}"><span>${esc(p.name)}</span></button>`).join('')}</div></div>
-        <div class="launchrow">
+        <div class="launchrow">${save.stats.runs ? '' : '<p class="scribble">Just press Launch. It only hurts Buckle.</p>'}
           <label class="power"><span>Speed <b class="pv"></b></span><input type="range" min="0" max="1" step="0.01" value="${st.power}" aria-label="Launch speed"></label>
           <button class="btn big go launch" data-a="launch">Launch</button>
         </div>
@@ -109,7 +109,7 @@ export class UI {
 
   showRun() {
     this.set(`<div class="dmg"><small>Damage</small><b>0</b></div><div class="hurt">${bodySvg({ head: 0, torso: 0, armL: 0, armR: 0, legL: 0, legR: 0 }, {})}</div><button class="btn sm skip" data-a="skip">Skip</button><div class="banners"></div>
-      <button class="btn big go bail" data-a="bail">Bail! <kbd>Space</kbd></button>
+      <button class="btn big go bail" data-a="bail">Bail! <kbd>Space</kbd></button>${this.cbs.save.stats.runs < 3 ? '<p class="scribble tip">Jump off, then steer him into things</p>' : ''}
       <div class="steer" hidden><span>${matchMedia('(pointer: coarse)').matches ? 'Drag to steer' : 'Steer: arrow keys or drag'}</span><div class="bar"><i></i></div></div>`, 'screen run-screen');
     this.dmgEl = $('.dmg b', this.el);
     this.bailEl = $('.bail', this.el); this.steerEl = $('.steer', this.el);
@@ -118,6 +118,7 @@ export class UI {
   // Bail while riding; once off, how much steering is left
   setControls(riding, left) {
     if (!this.bailEl) return;
+    const tip = $('.tip', this.el); if (tip) tip.hidden = !riding;
     this.bailEl.hidden = !riding; this.steerEl.hidden = riding || left <= 0;
     $('i', this.steerEl).style.width = `${(left * 100).toFixed(0)}%`;
   }
@@ -185,8 +186,8 @@ export class UI {
 
   // shop: tabs for maps, vehicles, props and upgrades; back returns to where you came from
   showShop(tab = 'maps', from = 'menu') {
-    const { save, MAPS, VEHICLES, PROPS, UPGRADES } = this.cbs;
-    const tabs = [['maps', 'Maps'], ['vehicles', 'Vehicles'], ['props', 'Props'], ['upgrades', 'Upgrades']];
+    const { save, MAPS, VEHICLES, PROPS, OUTFITS, UPGRADES } = this.cbs;
+    const tabs = [['maps', 'Maps'], ['vehicles', 'Vehicles'], ['props', 'Props'], ['outfits', 'Outfits'], ['upgrades', 'Upgrades']];
     let cards = '';
     if (tab === 'upgrades') {
       cards = Object.entries(UPGRADES).map(([k, u]) => {
@@ -197,12 +198,12 @@ export class UI {
           ${maxed ? '<span class="stamp blue">Maxed</span>' : `<button class="btn buy ${save.coins < price ? 'poor' : ''}" data-u="${k}">${COIN}${fmt(price)}</button>`}</div>`;
       }).join('');
     } else {
-      const list = { maps: MAPS, vehicles: VEHICLES, props: PROPS.filter((p) => !p.hidden) }[tab], kind = tab === 'maps' ? 'map' : tab === 'vehicles' ? 'vehicle' : 'prop';
+      const list = { maps: MAPS, vehicles: VEHICLES, props: PROPS.filter((p) => !p.hidden), outfits: OUTFITS }[tab], kind = tab.slice(0, -1);
       cards = list.map((it) => {
         const own = save.own[tab].includes(it.id);
         return `<div class="card ${own ? 'got' : ''}">${kind !== 'map' ? `<img alt="" src="${thumb(kind, it)}">` : `<img class="mapchip" alt="" src="${this.cbs.mapThumb(it)}">`}
           <div class="ct"><b>${esc(it.name)}</b><small>${esc(it.blurb)}</small>${it.pay > 1 ? `<small class="paytag">Pays ×${it.pay} coins</small>` : ''}</div>
-          ${own ? '<span class="stamp blue">Owned</span>' : `<button class="btn buy ${save.coins < it.price ? 'poor' : ''}" data-b="${it.id}">${COIN}${fmt(it.price)}</button>`}</div>`;
+          ${own && kind === 'outfit' && save.outfit !== it.id ? `<button class="btn" data-w="${it.id}">Wear</button>` : own ? `<span class="stamp blue">${kind === 'outfit' ? 'Wearing' : 'Owned'}</span>` : `<button class="btn buy ${save.coins < it.price ? 'poor' : ''}" data-b="${it.id}">${COIN}${fmt(it.price)}</button>`}</div>`;
       }).join('');
     }
     this.set(`
@@ -213,7 +214,8 @@ export class UI {
         <div class="btns"><button class="btn" data-a="back">Back</button></div>
       </div>`, 'screen shop-screen');
     this.el.querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => { this.cbs.audio.click(); this.showShop(b.dataset.t, from); }));
-    this.el.querySelectorAll('[data-b]').forEach((b) => (b.onclick = () => { if (this.cbs.buy(tab, b.dataset.b)) this.showShop(tab, from); else this.nope(b); }));
+    this.el.querySelectorAll('[data-b]').forEach((b) => (b.onclick = () => { if (this.cbs.buy(tab, b.dataset.b)) { if (tab === 'outfits') this.cbs.wear(b.dataset.b); this.showShop(tab, from); } else this.nope(b); }));
+    this.el.querySelectorAll('[data-w]').forEach((b) => (b.onclick = () => { this.cbs.audio.click(); this.cbs.wear(b.dataset.w); this.showShop(tab, from); }));
     this.el.querySelectorAll('[data-u]').forEach((b) => (b.onclick = () => { if (this.cbs.buyUpgrade(b.dataset.u)) this.showShop(tab, from); else this.nope(b); }));
     this.bind({ back: () => (from === 'setup' ? this.cbs.setup() : this.showMenu()) });
   }

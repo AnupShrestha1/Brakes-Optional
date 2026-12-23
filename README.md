@@ -46,6 +46,7 @@ Then open http://localhost:8080/. On localhost, `?test` switches to a separate t
 | `src/props.js` | The props and obstacles, including TNT and the wrecking ball. |
 | `src/maps.js` | Map geometry and colours. |
 | `src/daily.js` | The daily challenge: which map, ride and target each date gets, and streaks. |
+| `src/outfits.js` | What Buckle can wear (looks only). |
 | `src/main.js` | The game loop, camera, placing props, scoring, saves and the shop logic. |
 | `src/ui.js` | The screens. |
 | `src/thumbs.js` | Shop pictures rendered from the 3D models. |
