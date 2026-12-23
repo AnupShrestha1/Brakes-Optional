@@ -4,6 +4,14 @@
 
 const sdk = () => window.CrazyGames && window.CrazyGames.SDK;
 
+// Anywhere else the SDK only finds out it isn't wanted, and takes about seven seconds over it with the player
+// watching the loading screen. CrazyGames always runs games in a frame; localhost is its test mode.
+function onCrazyGames() {
+  let framed = true;
+  try { framed = window.top !== window; } catch { /* another site's frame */ }
+  return framed || /(^|\.)crazygames\./.test(location.hostname) || ['localhost', '127.0.0.1'].includes(location.hostname);
+}
+
 export const platform = {
   env: 'none',      // 'crazygames' | 'local' (localhost) | 'disabled' | 'none' (SDK script missing)
   live: false,      // SDK usable
@@ -15,7 +23,7 @@ export const platform = {
 
   async init() {
     const s = sdk();
-    if (!s) return;
+    if (!s || !onCrazyGames()) return;
     try {
       await s.init();
       this.env = s.environment;
