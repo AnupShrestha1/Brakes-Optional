@@ -14,7 +14,7 @@ Every hit hurts, and every hurt pays:
 - Coins unlock new maps, vehicles and props, plus upgrades for launch power, prop slots and payouts.
 - Pricier maps pay more coins for the same damage, up to three times as much.
 - Long air time and whole flips pay a bonus.
-- Each map has three goals that pay a one-time bonus.
+- Each map has six goals, shown three at a time, that each pay a one-time bonus.
 
 Play it at **https://brakes-optional.vercel.app**.
 

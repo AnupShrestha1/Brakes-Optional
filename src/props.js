@@ -1,6 +1,6 @@
 // Props and obstacles the player places on the map before a run.
 // Kinds: 'box' (one rigid box), 'stack' (several boxes), 'static' (fixed: ramps, barriers, trampolines),
-// 'tnt' (a box that blows up when knocked hard), 'ball' (a wrecking ball on a chain), 'pins' (a set of pins).
+// 'zone' (acts on whoever is inside it: boost pads, springs, fans, magnets), 'tnt' (a box that blows up when knocked hard), 'ball' (a wrecking ball on a chain), 'pins' (a set of pins).
 // Every prop is built facing +x (towards where the rider comes from is -x), turned by yaw about y.
 
 import * as THREE from '../vendor/three.module.min.js';
@@ -34,6 +34,11 @@ export const PROPS = [
   { id: 'barrier', name: 'Concrete Barrier', price: 1000, kind: 'static', size: [0.6, 0.9, 3], blurb: 'Does not move. At all.' },
   { id: 'tramp', name: 'Trampoline', price: 1500, kind: 'static', size: [2.2, 0.5, 2.2], bounce: 1.25, blurb: 'Boing. Then pain.' },
   { id: 'bumper', name: 'Pinball Bumper', price: 2500, kind: 'static', size: [0.9, 1.1, 2.4], bounce: 0.5, kick: 15, blurb: 'Two hundred points. And a concussion.' },
+  { id: 'boost', name: 'Boost Pad', price: 1800, kind: 'zone', size: [2.4, 0.06, 1.8], reach: 0.9, push: [9, 0, 0], once: true, blurb: 'Whatever you were doing, faster.' },
+  { id: 'spring', name: 'Big Spring', price: 2200, kind: 'zone', size: [1.6, 0.3, 1.6], reach: 0.9, push: [2, 13, 0], once: true, blurb: 'Straight up. The rest is gravity.' },
+  { id: 'fan', name: 'Wind Machine', price: 3500, kind: 'zone', size: [1, 3, 3], reach: 0, far: 8, blow: [30, 9, 0], solid: true, blurb: 'Blows Buckle along. Aim it with Turn.' },
+  { id: 'cactus', name: 'Cactus', price: 4500, kind: 'static', size: [0.5, 2.4, 0.5], sharp: 1.8, blurb: 'Every hit counts for nearly double.' },
+  { id: 'magnet', name: 'Giant Magnet', price: 9000, kind: 'zone', size: [1, 1.8, 2], reach: 0, pull: 34, range: 7, solid: true, blurb: 'Buckle has a steel plate in his head. Several, now.' },
   { id: 'pins', name: 'Giant Pins', price: 2000, kind: 'pins', blurb: 'Bowling, but you are the ball.' },
   { id: 'tnt', name: 'TNT Crate', price: 3000, kind: 'tnt', h: [0.32, 0.32, 0.32], mass: 20, blurb: 'Handle with... no, just hit it.' },
   { id: 'ball', name: 'Wrecking Ball', price: 6000, kind: 'ball', blurb: 'Swinging since before you arrived.' },
@@ -126,12 +131,21 @@ export function spawnProp(scene, world, def, x, y, z, yaw = 0, tilt = 0) {
       } else {
         const c = at(0, hgt / 2, 0);
         const st = world.addStatic(c, [w / 2, hgt / 2, d / 2], [...R], { bounce: def.bounce ?? 0.05, fr: def.bounce ? 0.3 : 0.6 });
-        st.kick = def.kick; P.statics.push(st);
+        st.kick = def.kick; st.sharp = def.sharp; P.statics.push(st);
         const g = new THREE.Group();
         if (def.id === 'tramp') {
           const mat = mesh(new THREE.BoxGeometry(w, 0.08, d), M('#2D2D38')); mat.position.y = hgt / 2 - 0.04; g.add(mat);
           const rim = mesh(new THREE.BoxGeometry(w + 0.1, 0.1, d + 0.1), M('#3F8FD8')); rim.position.y = hgt / 2 - 0.1; g.add(rim);
           for (const [lx, lz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const l = mesh(new THREE.BoxGeometry(0.08, hgt, 0.08), M('#3F8FD8')); l.position.set(lx * w / 2.2, 0, lz * d / 2.2); g.add(l); }
+        } else if (def.id === 'cactus') {
+          const green = M('#3F8F4A'), spike = M('#F4F1D8');
+          g.add(mesh(new THREE.CylinderGeometry(0.27, 0.32, hgt, 8), green));
+          for (const [s, y] of [[1, 0.1], [-1, -0.25]]) {
+            const a = mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.55, 7), green); a.rotation.x = Math.PI / 2; a.position.set(0, y, s * 0.45); g.add(a);
+            const u = mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.7, 7), green); u.position.set(0, y + 0.32, s * 0.68); g.add(u);
+          }
+          for (let k = 0; k < 26; k++) { const t = k * 2.4, s = mesh(new THREE.ConeGeometry(0.025, 0.16, 4), spike); s.position.set(Math.cos(t) * 0.33, -hgt / 2 + 0.2 + k * 0.08, Math.sin(t) * 0.33); s.rotation.set(Math.sin(t) * 1.57, 0, -Math.cos(t) * 1.57); g.add(s); }
+          const f = mesh(new THREE.IcosahedronGeometry(0.14, 0), M('#F06A9A')); f.position.y = hgt / 2 + 0.06; g.add(f);
         } else if (def.id === 'bumper') {
           g.add(mesh(new THREE.BoxGeometry(w, hgt, d), M('#D8402F')));
           for (const y of [-0.25, 0.25]) { const b = mesh(new THREE.BoxGeometry(w + 0.02, 0.12, d + 0.02), M('#F4F4F0')); b.position.y = y * hgt; g.add(b); }
@@ -142,6 +156,34 @@ export function spawnProp(scene, world, def, x, y, z, yaw = 0, tilt = 0) {
         }
         g.position.set(...c); g.quaternion.setFromRotationMatrix(mat4(R)); scene.add(g); P.extra = [g];
       }
+      break;
+    }
+    case 'zone': {
+      const [w, hgt, d] = def.size, g = new THREE.Group(), c = at(0, hgt / 2, 0);
+      const add = (geo, m, px, py, pz, rx = 0, rz = 0) => { const o = mesh(geo, m); o.position.set(px, py, pz); o.rotation.set(rx, 0, rz); g.add(o); return o; };
+      P.zone = { R: [...R], o: at(0, 0, 0), last: -9 };
+      if (def.solid) P.statics.push(world.addStatic(c, [w / 2, hgt / 2, d / 2], [...R], { fr: 0.4 }));
+      if (def.id === 'boost') {
+        add(new THREE.BoxGeometry(w, hgt, d), M('#1B2333'), 0, 0, 0);
+        const lit = new THREE.MeshBasicMaterial({ color: '#FFD21F' });
+        for (const px of [-0.75, 0, 0.75]) for (const s of [-1, 1]) { const b = add(new THREE.BoxGeometry(0.16, 0.03, 0.85), lit, px, hgt / 2 + 0.01, s * 0.28); b.rotation.set(0, -s * 0.75, 0); }
+      } else if (def.id === 'spring') {
+        add(new THREE.BoxGeometry(w, 0.08, d), M('#D6202C'), 0, hgt / 2 - 0.04, 0); add(new THREE.BoxGeometry(w, 0.06, d), M('#1B2333'), 0, -hgt / 2 + 0.03, 0);
+        for (const y of [-0.07, 0, 0.07]) add(new THREE.TorusGeometry(0.5, 0.035, 5, 14), M('#C6CED6'), 0, y, 0, Math.PI / 2);
+      } else if (def.id === 'fan') {
+        const steel = M('#5A6470');
+        add(new THREE.TorusGeometry(1.35, 0.12, 6, 18), M('#D6202C'), 0.2, 0.1, 0).rotation.set(0, Math.PI / 2, 0);
+        add(new THREE.BoxGeometry(0.7, 0.7, 0.7), steel, -0.25, 0.1, 0); add(new THREE.BoxGeometry(0.9, 0.12, 2), steel, 0, -hgt / 2 + 0.06, 0); add(new THREE.BoxGeometry(0.2, 0.7, 0.2), steel, -0.2, -1.05, 0);
+        const blades = new THREE.Group(); blades.position.set(0.2, 0.1, 0); g.add(blades); P.spin = blades;
+        for (let k = 0; k < 4; k++) { const b = mesh(new THREE.BoxGeometry(0.06, 1.15, 0.42), M('#F7FAFC')); const h = new THREE.Group(); b.position.y = 0.62; b.rotation.y = 0.5; h.rotation.x = k * Math.PI / 2; h.add(b); blades.add(h); }
+      } else {
+        const red = M('#D6202C'), tip = M('#E4EAF0');
+        // a horseshoe with its tips towards the rider
+        add(new THREE.BoxGeometry(0.45, 0.55, 2), red, 0.27, 0, 0);
+        for (const s of [-1, 1]) { add(new THREE.BoxGeometry(0.7, 0.55, 0.55), red, -0.1, 0, s * 0.72); add(new THREE.BoxGeometry(0.28, 0.56, 0.56), tip, -0.42, 0, s * 0.72); }
+        add(new THREE.BoxGeometry(0.4, 0.7, 0.4), M('#5A6470'), 0.27, -0.6, 0);
+      }
+      g.position.set(...c); g.quaternion.setFromRotationMatrix(mat4(R)); scene.add(g); P.extra = [g];
       break;
     }
     case 'ball': {
@@ -177,6 +219,7 @@ export function updateProp(P, world, dt, rider) {
     m4.set(R[0], R[3], R[6], B.c[0], R[1], R[4], R[7], B.c[1], R[2], R[5], R[8], B.c[2], 0, 0, 0, 1);
     m.matrixAutoUpdate = false; m.matrix.copy(m4);
   }
+  if (P.spin) P.spin.rotation.x += dt > 0 ? dt * 22 : 0.03;
   if (P.ball !== undefined) {
     const b = P.ball, a = P.anchor;
     const bp = new THREE.Vector3(world.x[b], world.y[b], world.z[b]), ap = new THREE.Vector3(world.x[a], world.y[a], world.z[a]);
@@ -200,6 +243,28 @@ export function updateProp(P, world, dt, rider) {
     if (dv > 4.5) return true;
   }
   return false;
+}
+
+// what a zone does to someone at p this step: a change in speed [x, y, z], or null. t = run time in seconds
+export function zonePush(P, p, t, dt) {
+  const def = P.def, { R, o } = P.zone, dx = p[0] - o[0], dy = p[1] - o[1], dz = p[2] - o[2];
+  const out = (v, k) => [0, 1, 2].map((i) => (R[i] * v[0] + R[3 + i] * v[1] + R[6 + i] * v[2]) * k);
+  if (def.pull) {   // a magnet: harder the closer, not so hard it pins him there
+    const cy = dy - def.size[1] / 2, l = Math.hypot(dx, cy, dz);
+    if (l < 1.4) P.zone.last = t;                       // got him: let go for a while, or he'd hang there
+    if (l > def.range || t - P.zone.last < 2.5) return null;
+    const k = -def.pull * (1 - l / def.range) * dt / l;
+    return [dx * k, cy * k, dz * k];
+  }
+  const x = dx * R[0] + dy * R[1] + dz * R[2], y = dx * R[3] + dy * R[4] + dz * R[5], z = dx * R[6] + dy * R[7] + dz * R[8];
+  if (def.blow) {   // a fan: a widening stream in front of it
+    if (x < 0 || x > def.far || Math.abs(z) > 1.4 + x * 0.12 || y < -0.5 || y > 3.6 + x * 0.3) return null;
+    return out(def.blow, (1 - x / def.far * 0.7) * dt);
+  }
+  if (Math.abs(x) > def.size[0] / 2 + 0.2 || Math.abs(z) > def.size[2] / 2 + 0.2 || y < -0.3 || y > def.size[1] + def.reach) return null;
+  if (t - P.zone.last < 0.6) return null;
+  P.zone.last = t;
+  return out(def.push, 1);
 }
 
 export function removeProp(scene, P) {

@@ -66,6 +66,7 @@ const TOP = BOARD.end;   // where the worktop starts
 // jelly: wobbly to look at, and it flings whoever touches it
 const jelly = (x, z, c, c2) => [S([x, TOP[1] + 0.9, z], [2.6, 1.8, 2.6], c, { kick: 14, bounce: 0.5, fr: 0.1, r: [0, 45, 0] }), S([x, TOP[1] + 2, z], [1.8, 0.5, 1.8], c2, { kick: 14, bounce: 0.5, fr: 0.1, r: [0, 45, 0] })];
 
+// goals: the first three not yet done are shown; new ones go at the end (what's done is saved by position)
 export const MAPS = [
   {
     id: 'stairs', name: 'Grand Stairs', price: 0, pay: 1, blurb: 'Forty steps of civic architecture.',
@@ -81,7 +82,7 @@ export const MAPS = [
       S([9, 8, 5.6], [20, 0.5, 0.4], '#9C958A', { r: [0, 0, -29] }),
     ],
     decor: 'city', dust: ['#C8C0B0', '#A8A090', '#E0D8C8'],
-    goals: [{ t: 'dmg', n: 800, pay: 150 }, { t: 'bones', n: 2, pay: 200 }, { t: 'hit', n: 150, pay: 250 }],
+    goals: [{ t: 'dmg', n: 800, pay: 150 }, { t: 'bones', n: 2, pay: 200 }, { t: 'hit', n: 150, pay: 250 }, { t: 'flip', n: 1, pay: 300 }, { t: 'top', n: 80, pay: 400 }, { t: 'dmg', n: 3000, pay: 600 }],
   },
   {
     id: 'megaramp', name: 'Mega Ramp', price: 1500, pay: 1.25, blurb: 'A forty-metre drop-in, a kicker and a very wide gap.',
@@ -101,7 +102,7 @@ export const MAPS = [
     ],
     props: [{ id: 'wall', x: 60, z: 0 }, { id: 'tyres', x: 57, z: 2.5 }, { id: 'car', x: 84, z: -1, yaw: 90 }, { id: 'van', x: 90, z: 1.5, yaw: 90 }],
     decor: 'desert', dust: ['#D8B880', '#C09A60', '#E8D0A0'],
-    goals: [{ t: 'dmg', n: 2500, pay: 400 }, { t: 'head', n: 500, pay: 400 }, { t: 'bones', n: 3, pay: 500 }],
+    goals: [{ t: 'dmg', n: 2500, pay: 400 }, { t: 'head', n: 500, pay: 400 }, { t: 'bones', n: 3, pay: 500 }, { t: 'air', n: 3, pay: 600 }, { t: 'hit', n: 2000, pay: 700 }, { t: 'dmg', n: 7000, pay: 900 }],
   },
   {
     id: 'quarry', name: 'Quarry Cliffs', price: 4000, pay: 1.5, blurb: 'A forty-metre rock face with ledges to bounce off.',
@@ -120,10 +121,10 @@ export const MAPS = [
       { id: 'van', x: 58, z: 1, yaw: 70 }, { id: 'rock', x: 45, z: 5 },
     ],
     decor: 'quarry', dust: ['#B0A898', '#8A8478', '#D0C8B8'],
-    goals: [{ t: 'dmg', n: 5000, pay: 700 }, { t: 'hit', n: 600, pay: 600 }, { t: 'bones', n: 4, pay: 800 }],
+    goals: [{ t: 'dmg', n: 5000, pay: 700 }, { t: 'hit', n: 600, pay: 600 }, { t: 'bones', n: 4, pay: 800 }, { t: 'top', n: 110, pay: 900 }, { t: 'air', n: 3.5, pay: 900 }, { t: 'dmg', n: 9000, pay: 1400 }],
   },
   {
-    id: 'rush', name: 'Rush Hour', price: 7000, pay: 1.75, blurb: 'A steep street, parked cars, and a bus that never stops.',
+    id: 'rush', name: 'Rush Hour', price: 7000, pay: 3, blurb: 'A steep street, parked cars, and a bus that never stops.',
     sky: ['#F4B27A', '#FBE6CE'], fog: ['#F2D8BE', 50, 170], ground: '#6E7A5A',
     start: [-8, 25, 0], tilt: 0, focus: [30, 10, 0], view: [30, 26, 46],
     statics: [
@@ -144,10 +145,10 @@ export const MAPS = [
       { id: 'car', x: 58, z: 4.6 }, { id: 'bus', x: 86, z: 0, yaw: 90 }, { id: 'car', x: 86, z: -9, yaw: 90 }, { id: 'car', x: 86, z: 9, yaw: 90 },
     ],
     decor: 'street', dust: ['#7A7A80', '#5A5A60', '#A0A0A8'],
-    goals: [{ t: 'dmg', n: 4000, pay: 700 }, { t: 'hit', n: 800, pay: 800 }, { t: 'head', n: 1000, pay: 700 }],
+    goals: [{ t: 'dmg', n: 4000, pay: 700 }, { t: 'hit', n: 800, pay: 800 }, { t: 'head', n: 1000, pay: 700 }, { t: 'top', n: 85, pay: 900 }, { t: 'flip', n: 1, pay: 1000 }, { t: 'dmg', n: 7000, pay: 1500 }],
   },
   {
-    id: 'site', name: 'Construction Site', price: 12000, pay: 2.25, blurb: 'Hard hats required. Not provided.',
+    id: 'site', name: 'Construction Site', price: 12000, pay: 3.25, blurb: 'Hard hats required. Not provided.',
     sky: ['#8FB8DE', '#DCEAF4'], fog: ['#D4E2EC', 45, 150], ground: '#A88A62',
     start: [-6, 14, 0], tilt: 0, focus: [14, 5, 0], view: [12, 18, 38],
     statics: [
@@ -168,10 +169,10 @@ export const MAPS = [
       { id: 'ball', x: 31, z: 0, yaw: 0 }, { id: 'barrel', x: 44, z: 2 }, { id: 'barrel', x: 44, z: -1 }, { id: 'tnt', x: 34, z: 0, y: -4 },
     ],
     decor: 'site', dust: ['#A07850', '#806040', '#C09870'],
-    goals: [{ t: 'tnt', n: 1, pay: 500 }, { t: 'dmg', n: 5000, pay: 900 }, { t: 'bones', n: 4, pay: 1000 }],
+    goals: [{ t: 'tnt', n: 1, pay: 500 }, { t: 'dmg', n: 5000, pay: 900 }, { t: 'bones', n: 4, pay: 1000 }, { t: 'hit', n: 2200, pay: 1200 }, { t: 'tnt', n: 3, pay: 1400 }, { t: 'dmg', n: 9000, pay: 1800 }],
   },
   {
-    id: 'ski', name: 'Ski Jump', price: 18000, pay: 3, blurb: 'Sixty metres of in-run. Nobody said anything about skis.',
+    id: 'ski', name: 'Ski Jump', price: 18000, pay: 3.5, blurb: 'Sixty metres of in-run. Nobody said anything about skis.',
     sky: ['#3F8FE0', '#CFE4F8'], fog: ['#D6E6F4', 90, 300], ground: '#C8D6E2',
     start: [-6, 62.5, 0], tilt: 0, focus: [68, 26, 0], view: [60, 72, 122],
     statics: [
@@ -188,10 +189,10 @@ export const MAPS = [
       { id: 'wall', x: 138, z: 0 }, { id: 'car', x: 150, z: -2, yaw: 90 }, { id: 'barrel', x: 157, z: 3 }, { id: 'van', x: 158, z: -6, yaw: 0 },
     ],
     decor: 'snow', dust: ['#FFFFFF', '#E4ECF4', '#CAD6E2'],
-    goals: [{ t: 'dmg', n: 8000, pay: 1200 }, { t: 'hit', n: 1000, pay: 1000 }, { t: 'head', n: 1500, pay: 1000 }],
+    goals: [{ t: 'dmg', n: 8000, pay: 1200 }, { t: 'hit', n: 1000, pay: 1000 }, { t: 'head', n: 1500, pay: 1000 }, { t: 'top', n: 125, pay: 1600 }, { t: 'air', n: 3, pay: 1600 }, { t: 'dmg', n: 13000, pay: 2500 }],
   },
   {
-    id: 'pinball', name: 'Pinball Table', price: 28000, pay: 3, blurb: 'You are the ball. Steer for the bumpers.',
+    id: 'pinball', name: 'Pinball Table', price: 28000, pay: 3.75, blurb: 'You are the ball. Steer for the bumpers.',
     sky: ['#1B1238', '#6A2C78'], fog: ['#4A2460', 70, 240], ground: '#2A1C44',
     cam: 1.9, start: [-6, 26, 0], tilt: 0, focus: [30, 12, 0], view: [22, 46, 50],
     statics: [
@@ -208,10 +209,10 @@ export const MAPS = [
       { id: 'pins', x: 66, z: 0 }, { id: 'tnt', x: 72, z: -2.5 }, { id: 'tnt', x: 72, z: 2.5 }, { id: 'glass', x: 77, z: 0 },
     ],
     decor: 'arcade', dust: ['#FFE27A', '#E0387A', '#38B8E0'],
-    goals: [{ t: 'dmg', n: 8000, pay: 2000 }, { t: 'tnt', n: 2, pay: 1500 }, { t: 'bones', n: 4, pay: 1500 }],
+    goals: [{ t: 'dmg', n: 8000, pay: 2000 }, { t: 'tnt', n: 2, pay: 1500 }, { t: 'bones', n: 4, pay: 1500 }, { t: 'head', n: 2500, pay: 2200 }, { t: 'top', n: 100, pay: 2200 }, { t: 'dmg', n: 14000, pay: 3500 }],
   },
   {
-    id: 'kitchen', name: 'Giant Kitchen', price: 40000, pay: 3.5, blurb: 'Buckle is the size of a teaspoon. The floor is a long way down.',
+    id: 'kitchen', name: 'Giant Kitchen', price: 40000, pay: 6, blurb: 'Buckle is the size of a teaspoon. The floor is a long way down.',
     sky: ['#F6E3B4', '#FFF6DC'], fog: ['#FBEBC4', 90, 280], ground: '#E9DFC8',
     cam: 1.3, start: [-6, 34, 0], tilt: 0, focus: [42, 14, 0], view: [36, 46, 74],
     statics: [
@@ -219,7 +220,7 @@ export const MAPS = [
       ...BOARD, S([8, 9, 0], [4, 18, 7], '#E0533A'), S([8, 12, 3.55], [3, 5, 0.12], '#FFD93B'),                    // a cereal box props the board up
       slab(TOP[0] - 0.1, TOP[1], 68, TOP[1], 18, '#F4F0E6', { t: 1, fr: 0.12, place: true }),                      // the worktop
       S([(TOP[0] + 67) / 2, (TOP[1] - 1) / 2, 0], [67 - TOP[0], TOP[1] - 1, 16.4], '#5FA8A0'),                     // and the units under it
-      S([33, TOP[1] + 0.12, 0], [8, 0.24, 6], '#FFE98A', { fr: 0.01, place: true }),                               // melted butter
+      S([33, TOP[1] - 0.09, 0], [8, 0.24, 6], '#FFE98A', { fr: 0.01, place: true }),                               // melted butter
       ...jelly(41, 3.4, '#D6203C', '#FF5A6E'), ...jelly(46, -3.6, '#3FA84A', '#7ADB6A'), ...jelly(52, 3.8, '#E88A1E', '#FFC04A'),
       S([56, TOP[1] + 2, -5], [6, 4, 3.4], '#C6CED6'), S([56, TOP[1] + 4.05, -5], [4.6, 0.12, 0.6], '#2A2A33'),    // the toaster
       slab(63, TOP[1], 68, TOP[1] + 1.7, 5, '#8A93A0', { t: 0.3, fr: 0.05, place: true }),                         // a spatula to fly off
@@ -232,13 +233,14 @@ export const MAPS = [
       { id: 'glass', x: 86, z: 0 }, { id: 'mug', x: 97, z: 2 }, { id: 'mug', x: 97, z: -2 },
     ],
     decor: 'kitchen', dust: ['#FFFFFF', '#FFE98A', '#D6203C'],
-    goals: [{ t: 'dmg', n: 9000, pay: 2500 }, { t: 'head', n: 2500, pay: 2000 }, { t: 'bones', n: 4, pay: 2000 }],
+    goals: [{ t: 'dmg', n: 9000, pay: 2500 }, { t: 'head', n: 2500, pay: 2000 }, { t: 'bones', n: 4, pay: 2000 }, { t: 'air', n: 3.5, pay: 2800 }, { t: 'top', n: 95, pay: 2800 }, { t: 'dmg', n: 15000, pay: 4500 }],
   },
 ];
 // what each goal asks for, for the screens
 export function goalText(g) {
   const n = g.n.toLocaleString('en-US');
   return { dmg: `Deal ${n} damage in one run`, bones: g.n >= 4 ? 'Break every bone' : `Break ${n} bones in one run`, hit: `Land a single hit of ${n}`,
-    head: `${n} damage to the head`, tnt: g.n > 1 ? `Set off ${n} TNT crates in one run` : 'Set off a TNT crate' }[g.t];
+    head: `${n} damage to the head`, tnt: g.n > 1 ? `Set off ${n} TNT crates in one run` : 'Set off a TNT crate',
+    air: `Stay in the air for ${n} seconds`, flip: g.n > 1 ? `Flip ${n} times in one jump` : 'Do a flip', top: `Reach ${n} km/h` }[g.t];
 }
 export const mapById = (id) => MAPS.find((m) => m.id === id) || MAPS[0];

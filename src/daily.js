@@ -8,12 +8,12 @@ import { VEHICLES } from './vehicles.js';
 const PASSIVE = {
   stairs: { cart: 1312, bin: 1712, bike: 1610, chair: 1350, kart: 1751, sofa: 985, tub: 1577, rocket: 4245, cannon: 2115 },
   megaramp: { cart: 2656, bin: 3238, bike: 3198, chair: 2107, kart: 3681, sofa: 2971, tub: 2532, rocket: 5849, cannon: 6596 },
-  quarry: { cart: 5690, bin: 6809, bike: 6234, chair: 5792, kart: 3500, sofa: 7702, tub: 5664, rocket: 9235, cannon: 6362 },
-  rush: { cart: 2457, bin: 3119, bike: 3283, chair: 2182, kart: 3901, sofa: 2258, tub: 2000, rocket: 8669, cannon: 1441 },
+  quarry: { cart: 5690, bin: 6809, bike: 6234, chair: 5792, kart: 2677, sofa: 7702, tub: 5664, rocket: 9235, cannon: 6362 },
+  rush: { cart: 2457, bin: 3119, bike: 3283, chair: 2182, kart: 3901, sofa: 2258, tub: 2855, rocket: 8669, cannon: 1441 },
   site: { cart: 3974, bin: 4025, bike: 3848, chair: 3241, kart: 3485, sofa: 2182, tub: 2200, rocket: 2377, cannon: 4442 },
-  pinball: { cart: 8000, bin: 5000, bike: 5500, chair: 7000, kart: 5000, sofa: 7000, tub: 7000, rocket: 6000, cannon: 8500 },
-  kitchen: { cart: 4583, bin: 4000, bike: 6307, chair: 5636, kart: 3500, sofa: 6093, tub: 3869, rocket: 7792, cannon: 4050 },
-  ski: { cart: 3588, bin: 5500, bike: 4500, chair: 2942, kart: 4679, sofa: 4500, tub: 5000, rocket: 9140, cannon: 6000 },
+  pinball: { cart: 9517, bin: 1608, bike: 6938, chair: 9564, kart: 7277, sofa: 9154, tub: 8512, rocket: 4222, cannon: 10509 },
+  kitchen: { cart: 4094, bin: 944, bike: 4937, chair: 3512, kart: 1660, sofa: 1966, tub: 4267, rocket: 7792, cannon: 4055 },
+  ski: { cart: 3588, bin: 6992, bike: 5397, chair: 2942, kart: 4679, sofa: 3455, tub: 5517, rocket: 9140, cannon: 8826 },
 };
 export function dayKey(d = new Date()) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 function hash(s) { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822507); return (h ^ (h >>> 13)) >>> 0; }
@@ -21,7 +21,7 @@ function hash(s) { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.ch
 export function dailyFor(day) {
   const h = hash('brakes ' + day), map = MAPS[h % MAPS.length], v = VEHICLES[(h >>> 8) % VEHICLES.length];
   const passive = PASSIVE[map.id]?.[v.id] ?? 2000;
-  return { day, map: map.id, vehicle: v.id, mapName: map.name, vehicleName: v.name, target: Math.ceil(Math.min(12000, passive * 1.35) / 100) * 100 };
+  return { day, map: map.id, vehicle: v.id, mapName: map.name, vehicleName: v.name, target: Math.ceil(Math.max(1500, Math.min(12000, passive * 1.35)) / 100) * 100 };
 }
 // days in a row including today if it is done, else up to yesterday
 export function streak(sv, today) {

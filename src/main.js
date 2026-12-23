@@ -6,7 +6,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { World, rot } from './physics.js';
 import { Rider, RIDER_BODY, PARTS } from './rider.js';
 import { Vehicle, VEHICLES, vehicleById, VEHICLE_BODY } from './vehicles.js';
-import { PROPS, propById, spawnProp, updateProp, removeProp } from './props.js';
+import { PROPS, propById, spawnProp, updateProp, removeProp, zonePush } from './props.js';
 import { MAPS, mapById, goalText } from './maps.js';
 import { dailyFor, dailyPay, dayKey, streak } from './daily.js';
 import { sceneThumb } from './thumbs.js';
@@ -342,6 +342,7 @@ function onHit(i, sp, kind, other) {
     // light things hurt less: scale by how heavy the other object is next to this body part
     const wo = kind === 'box' ? world.w[other.ids[0]] / 8 : kind === 'sphere' ? world.w[other] : 0;
     if (wo > 0) { const mo = 1 / wo, mi = 1 / world.w[i]; sp *= mo / (mo + mi); }
+    if (kind === 'static' && other.sharp) sp = 4 + Math.max(0, sp - 4) * Math.pow(other.sharp, 2 / 3);   // spikes: damage goes by speed^1.5
     sp = Math.min(sp, 34);   // a safety cap: nothing in the game should hit harder than this
     const h = rider.hit(i, sp, G.t);
     if (h) { G.frameHits.push({ ...h, i, kind, other }); if (h.dmg > 45 && vehicle.attached) G.eject = true; }
@@ -372,7 +373,7 @@ function launch() {
     for (const i of rider.ids) world.setVel(i, Math.cos(a) * v, Math.sin(a) * v, 0);
     G.shake = 0.8; audio.boom();
   } else for (const i of [...vehicle.ids, ...rider.ids]) world.setVel(i, vx, vy, 0);
-  G.state = 'run'; G.juice = STEER_TIME; G.air = 0; G.spin = 0; G.ang = null; G.tricks = []; G.bump = null; G.bumpT = 0; drag.x = drag.y = 0; G.eject = false; G.vPrev = null; REC.frames = []; G.t = 0; G.still = 0; G.idle = 0; G.hitAt = 0; G.slowAt = -9; G.hits = []; G.best = 0; G.slow = 0; G.timeScale = 1; G.camPos = null; G.camV = null;
+  G.state = 'run'; G.juice = STEER_TIME; G.air = 0; G.spin = 0; G.ang = null; G.tricks = []; G.maxAir = 0; G.maxFlips = 0; G.top = 0; G.bump = null; G.bumpT = 0; drag.x = drag.y = 0; G.eject = false; G.vPrev = null; REC.frames = []; G.t = 0; G.still = 0; G.idle = 0; G.hitAt = 0; G.slowAt = -9; G.hits = []; G.best = 0; G.slow = 0; G.timeScale = 1; G.camPos = null; G.camV = null;
   ui.showRun();
   audio.whoosh();
   platform.gameplayStart();
@@ -390,7 +391,7 @@ function finishRun() {
   const prevBest = save.best[map.id] || 0;
   // goals: each pays once
   const D = G.daily, done = D ? [] : save.goals[map.id] || (save.goals[map.id] = []);
-  const got = { dmg: total, bones, hit: Math.round(G.best), head: Math.round(rider.dmg.head), tnt: G.tnt || 0 };
+  const got = { dmg: total, bones, hit: Math.round(G.best), head: Math.round(rider.dmg.head), tnt: G.tnt || 0, air: G.maxAir, flip: G.maxFlips, top: G.top };
   const newGoals = [];
   if (!D) (map.goals || []).forEach((g, k) => { if (!done[k] && got[g.t] >= g.n) { done[k] = true; newGoals.push({ text: goalText(g), pay: g.pay }); } });
   const trickCoins = G.tricks.reduce((a, t) => a + t.coins, 0);
@@ -521,6 +522,16 @@ function processHits() {
 
 // one fixed step of the run
 const vNow = [0, 0, 0];
+// the ride has crashed but Buckle hasn't yet: he keeps the speed he had, over the handlebars
+function carryOn(was, now) {
+  const sp = Math.hypot(...was);
+  if (sp < 3 || Math.hypot(...now) > sp) return;   // it was thrown, not stopped
+  let m = 0; const v = [0, 0, 0], one = [0, 0, 0];
+  for (const i of rider.ids) { const k = 1 / world.w[i]; world.vel(i, one); m += k; for (let a = 0; a < 3; a++) v[a] += one[a] * k; }
+  const along = (v[0] * was[0] + v[1] * was[1] + v[2] * was[2]) / m / sp, add = sp * 0.92 - along;
+  if (add <= 0) return;
+  for (const i of rider.ids) world.addVel(i, was[0] / sp * add, was[1] / sp * add + 1.6, was[2] / sp * add);
+}
 function simStep(step) {
   snapshotPrev();
   steerRider(step);
@@ -528,13 +539,14 @@ function simStep(step) {
   world.step(step);
   vehicle.checkAttached();
   fireBumper();
+  zones(step);
   trackTricks(step);
   // a sudden stop (or a sudden kick) throws the rider off, whatever the vehicle hit
   if (vehicle.attached) {
     world.boxVel(vehicle.box, vNow);
-    if (G.vPrev && G.t > 0.25) {
+    if (G.vPrev && G.t > 0.05) {
       const dv = Math.hypot(vNow[0] - G.vPrev[0], vNow[1] - G.vPrev[1], vNow[2] - G.vPrev[2]);
-      if (dv > 5 * G.timeScale) G.eject = true;
+      if (dv > 5 * G.timeScale) { G.eject = true; if (!G.bump) carryOn(G.vPrev, vNow); }
     }
     G.vPrev = [...vNow];
   }
@@ -602,9 +614,27 @@ function trackTricks(step) {
 function landTrick() {
   const flips = Math.floor((Math.abs(G.spin) + 0.5) / (2 * Math.PI));   // a hair short still counts
   const add = (name, coins) => { G.tricks.push({ name, coins: Math.round(coins * map.pay) }); ui.banner(`${name} +${Math.round(coins * map.pay)}`, 'trick'); audio.coin(1); };
+  G.maxAir = Math.max(G.maxAir, G.air); if (G.air > 0.4) G.maxFlips = Math.max(G.maxFlips, flips);
   if (G.air >= 1) add(`${G.air.toFixed(1)}s air`, 30 * Math.min(5, G.air));
   if (G.air > 0.4 && flips > 0) add(flips === 1 ? 'Flip' : `${flips}x flip`, 50 * Math.min(6, flips));
   G.air = 0; G.spin = 0; G.ang = null;
+}
+// boost pads, springs, fans and magnets
+const vTop = [0, 0, 0];
+function zones(step) {
+  const p = riderPos();
+  // on a ride, a pad acts where the wheels are
+  const q = vehicle.attached ? [vehicle.box.c[0], vehicle.box.c[1] - vehicle.box.h[1] + 0.1, vehicle.box.c[2]] : p;
+  for (const P of props) {
+    if (!P.zone) continue;
+    const dv = zonePush(P, P.def.once ? q : p, G.t, step);
+    if (!dv) continue;
+    for (const i of rider.ids) world.addVel(i, dv[0], dv[1], dv[2]);
+    if (vehicle.attached) { for (const i of vehicle.ids) world.addVel(i, dv[0], dv[1], dv[2]); G.vPrev = null; }   // a shove, not a crash: stay on
+    if (P.def.once) { if (P.def.id === 'spring') audio.boing(); else audio.whoosh(); spray(q[0], q[1], q[2], 10, 4, ['#FFD21F', '#FFFFFF'], 0.09); }
+  }
+  const v = world.vel(rider.id.pelvis, vTop);
+  G.top = Math.max(G.top, Math.hypot(v[0], v[1], v[2]) * 3.6);
 }
 // a bumper punches Buckle straight away from it at a fixed speed, off his ride if need be
 function fireBumper() {

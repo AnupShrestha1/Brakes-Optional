@@ -36,6 +36,9 @@ function bodySvg(dmg, broken) {
 }
 const LOGO = `<h1 class="logo" aria-label="Brakes Optional"><span>Brakes<i class="tick"></i></span><span><svg viewBox="0 0 24 24" aria-hidden="true">${MARK}</svg>ptional</span><em>no thanks</em></h1>`;
 
+// three goals at a time: what's still to do first, topped up with finished ones
+const showGoals = (gs) => [...gs.filter((g) => !g.done), ...gs.filter((g) => g.done).reverse()].slice(0, 3);
+const goalCount = (gs) => gs.length > 3 ? `<span class="goalcount">${gs.filter((g) => g.done).length} of ${gs.length} done</span>` : '';
 export class UI {
   constructor(cbs) {
     this.cbs = cbs;
@@ -80,7 +83,7 @@ export class UI {
         <button class="btn sm" data-a="shop">Shop</button>
       </div>
       <div class="dock">
-        <div class="goals">${this.cbs.goals().map((g) => `<span class="goal ${g.done ? 'done' : ''}"><i class="tick"></i>${esc(g.text)}${g.done ? '' : ` <b>${COIN}${fmt(g.pay)}</b>`}</span>`).join('')}</div>
+        <div class="goals">${showGoals(this.cbs.goals()).map((g) => `<span class="goal ${g.done ? 'done' : ''}"><i class="tick"></i>${esc(g.text)}${g.done ? '' : ` <b>${COIN}${fmt(g.pay)}</b>`}</span>`).join('')}${goalCount(this.cbs.goals())}</div>
         <div class="row"><span class="lbl">Riding</span><div class="items">${ownedV.map((v) => `<button class="item ${st.vehicle === v.id ? 'sel' : ''}" data-v="${v.id}" title="${esc(v.name)}"><img alt="" src="${thumb('vehicle', v)}"><span>${esc(v.name)}</span></button>`).join('')}</div></div>
         <div class="row"><span class="lbl">Hitting <b class="slots">${st.props.length}/${this.cbs.upg('slots')}</b></span><div class="items">
           <button class="item tool ${tool.id === 'erase' ? 'sel' : ''}" data-p="erase"><i>✕</i><span>Remove</span></button>
@@ -201,7 +204,7 @@ export class UI {
           ${maxed ? '<span class="stamp blue">Maxed</span>' : `<button class="btn buy ${save.coins < price ? 'poor' : ''}" data-u="${k}">${COIN}${fmt(price)}</button>`}</div>`;
       }).join('');
     } else {
-      const list = { maps: MAPS, vehicles: VEHICLES, props: PROPS.filter((p) => !p.hidden), outfits: OUTFITS }[tab], kind = tab.slice(0, -1);
+      const list = { maps: MAPS, vehicles: VEHICLES, props: PROPS.filter((p) => !p.hidden).sort((a, b) => a.price - b.price), outfits: OUTFITS }[tab], kind = tab.slice(0, -1);
       cards = list.map((it) => {
         const own = save.own[tab].includes(it.id);
         return `<div class="card ${own ? 'got' : ''}">${kind !== 'map' ? `<img alt="" src="${thumb(kind, it)}">` : `<img class="mapchip" alt="" src="${this.cbs.mapThumb(it)}">`}

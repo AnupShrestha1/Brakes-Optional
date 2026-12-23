@@ -78,6 +78,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   -webkit-mask: radial-gradient(circle at 50% 0, #0000 5px, #000 5.6px) 50% 0 / 20px 100% repeat-x; mask: radial-gradient(circle at 50% 0, #0000 5px, #000 5.6px) 50% 0 / 20px 100% repeat-x; }
 .goals { grid-column: 1 / -1; display: flex; gap: 4px 20px; flex-wrap: wrap; padding-bottom: 8px; border-bottom: 2px solid var(--ink); }
 .goal { display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 600; }
+.goalcount { margin-left: auto; font-family: Kalam, cursive; font-size: 15px; color: var(--pen); }
 .goal b { display: inline-flex; align-items: center; font-weight: 800; }
 .row { grid-column: 1; display: flex; align-items: center; gap: 10px; min-width: 0; }
 .lbl { width: 62px; flex: none; font-weight: 700; font-size: 14px; display: grid; }
