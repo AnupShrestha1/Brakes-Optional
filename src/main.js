@@ -427,6 +427,8 @@ function onHit(i, sp, kind, other) {
   // knock a TNT crate hard enough and it goes off (after this substep)
   if (kind === 'box' && other.data && other.data.tnt && sp > 3.5 && G.state === 'run') G.pendingBoom = other.data;
   if (world.body[i] >= 100 && sp > 5 && G.state === 'run') { const P = props.find((q) => q.tnt && q.boxes[0].ids.includes(i)); if (P) G.pendingBoom = P; }
+  // jumped off with the ride about to smash: that's the way to do it
+  if (sp > 7 && G.state === 'run' && G.t > G.bailAt && G.t - G.bailAt < 0.5 && (world.body[i] === VEHICLE_BODY || (kind === 'box' && other.body === VEHICLE_BODY))) { G.bailAt = -9; G.nick = true; }
   // the vehicle slamming into something throws the rider off
   // at once, not at the end of the step: otherwise the straps bring the rider to a gentle stop with the vehicle
   if ((world.body[i] === VEHICLE_BODY || (kind === 'box' && other.body === VEHICLE_BODY)) && sp > 8.5 && G.t > 0.25 && vehicle.attached) { vehicle.eject(); audio.whoosh(); }
@@ -449,6 +451,7 @@ function launch() {
     for (const i of rider.ids) world.setVel(i, Math.cos(a) * v, Math.sin(a) * v, 0);
     G.shake = 0.8; audio.boom();
   } else for (const i of [...vehicle.ids, ...rider.ids]) world.setVel(i, vx, vy, 0);
+  G.bailAt = -9; G.nick = false;
   for (const P of props) if (P.drive) { P.drive.z = P.drive.z0; P.drive.honk = -9; }   // every run meets the same traffic
   G.state = 'run'; G.juice = STEER_TIME; G.air = 0; G.spin = 0; G.ang = null; G.tricks = []; G.maxAir = 0; G.maxFlips = 0; G.airSum = 0; G.flipSum = 0; G.top = 0; G.bump = null; G.bumpT = 0; drag.x = drag.y = 0; G.eject = false; G.vPrev = null; REC.frames = []; G.t = 0; G.still = 0; G.idle = 0; G.hitAt = 0; G.slowAt = -9; G.hits = []; G.best = 0; G.slow = 0; G.timeScale = 1; G.camPos = null; G.camV = null;
   ui.showRun();
@@ -662,6 +665,7 @@ function simStep(step) {
   if (G.eject || (vehicle.attached && vehicle.box.R[4] < -0.1)) { G.eject = false; if (vehicle.attached) { vehicle.eject(); audio.whoosh(); } }
   const rp = riderPos(); for (const P of props) if (updateProp(P, world, step, rp) || G.pendingBoom === P) explode(P);
   G.t += step;
+  if (G.nick) { G.nick = false; const c = Math.round(120 * map.pay); G.tricks.push({ name: 'Last-second bail', coins: c }); ui.banner(`Last-second bail +${c}`, 'trick'); audio.coin(2); }
   processHits();
   recordFrame();
 }
@@ -787,7 +791,7 @@ function fireBumper() {
 }
 function bail() {
   if (G.state !== 'run' || !vehicle.attached || G.t < 0.1) return;
-  vehicle.eject(); audio.whoosh();
+  vehicle.eject(); audio.whoosh(); G.bailAt = G.t;
   const up = vehicle.def.fling || 6;
   for (const i of rider.ids) world.addVel(i, 2, up, 0);
   if (vehicle.def.fling) { const c = vehicle.box.c; audio.boom(); spray(c[0], c[1] + 0.4, c[2], 24, 6, ['#FFD21F', '#F28A2E', '#FFFFFF'], 0.12); }

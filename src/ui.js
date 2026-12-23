@@ -114,7 +114,7 @@ export class UI {
 
   showRun() {
     this.set(`<div class="dmg"><small>Damage</small><b>0</b></div><div class="hurt">${bodySvg({ head: 0, torso: 0, armL: 0, armR: 0, legL: 0, legR: 0 }, {})}</div><div class="runbtns"><button class="btn sm" data-a="retry">Again</button><button class="btn sm" data-a="skip">Skip</button></div><div class="banners"></div>
-      <button class="btn big go bail" data-a="bail">Bail! <kbd>Space</kbd></button>${this.cbs.save.stats.runs < 3 ? `<p class="scribble tip">${matchMedia('(pointer: coarse)').matches ? 'Drag' : 'Arrow keys'} to turn. Jump off when it counts!</p>` : ''}
+      <button class="btn big go bail" data-a="bail">Bail! <kbd>Space</kbd></button>${this.cbs.save.stats.runs < 3 ? `<p class="scribble tip">${matchMedia('(pointer: coarse)').matches ? 'Drag' : 'Arrow keys'} to turn. Jump off just before it hits!</p>` : ''}
       <div class="steer" hidden><span>${matchMedia('(pointer: coarse)').matches ? 'Drag to steer' : 'Steer: arrow keys or drag'}</span><div class="bar"><i></i></div></div>`, 'screen run-screen');
     this.dmgEl = $('.dmg b', this.el);
     this.bailEl = $('.bail', this.el); this.steerEl = $('.steer', this.el);
