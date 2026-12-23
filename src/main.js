@@ -8,6 +8,7 @@ import { Rider, RIDER_BODY, PARTS } from './rider.js';
 import { Vehicle, VEHICLES, vehicleById, VEHICLE_BODY } from './vehicles.js';
 import { PROPS, propById, spawnProp, updateProp, removeProp, zonePush } from './props.js';
 import { MAPS, mapById, goalText } from './maps.js';
+import { collect } from './milestones.js';
 import { dailyFor, dailyPay, dayKey, streak } from './daily.js';
 import { sceneThumb } from './thumbs.js';
 import { audio } from './audio.js';
@@ -30,6 +31,7 @@ const UPGRADES = {
 function loadSave() {
   let s = null;
   try { s = JSON.parse(platform.load(SAVE_KEY) || 'null'); } catch { s = null; }
+  if (TEST && new URLSearchParams(location.search).has('fresh')) s = null;   // ?test&fresh: play as someone new
   if (!s || typeof s !== 'object') s = {};
   s.coins = Number.isFinite(s.coins) ? s.coins : 0;
   s.own = Object.assign({ maps: ['stairs'], vehicles: ['cart'], props: ['crate', 'cone'], outfits: ['jumpsuit'] }, s.own || {});
@@ -43,6 +45,7 @@ function loadSave() {
   s.stats = Object.assign({ runs: 0, damage: 0, bestHit: 0, bones: 0, coins: 0 }, s.stats || {});
   s.setups = s.setups || {};
   s.goals = s.goals && typeof s.goals === 'object' ? s.goals : {};
+  s.miles = s.miles && typeof s.miles === 'object' ? s.miles : {};   // milestone steps already paid
   s.daily = s.daily && typeof s.daily === 'object' ? s.daily : {};   // {day, streak} of the last one beaten
   s.map = mapById(s.map).id;
   s.sound = s.sound !== false; s.music = s.music !== false;
@@ -56,7 +59,7 @@ const upg = (k) => UPGRADES[k].levels[save.upg[k]];
 const mapNow = () => (G.daily ? G.daily.map : save.map);
 function setupFor(mapId) {
   if (G.daily) { G.daily.st.props = G.daily.st.props.filter((p) => save.own.props.includes(p.id)); return G.daily.st; }
-  const st = save.setups[mapId] || (save.setups[mapId] = { vehicle: 'cart', props: [], power: 0.6 });
+  const st = save.setups[mapId] || (save.setups[mapId] = { vehicle: (save.setups[save.last] || {}).vehicle || 'cart', props: [], power: (save.setups[save.last] || {}).power || 0.6 });
   if (!save.own.vehicles.includes(st.vehicle)) st.vehicle = 'cart';
   st.props = (st.props || []).filter((p) => save.own.props.includes(p.id) && propById(p.id));
   return st;
@@ -396,7 +399,7 @@ function launch() {
     for (const i of rider.ids) world.setVel(i, Math.cos(a) * v, Math.sin(a) * v, 0);
     G.shake = 0.8; audio.boom();
   } else for (const i of [...vehicle.ids, ...rider.ids]) world.setVel(i, vx, vy, 0);
-  G.state = 'run'; G.juice = STEER_TIME; G.air = 0; G.spin = 0; G.ang = null; G.tricks = []; G.maxAir = 0; G.maxFlips = 0; G.top = 0; G.bump = null; G.bumpT = 0; drag.x = drag.y = 0; G.eject = false; G.vPrev = null; REC.frames = []; G.t = 0; G.still = 0; G.idle = 0; G.hitAt = 0; G.slowAt = -9; G.hits = []; G.best = 0; G.slow = 0; G.timeScale = 1; G.camPos = null; G.camV = null;
+  G.state = 'run'; G.juice = STEER_TIME; G.air = 0; G.spin = 0; G.ang = null; G.tricks = []; G.maxAir = 0; G.maxFlips = 0; G.airSum = 0; G.flipSum = 0; G.top = 0; G.bump = null; G.bumpT = 0; drag.x = drag.y = 0; G.eject = false; G.vPrev = null; REC.frames = []; G.t = 0; G.still = 0; G.idle = 0; G.hitAt = 0; G.slowAt = -9; G.hits = []; G.best = 0; G.slow = 0; G.timeScale = 1; G.camPos = null; G.camV = null;
   ui.showRun();
   audio.whoosh();
   platform.gameplayStart();
@@ -430,10 +433,16 @@ function finishRun() {
     }
     daily = { target: D.target, won };
   }
-  const bonus = newGoals.reduce((a, g) => a + g.pay, 0) + trickCoins;
-  save.coins += coins + bonus;
   if (!D) save.best[map.id] = Math.max(prevBest, total);
-  Object.assign(save.stats, { runs: save.stats.runs + 1, damage: save.stats.damage + total, bestHit: Math.max(save.stats.bestHit, Math.round(G.best)), bones: save.stats.bones + bones, coins: save.stats.coins + coins + bonus });
+  Object.assign(save.stats, { runs: save.stats.runs + 1, damage: save.stats.damage + total, bestHit: Math.max(save.stats.bestHit, Math.round(G.best)), bones: save.stats.bones + bones });
+  const s = save.stats;
+  s.tnt = (s.tnt || 0) + (G.tnt || 0); s.air = (s.air || 0) + G.airSum; s.flips = (s.flips || 0) + G.flipSum;
+  if (!D) save.last = map.id;
+  const miles = collect(save);
+  // a long-time player's first claim under the new rules can bring a pile of them: sum those up
+  newGoals.push(...(miles.length > 3 ? [{ text: `${miles.length} milestones reached`, pay: miles.reduce((a, m) => a + m.pay, 0) }] : miles));
+  const bonus = newGoals.reduce((a, g) => a + g.pay, 0) + trickCoins;
+  save.coins += coins + bonus; s.coins += coins + bonus;
   persist();
   if (!D && total > prevBest && prevBest > 0) platform.happytime();
   audio.coin(Math.ceil(coins / 50));
@@ -640,6 +649,7 @@ function trackTricks(step) {
 function landTrick() {
   const flips = Math.floor((Math.abs(G.spin) + 0.5) / (2 * Math.PI));   // a hair short still counts
   const add = (name, coins) => { G.tricks.push({ name, coins: Math.round(coins * map.pay) }); ui.banner(`${name} +${Math.round(coins * map.pay)}`, 'trick'); audio.coin(1); };
+  if (G.air > 0.4) { G.airSum += G.air; G.flipSum += flips; }
   G.maxAir = Math.max(G.maxAir, G.air); if (G.air > 0.4) G.maxFlips = Math.max(G.maxFlips, flips);
   if (G.air >= 1) add(`${G.air.toFixed(1)}s air`, 30 * Math.min(5, G.air));
   if (G.air > 0.4 && flips > 0) add(flips === 1 ? 'Flip' : `${flips}x flip`, 50 * Math.min(6, flips));
@@ -995,7 +1005,14 @@ const ui = new UI({
   buy(kind, id) {
     const list = { maps: MAPS, vehicles: VEHICLES, props: PROPS, outfits: OUTFITS }[kind], item = list.find((x) => x.id === id);
     if (!item || save.own[kind].includes(id) || save.coins < item.price) return false;
-    save.coins -= item.price; save.own[kind].push(id); persist(); audio.buy();
+    save.coins -= item.price; save.own[kind].push(id); audio.buy();
+    // and straight onto it
+    if (!G.daily) {
+      if (kind === 'vehicles') setupFor(save.map).vehicle = id;
+      if (kind === 'maps') this.pickMap(id);
+    }
+    if (kind === 'props') tool.id = id;
+    persist();
     return true;
   },
   buyUpgrade(k) {

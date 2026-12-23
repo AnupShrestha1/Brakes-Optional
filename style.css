@@ -40,7 +40,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .wallet { display: inline-flex; align-items: center; font: 400 18px/1 var(--poster); background: var(--white); border: 2.5px solid var(--ink); border-radius: 5px; padding: 7px 11px; }
 /* a form's tick box; ticked in ballpoint, and never quite inside the lines */
 .tick { position: relative; display: inline-block; flex: none; width: 15px; height: 15px; border: 2px solid var(--ink); background: #fff; }
-:is(.on, .done) > .tick::after { content: ''; position: absolute; left: 3px; top: -8px; width: 8px; height: 17px; border: solid var(--pen); border-width: 0 3.5px 3.5px 0; border-radius: 2px; transform: rotate(38deg) skewY(8deg); }
+:is(.on, .done) > .tick::after, .tick.on::after { content: ''; position: absolute; left: 3px; top: -8px; width: 8px; height: 17px; border: solid var(--pen); border-width: 0 3.5px 3.5px 0; border-radius: 2px; transform: rotate(38deg) skewY(8deg); }
 /* a rubber stamp */
 .stamp { flex: none; font: 400 17px/1 var(--poster); color: var(--red); border: 3px solid currentColor; outline: 1.5px solid currentColor; outline-offset: 2px; border-radius: 4px; padding: 6px 10px; transform: rotate(-5deg); opacity: .88; }
 .stamp.blue { color: var(--pen); }
@@ -178,6 +178,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .buy { display: inline-flex; align-items: center; background: var(--mark); } .buy:hover { background: #FFE066; box-shadow: none; }
 .buy.poor { background: none; border-color: var(--rule); color: #5A6376; }
 .pips { display: flex; gap: 5px; margin: 5px 0; } .pips i { width: 24px; height: 14px; border: 2px solid var(--ink); } .pips i.on { background: var(--pen); }
+.sheet.stats { width: min(620px, 100%); }
+.miles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 26px; padding: 4px 0; }
+.mile { display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; align-items: center; font-size: 13.5px; } .mile > b { font-weight: 800; }
+.mile .boxes { display: flex; gap: 4px; } .mile .bar { grid-column: 1 / -1; height: 9px; border: 2px solid var(--ink); background: #F7FAFC; } .mile .bar i { display: block; height: 100%; background: var(--pen); }
+.mile .boxes, .mile em { justify-self: end; }
+.mile em { display: inline-flex; align-items: center; font-style: normal; font-weight: 800; }
+@media (max-width: 560px) { .miles { grid-template-columns: 1fr; gap: 9px; } }
 .srow { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1.5px solid var(--rule); padding: 5px 0; } .srow b { font: 700 23px/1.1 var(--hand); color: var(--pen); }
 
 /* notes to a new player, in the same ballpoint */

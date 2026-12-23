@@ -1,6 +1,7 @@
 // Screens and HUD, as HTML over the canvas: title, setup (vehicle, props, power, launch), the run's damage
 // counter and pop-ups, results, the shop and stats.
 
+import { MILESTONES, career } from './milestones.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { thumb } from './thumbs.js';
 
@@ -229,9 +230,15 @@ export class UI {
   nope(b) { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); }
 
   showStats() {
-    const s = this.cbs.save.stats;
-    const rows = [['Runs', fmt(s.runs)], ['Total damage', fmt(s.damage)], ['Biggest single hit', fmt(s.bestHit)], ['Bones broken', fmt(s.bones)], ['Coins earned', fmt(s.coins)]];
-    this.set(`<div class="stats sheet gold"><div class="shead"><h2>Claims history</h2></div>${rows.map(([k, v]) => `<div class="srow"><span>${k}</span><b>${v}</b></div>`).join('')}<div class="btns"><button class="btn" data-a="back">Back</button></div></div>`, 'screen stats-screen');
+    const { save } = this.cbs, s = save.stats, c = career(save);
+    const rows = [['Crashes', fmt(s.runs)], ['Total damage', fmt(s.damage)], ['Coins earned', fmt(s.coins)]];
+    const miles = MILESTONES.map((m) => {
+      const k = save.miles[m.id] || 0, full = k >= m.steps.length, to = m.steps[Math.min(k, m.steps.length - 1)], got = Math.min(c[m.id], to);
+      return `<div class="mile ${full ? 'full' : ''}"><b>${esc(m.name)}</b><span class="boxes">${m.steps.map((_, i) => `<i class="tick ${i < k ? 'on' : ''}"></i>`).join('')}</span>
+        <div class="bar"><i style="width:${Math.round(got / to * 100)}%"></i></div><small>${full ? `${fmt(c[m.id])} ${m.text}` : `${fmt(c[m.id])} of ${fmt(to)} ${m.text}`}</small>${full ? '' : `<em>${COIN}${fmt(m.pays[k])}</em>`}</div>`;
+    }).join('');
+    this.set(`<div class="stats sheet gold"><div class="shead"><h2>Claims history</h2></div>${rows.map(([k, v]) => `<div class="srow"><span>${k}</span><b>${v}</b></div>`).join('')}
+      <div class="miles">${miles}</div><div class="btns"><button class="btn" data-a="back">Back</button></div></div>`, 'screen stats-screen');
     this.bind({ back: () => this.showMenu() });
   }
 
