@@ -45,6 +45,10 @@ export const PROPS = [
   { id: 'bus', name: 'Bus', price: 0, hidden: true, kind: 'box', h: [2.8, 0.9, 0.8], mass: 6000, blurb: '', mesh: busMesh },
   { id: 'girder', name: 'Girder', price: 0, hidden: true, kind: 'box', h: [1.6, 0.12, 0.12], mass: 120, blurb: '',
     mesh(h) { const g = new THREE.Group(); for (const y of [-1, 1]) { const f = mesh(new THREE.BoxGeometry(h[0] * 2, 0.05, h[2] * 2), M('#C8452F')); f.position.y = y * (h[1] - 0.025); g.add(f); } g.add(mesh(new THREE.BoxGeometry(h[0] * 2, h[1] * 2, 0.04), M('#B03A26'))); return g; } },
+  { id: 'mug', name: 'Mug', price: 0, hidden: true, kind: 'box', h: [0.9, 1, 0.9], mass: 260, blurb: '',
+    mesh() { const g = new THREE.Group(), c = M('#3F6FD8'); g.add(mesh(new THREE.CylinderGeometry(0.95, 0.85, 2, 12), c)); const t = mesh(new THREE.CylinderGeometry(0.8, 0.8, 0.06, 12), M('#5A3A22')); t.position.y = 0.98; g.add(t); const s = mesh(new THREE.TorusGeometry(0.5, 0.14, 6, 10), c); s.position.set(-1.1, 0, 0); g.add(s); return g; } },
+  { id: 'can', name: 'Soup Can', price: 0, hidden: true, kind: 'box', h: [0.75, 1.1, 0.75], mass: 160, blurb: '',
+    mesh() { const g = new THREE.Group(); g.add(mesh(new THREE.CylinderGeometry(0.78, 0.78, 2.2, 14), M('#C6CED6'))); const l = mesh(new THREE.CylinderGeometry(0.8, 0.8, 1.5, 14), M('#D6202C')); g.add(l); const b = mesh(new THREE.CylinderGeometry(0.81, 0.81, 0.5, 14), M('#F7FAFC')); g.add(b); return g; } },
   { id: 'rock', name: 'Boulder', price: 0, hidden: true, kind: 'box', h: [0.6, 0.5, 0.55], mass: 700, blurb: '',
     mesh(h) { const m = mesh(new THREE.DodecahedronGeometry(0.62, 0), M('#8C8478')); m.scale.set(h[0] / 0.55, h[1] / 0.55, h[2] / 0.55); return m; } },
 ];

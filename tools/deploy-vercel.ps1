@@ -5,6 +5,11 @@
 #   powershell -ExecutionPolicy Bypass -File tools/deploy-vercel.ps1
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
+# never put a module that doesn't parse live (plain `node --check file.js` lets broken ES modules through)
+foreach ($f in Get-ChildItem (Join-Path $root 'src/*.js')) {
+  cmd /c "node --input-type=module --check < `"$($f.FullName)`""
+  if ($LASTEXITCODE -ne 0) { Write-Output "Not deployed: $($f.Name) has a syntax error"; exit 1 }
+}
 & (Join-Path $PSScriptRoot 'package-crazygames.ps1')
 
 $site = Join-Path $root 'dist/vercel/brakes-optional'

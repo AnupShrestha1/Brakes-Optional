@@ -258,6 +258,25 @@ function decorate(map, g) {
     const back = new THREE.Mesh(new THREE.BoxGeometry(1.5, 14, 18), lam('#4A3A78')); back.position.set(-13, 33, 0); g.add(back);
     for (let i = 0; i < 9; i++) for (const y of [27.5, 39]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.8, 0.8), lam(i % 2 ? '#FFE27A' : '#E0387A')); l.position.set(-12.1, y, -8 + i * 2); g.add(l); }
     for (const [x, h] of [[8, 22], [52, 10]]) for (const z of [-7, 7]) { const l = new THREE.Mesh(new THREE.BoxGeometry(1, h, 1), lam('#8A8F98')); l.position.set(x, h / 2, z); g.add(l); }
+  } else if (map.decor === 'kitchen') {
+    const bx = (x, y, z, w, h, d, c) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lam(c)); m.position.set(x, y, z); g.add(m); return m; };
+    // floor tiles, the back wall with a tiled strip, cupboards over the worktop, a window
+    for (let i = 0; i < 18; i++) for (let j = 0; j < 9; j++) if ((i + j) % 2) bx(-30 + i * 12, -0.02, -34 + j * 12, 12, 0.1, 12, '#B9563F');
+    bx(60, 45, -42, 300, 90, 2, '#F2D58A');
+    for (let i = 0; i < 26; i++) for (let j = 0; j < 3; j++) bx(-18 + i * 6, 23 + j * 6, -40.8, 5.6, 5.6, 0.4, (i * 3 + j) % 4 ? '#FFF8E6' : '#5FA8A0');
+    for (const x of [6, 26, 106, 126]) { bx(x, 54, -36, 19, 22, 10, '#5FA8A0'); bx(x, 54, -30.8, 16.5, 19.5, 0.4, '#7CC0B6'); bx(x + 7, 47, -30.3, 0.8, 4, 0.8, '#E0B040'); }
+    bx(66, 56, -40.8, 44, 30, 0.6, '#FFFFFF'); bx(66, 56, -40.4, 40, 26, 0.6, '#9AD4F2'); bx(66, 56, -40, 1.2, 26, 0.8, '#FFFFFF'); bx(66, 56, -40, 40, 1.2, 0.8, '#FFFFFF');
+    for (const s of [-1, 1]) bx(66 + s * 25, 56, -39.6, 9, 33, 1.4, '#D6426A');
+    // unit doors on the near side
+    for (let i = 0; i < 4; i++) { bx(32 + i * 9.4, 8.6, 8.4, 8.6, 14, 0.3, '#7CC0B6'); bx(35 + i * 9.4, 13, 8.8, 0.6, 2.6, 0.5, '#E0B040'); }
+    // a cat, far too interested
+    const cat = new THREE.Group(), fur = lam('#4A4652'), pale = lam('#F7F3E4'), eye = lam('#B8E04A'), ink = lam('#1B2333');
+    const add = (geo, m, x, y, z, rz = 0, rx = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, 0, rz); cat.add(o); };
+    add(new THREE.CylinderGeometry(4, 6.5, 15, 9), fur, 0, 7.5, 0); add(new THREE.IcosahedronGeometry(5, 1), fur, 0, 17.5, 1);
+    for (const s of [-1, 1]) { add(new THREE.ConeGeometry(1.7, 4, 4), fur, s * 3, 22.6, 1, -s * 0.2); add(new THREE.IcosahedronGeometry(1, 1), eye, s * 1.9, 18.4, 5.1); add(new THREE.BoxGeometry(0.4, 1.4, 0.4), ink, s * 1.9, 18.4, 6); add(new THREE.CylinderGeometry(1.3, 1.6, 8, 7), fur, s * 2.6, 4, 5); add(new THREE.IcosahedronGeometry(1.7, 0), pale, s * 2.6, 0.9, 6); }
+    add(new THREE.IcosahedronGeometry(1.5, 0), pale, 0, 16.4, 5.4); add(new THREE.ConeGeometry(0.5, 0.7, 3), lam('#D6426A'), 0, 17.2, 6.6, Math.PI);
+    add(new THREE.CylinderGeometry(0.9, 1.1, 12, 6), fur, 8, 1.2, 0, Math.PI / 2);
+    cat.position.set(112, 0, -24); cat.rotation.y = -0.5; g.add(cat);
   } else if (map.decor === 'desert') {
     for (let i = 0; i < 26; i++) {
       const x = -20 + rnd() * 160, z = (rnd() < 0.5 ? -1 : 1) * (14 + rnd() * 40);
@@ -412,7 +431,7 @@ function nextUnlock() {
 function runOver(dt) {
   const m = world.motion(rider.ids);
   G.still = m < 0.35 ? G.still + dt : 0;
-  G.idle = m < 2.5 && !vehicle.attached ? G.idle + dt : 0;
+  G.idle = m < (vehicle.attached ? 1 : 2.5) ? G.idle + dt : 0;
   return (G.t > 1.5 && (G.still > 0.6 || (G.idle > 1.2 && G.t - G.hitAt > 1.2))) || G.t > 16 || world.y[rider.id.pelvis] < -15;
 }
 
@@ -497,7 +516,7 @@ function simStep(step) {
 }
 
 // ---------- playing the run: bail off the ride, then steer Buckle through the air ----------
-const STEER_TIME = 3, STEER_ACC = 16, RIDE_ACC = 9;   // seconds of steering in the tank, and how hard it pushes off and on a ride (m/s2)
+const STEER_TIME = 3, STEER_ACC = 16, RIDE_ACC = 12, STEER_MAX = 13;   // seconds of steering in the tank, how hard it pushes Buckle, and how hard it turns a ride (m/s2)
 const keys = new Set(), drag = { x: 0, y: 0 };
 // what the player is asking for: x = screen right, y = away from the camera, length up to 1
 function steerInput() {
@@ -509,13 +528,32 @@ function steerInput() {
 }
 function steerRider(step) {
   const riding = vehicle.attached;
-  if (riding && G.t > 0.1) vehicle.faceTravel(step);
+  if (riding && G.t > 0.1) {
+    vehicle.faceTravel(step);
+    // off the side of the course and onto rough ground: the ride digs in and Buckle carries on without it
+    const c = vehicle.box.c;
+    if (c[1] < 1.6 && Math.abs(c[2]) > 14) { vehicle.eject(); audio.whoosh(); for (const i of vehicle.ids) world.setVel(i, 0, 1, 0); return; }
+  }
   if (!riding && G.juice <= 0) return;
   const [x, y, l] = steerInput();
   if (l < 0.15) return;
   if (!riding) G.juice = Math.max(0, G.juice - step * l);
   // the run camera always looks along (0.66, -0.75) on the ground plane, so screen directions are fixed
-  const dv = (riding ? RIDE_ACC : STEER_ACC) * step, vx = (x * 0.75 + y * 0.66) * dv, vz = (x * 0.66 - y * 0.75) * dv;
+  const dv = (riding ? RIDE_ACC : STEER_ACC) * step;
+  let vx = (x * 0.75 + y * 0.66) * dv, vz = (x * 0.66 - y * 0.75) * dv;
+  if (riding) {
+    // a ride can be turned but not pushed: keep only the sideways part, and the speed it already had
+    const v = world.boxVel(vehicle.box, vNow), sp = Math.hypot(v[0], v[2]);
+    if (sp < 1.5) return;
+    const hx = v[0] / sp, hz = v[2] / sp, side = (hx * vz - hz * vx) * Math.min(1, sp / 6);
+    vx = -hz * side; vz = hx * side;
+    const keep = sp / Math.hypot(v[0] + vx, v[2] + vz);
+    vx = (v[0] + vx) * keep - v[0]; vz = (v[2] + vz) * keep - v[2];
+  } else {
+    // off it he can be pushed any way, but only up to a speed: steering aims him, the map does the hurting
+    const p = rider.id.pelvis, v = world.vel(p, vNow), l2 = Math.hypot(vx, vz) || 1, along = (v[0] * vx + v[2] * vz) / l2;
+    const k = Math.max(0, Math.min(1, (STEER_MAX - along) / 4)); vx *= k; vz *= k;
+  }
   for (const i of rider.ids) world.addVel(i, vx, 0, vz);
   if (riding) for (const i of vehicle.ids) world.addVel(i, vx, 0, vz);
 }
@@ -855,7 +893,7 @@ const ui = new UI({
   menu() { if (G.daily) { G.daily = null; buildMapScene(mapById(save.map)); } G.state = 'menu'; if (ghost) ghost.visible = false; buildWorld(); resetOrbit(); ui.showMenu(); },
   setup() { G.state = 'setup'; buildWorld(); ui.showSetup(); },
   launch() { if (G.state === 'setup') { if (ghost) ghost.visible = false; launch(); } },
-  retry() { const go = () => { buildWorld(); launch(); G.snap = true; G.look = null; G.camV = null; }; const mid = G.state === 'run'; if (mid) finishRun(); G.runs++; if (G.runs % 4 === 0 && !mid) platform.midgame(go); else go(); },   // a restart mid-run still pays for the damage so far
+  retry() { const go = () => { buildWorld(); clearDebris(); launch(); G.snap = true; G.shake = 0; G.look = null; G.camV = null; }; const mid = G.state === 'run'; if (mid) finishRun(); G.runs++; if (G.runs % 4 === 0 && !mid) platform.midgame(go); else go(); },   // a restart mid-run still pays for the damage so far
   skip() { if (G.state === 'replay') endReplay(); else finishRun(); },
   replay() { startReplay(); },
   bail() { bail(); },

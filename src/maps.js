@@ -60,6 +60,12 @@ function pin(u, z, w, hgt, d, yaw, c, o = {}) {
 // a bumper: a bouncy block with a lit cap
 const bumper = (u, z, yaw, c) => [pin(u, z, 1.9, 1.3, 1.9, yaw, c, { kick: 15, bounce: 0.5, fr: 0.2 }), pin(u, z, 1.4, 1.42, 1.4, yaw, '#FFE27A', { kick: 15, bounce: 0.5, fr: 0.2 })];
 
+// the giant kitchen: a chopping board leaning on the fridge runs down onto the worktop
+const BOARD = path(0, 34, 0, [[3, -38], [18, 0], [10, 38]], 10, '#C98F55', { t: 0.8, fr: 0.12, place: true });
+const TOP = BOARD.end;   // where the worktop starts
+// jelly: wobbly to look at, and it flings whoever touches it
+const jelly = (x, z, c, c2) => [S([x, TOP[1] + 0.9, z], [2.6, 1.8, 2.6], c, { kick: 14, bounce: 0.5, fr: 0.1, r: [0, 45, 0] }), S([x, TOP[1] + 2, z], [1.8, 0.5, 1.8], c2, { kick: 14, bounce: 0.5, fr: 0.1, r: [0, 45, 0] })];
+
 export const MAPS = [
   {
     id: 'stairs', name: 'Grand Stairs', price: 0, pay: 1, blurb: 'Forty steps of civic architecture.',
@@ -203,6 +209,30 @@ export const MAPS = [
     ],
     decor: 'arcade', dust: ['#FFE27A', '#E0387A', '#38B8E0'],
     goals: [{ t: 'dmg', n: 8000, pay: 2000 }, { t: 'tnt', n: 2, pay: 1500 }, { t: 'bones', n: 4, pay: 1500 }],
+  },
+  {
+    id: 'kitchen', name: 'Giant Kitchen', price: 40000, pay: 3.5, blurb: 'Buckle is the size of a teaspoon. The floor is a long way down.',
+    sky: ['#F6E3B4', '#FFF6DC'], fog: ['#FBEBC4', 90, 280], ground: '#E9DFC8',
+    cam: 1.3, start: [-6, 34, 0], tilt: 0, focus: [42, 14, 0], view: [36, 46, 74],
+    statics: [
+      S([-7, 17, 0], [14, 34, 16], '#DDE6EA', { place: true }), S([-7, 23, 8.1], [13.4, 0.3, 0.3], '#9AA8B0'), S([-1.6, 27, 8.4], [0.5, 5, 0.5], '#7E8B94'), // the fridge
+      ...BOARD, S([8, 9, 0], [4, 18, 7], '#E0533A'), S([8, 12, 3.55], [3, 5, 0.12], '#FFD93B'),                    // a cereal box props the board up
+      slab(TOP[0] - 0.1, TOP[1], 68, TOP[1], 18, '#F4F0E6', { t: 1, fr: 0.12, place: true }),                      // the worktop
+      S([(TOP[0] + 67) / 2, (TOP[1] - 1) / 2, 0], [67 - TOP[0], TOP[1] - 1, 16.4], '#5FA8A0'),                     // and the units under it
+      S([33, TOP[1] + 0.12, 0], [8, 0.24, 6], '#FFE98A', { fr: 0.01, place: true }),                               // melted butter
+      ...jelly(41, 3.4, '#D6203C', '#FF5A6E'), ...jelly(46, -3.6, '#3FA84A', '#7ADB6A'), ...jelly(52, 3.8, '#E88A1E', '#FFC04A'),
+      S([56, TOP[1] + 2, -5], [6, 4, 3.4], '#C6CED6'), S([56, TOP[1] + 4.05, -5], [4.6, 0.12, 0.6], '#2A2A33'),    // the toaster
+      slab(63, TOP[1], 68, TOP[1] + 1.7, 5, '#8A93A0', { t: 0.3, fr: 0.05, place: true }),                         // a spatula to fly off
+      S([92, 5, -5], [2.4, 10, 7], '#3F6FD8'), S([90.75, 6, -5], [0.12, 4, 5.4], '#F7FAFC'),                       // more cereal, on the floor
+      S([92, 5, 5], [2.4, 10, 7], '#E0533A'), S([90.75, 6, 5], [0.12, 4, 5.4], '#FFD93B'),
+      S([104, 1.1, 0], [7, 2.2, 7], '#D6426A', { place: true }), S([104, 2.25, 0], [5.8, 0.12, 5.8], '#8A5A2E'),   // the cat's dinner
+    ],
+    props: [
+      { id: 'mug', x: 60, z: 4 }, { id: 'can', x: 76, z: -1.5 }, { id: 'can', x: 76, z: 1.5 }, { id: 'can', x: 80, z: 0 }, { id: 'can', x: 80, z: -3.5 }, { id: 'can', x: 80, z: 3.5 },
+      { id: 'glass', x: 86, z: 0 }, { id: 'mug', x: 97, z: 2 }, { id: 'mug', x: 97, z: -2 },
+    ],
+    decor: 'kitchen', dust: ['#FFFFFF', '#FFE98A', '#D6203C'],
+    goals: [{ t: 'dmg', n: 9000, pay: 2500 }, { t: 'head', n: 2500, pay: 2000 }, { t: 'bones', n: 4, pay: 2000 }],
   },
 ];
 // what each goal asks for, for the screens

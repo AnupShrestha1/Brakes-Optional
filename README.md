@@ -2,7 +2,7 @@
 
 A ragdoll crash game for the browser. Put Buckle, the crash-test volunteer, on one of nine rides, from a shopping cart and a wheelie bin to a sofa on castors, a rocket sled, or straight out of a human cannon. Then build an obstacle course of crates, walls, TNT and wrecking balls and send it.
 
-There are seven maps: Grand Stairs, Mega Ramp, Quarry Cliffs, Rush Hour, Construction Site, Ski Jump and Pinball Table.
+There are eight maps: Grand Stairs, Mega Ramp, Quarry Cliffs, Rush Hour, Construction Site, Ski Jump, Pinball Table and Giant Kitchen.
 
 A daily challenge lends you a map and a ride for the day and sets a damage target. Beating it on days in a row pays more.
 
@@ -23,7 +23,7 @@ Play it at **https://brakes-optional.vercel.app**.
 1. Pick a map and a ride.
 2. Choose a prop in the dock and tap the map to place it. Remove props with **Remove**, and turn them with **Turn** or `R`.
 3. Set the launch power and press **Launch** (or `Space`).
-4. Press **Bail!** (`Space`) to leap off your ride at the right moment, then steer Buckle through the air with the arrow keys, `WASD` or by dragging. Steering runs out after 2.5 seconds.
+4. Turn your ride with the arrow keys, `WASD` or by dragging. Press **Bail!** (`Space`) to leap off at the right moment, then steer Buckle through the air. You get three seconds of steering, and good hits top it up. `R` starts again at any time.
 5. When it's over, press **Replay** to see it again at half speed, **Again** (`R`) for another go, or go to the shop.
 
 ## Running it locally

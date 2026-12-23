@@ -109,7 +109,7 @@ export class UI {
 
   showRun() {
     this.set(`<div class="dmg"><small>Damage</small><b>0</b></div><div class="hurt">${bodySvg({ head: 0, torso: 0, armL: 0, armR: 0, legL: 0, legR: 0 }, {})}</div><div class="runbtns"><button class="btn sm" data-a="retry">Again</button><button class="btn sm" data-a="skip">Skip</button></div><div class="banners"></div>
-      <button class="btn big go bail" data-a="bail">Bail! <kbd>Space</kbd></button>${this.cbs.save.stats.runs < 3 ? '<p class="scribble tip">Jump off, then steer him into things</p>' : ''}
+      <button class="btn big go bail" data-a="bail">Bail! <kbd>Space</kbd></button>${this.cbs.save.stats.runs < 3 ? `<p class="scribble tip">${matchMedia('(pointer: coarse)').matches ? 'Drag' : 'Arrow keys'} to turn. Jump off when it counts!</p>` : ''}
       <div class="steer" hidden><span>${matchMedia('(pointer: coarse)').matches ? 'Drag to steer' : 'Steer: arrow keys or drag'}</span><div class="bar"><i></i></div></div>`, 'screen run-screen');
     this.dmgEl = $('.dmg b', this.el);
     this.bailEl = $('.bail', this.el); this.steerEl = $('.steer', this.el);
@@ -136,12 +136,15 @@ export class UI {
   }
   // a damage number that floats up from where the hit landed
   popDamage(v, pos, part) {
+    // hits in quick succession add up into one growing number instead of a pile of them
+    const last = this.pops[this.pops.length - 1], add = last && last.t < 0.35 && last.sum;
+    if (add) { v += last.sum; last.el.remove(); last.dead = true; if (last.top > v - last.sum) part = last.part; }
     const el = document.createElement('div');
     const big = v > 150;
     el.className = 'pop' + (big ? ' big' : '');
     el.innerHTML = `<b>+${fmt(v)}</b>${big ? `<small>${esc(part)}</small>` : ''}`;
     this.layer.appendChild(el);
-    this.pops.push({ el, pos: pos.clone(), t: 0, dx: (Math.random() - 0.5) * 40 });
+    this.pops.push({ el, pos: pos.clone(), sum: v, part, top: add ? Math.max(last.top, v - last.sum) : v, t: add ? 0.1 : 0, dx: (Math.random() - 0.5) * 40 });
   }
   banner(text, cls = '') {
     const b = $('.banners', this.el) || this.el;

@@ -12,6 +12,7 @@ const PASSIVE = {
   rush: { cart: 2457, bin: 3119, bike: 3283, chair: 2182, kart: 3901, sofa: 2258, tub: 2000, rocket: 8669, cannon: 1441 },
   site: { cart: 3974, bin: 4025, bike: 3848, chair: 3241, kart: 3485, sofa: 2182, tub: 2200, rocket: 2377, cannon: 4442 },
   pinball: { cart: 8000, bin: 5000, bike: 5500, chair: 7000, kart: 5000, sofa: 7000, tub: 7000, rocket: 6000, cannon: 8500 },
+  kitchen: { cart: 4583, bin: 4000, bike: 6307, chair: 5636, kart: 3500, sofa: 6093, tub: 3869, rocket: 7792, cannon: 4050 },
   ski: { cart: 3588, bin: 5500, bike: 4500, chair: 2942, kart: 4679, sofa: 4500, tub: 5000, rocket: 9140, cannon: 6000 },
 };
 export function dayKey(d = new Date()) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
