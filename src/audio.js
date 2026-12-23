@@ -46,6 +46,12 @@ export const audio = {
   oofAt: -9, cry: null,
   aah() { if (ctx && !this.cry) { const f = 330 + Math.random() * 90; this.cry = voice(ctx.currentTime, 2.6, f, f * 0.62, 780, 1250, 0.2, 6.5); } },
   hush() { if (!this.cry) return; const g = this.cry.gain, t = ctx.currentTime; this.cry = null; g.cancelScheduledValues(t); g.setTargetAtTime(0, t, 0.02); },
+  // a car horn, or a lower one for a bus
+  horn(low) {
+    if (!ctx) return;
+    const t = ctx.currentTime, g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.09, t + 0.02); g.gain.setValueAtTime(0.09, t + 0.38); g.gain.exponentialRampToValueAtTime(0.001, t + 0.48); g.connect(sfx);
+    for (const f of low ? [185, 233] : [349, 440]) { const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = f; o.connect(g); o.start(t); o.stop(t + 0.5); }
+  },
   // a rubber stamp on a desk
   stamp() {
     if (!ctx) return;

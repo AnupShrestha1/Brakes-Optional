@@ -92,6 +92,9 @@ const stripes = (side, y, c) => [-3, -2, -1, 0, 1, 2, 3].map((k) => jut(side, y,
 // a window cleaner's platform, hung badly, with its ropes
 const cradle = (side, y, z) => [jut(side, y, 5, 12, z, 36, 0.4, '#F7B955', { fr: 0.01, bounce: 0.25 }), ...[-5.6, 5.6].map((d) => S([side < 0 ? 3.4 : ALLEY - 3.4, y + 9, z + d], [0.1, 20, 0.1], '#3A3A44'))];
 
+// a shop's awning over the pavement
+const jutSign = (x, y) => S([x, y, 0], [2.6, 0.3, 16], '#D6202C', { r: [0, 0, 24], kick: 10, bounce: 0.5, fr: 0.2 });
+
 // goals: the first three not yet done are shown; new ones go at the end (what's done is saved by position)
 export const MAPS = [
   {
@@ -150,16 +153,18 @@ export const MAPS = [
     goals: [{ t: 'dmg', n: 5000, pay: 700 }, { t: 'hit', n: 600, pay: 600 }, { t: 'bones', n: 4, pay: 800 }, { t: 'top', n: 110, pay: 900 }, { t: 'air', n: 3.5, pay: 900 }, { t: 'dmg', n: 9000, pay: 1400 }],
   },
   {
-    id: 'rush', name: 'Rush Hour', price: 7000, pay: 3, blurb: 'A steep street, parked cars, and a bus that never stops.',
+    id: 'rush', name: 'Rush Hour', price: 7000, pay: 1.75, blurb: 'A steep street into a busy road. The buses never stop.',
     sky: ['#F4B27A', '#FBE6CE'], fog: ['#F2D8BE', 50, 170], ground: '#6E7A5A',
     start: [-8, 25, 0], tilt: 0, focus: [30, 10, 0], view: [30, 26, 46],
     statics: [
       S([-8, 12.5, 0], [12, 25, 12], '#8A8F98', { place: true }),                         // the hilltop
-      ...path(-2, 25, 0, [[4, -14], [66, 0], [6, 14], [40, 0]], 12, '#4A4A52', { t: 2, place: true }),
+      ...path(-2, 25, 0, [[4, -14], [66, 0], [6, 14], [40, 0]], 12, '#4A4A52', { t: 2, place: true, fr: 0.12 }),
       ...path(-2, 25.12, 0, [[4, -14], [66, 0], [6, 14], [40, 0]], 2, '#B9B4AA', { t: 2, z: 7, place: true }),   // pavements
       ...path(-2, 25.12, 0, [[4, -14], [66, 0], [6, 14], [40, 0]], 2, '#B9B4AA', { t: 2, z: -7, place: true }),
-      S([86, 7.02, 0], [14, 1.6, 60], '#4A4A52', { place: true }),                        // the cross street, level with ours
-      S([92, 3.1, 0], [42, 6.2, 60], '#6A6A72'),                                          // what the streets stand on
+      S([86, 7.02, 0], [14, 1.6, 88], '#4A4A52', { place: true }),                        // the cross street, level with ours
+      ...[-1, 1].flatMap((s) => [S([86, 14.4, s * 36], [18, 3, 16], '#8A8F98'), S([78, 10.4, s * 36], [2, 5.2, 16], '#8A8F98'), S([94, 10.4, s * 36], [2, 5.2, 16], '#8A8F98')]),   // a tunnel at each end
+      S([97, 6.4, 0], [8, 2.9, 56], '#B9B4AA', { place: true }), S([101, 13.4, 0], [6, 12, 40], '#C98F6A'), jutSign(97.6, 13.2), // the far pavement and a shop
+      S([92, 3.1, 0], [42, 6.2, 88], '#6A6A72'),                                          // what the streets stand on
       ...Array.from({ length: 11 }, (_, k) => {                                           // and the hill under the slope
         const x = 2 + k * 6, top = 24.51 - (x + 6 - 1.96) * 0.2493 - 2.3;
         return S([x + 3, top / 2, 0], [6, top, 16], '#6A6A72');
@@ -168,10 +173,12 @@ export const MAPS = [
     ],
     props: [
       { id: 'car', x: 12, z: 4.6 }, { id: 'car', x: 22, z: -4.6 }, { id: 'van', x: 34, z: 4.4 }, { id: 'car', x: 47, z: -4.6 },
-      { id: 'car', x: 58, z: 4.6 }, { id: 'bus', x: 86, z: 0, yaw: 90 }, { id: 'car', x: 86, z: -9, yaw: 90 }, { id: 'car', x: 86, z: 9, yaw: 90 },
+      { id: 'car', x: 58, z: 4.6 }, { id: 'bus', x: 82.8, z: -20, y: 7.84, drive: 13, loop: [-40, 40] }, { id: 'car', x: 82.8, z: 7, y: 7.84, drive: 13, loop: [-40, 40] }, { id: 'van', x: 82.8, z: 34, y: 7.84, drive: 13, loop: [-40, 40] },
+      { id: 'van', x: 89.2, z: 12, y: 7.84, drive: -14, loop: [-40, 40] }, { id: 'car', x: 89.2, z: -15, y: 7.84, drive: -14, loop: [-40, 40] }, { id: 'bus', x: 89.2, z: 38, y: 7.84, drive: -14, loop: [-40, 40] },
+      { id: 'glass', x: 95.5, z: 0 }, { id: 'boost', x: 73, z: 0 },
     ],
     decor: 'street', dust: ['#7A7A80', '#5A5A60', '#A0A0A8'],
-    goals: [{ t: 'dmg', n: 4000, pay: 700 }, { t: 'hit', n: 800, pay: 800 }, { t: 'head', n: 1000, pay: 700 }, { t: 'top', n: 85, pay: 900 }, { t: 'flip', n: 1, pay: 1000 }, { t: 'dmg', n: 7000, pay: 1500 }],
+    goals: [{ t: 'dmg', n: 5000, pay: 700 }, { t: 'hit', n: 2000, pay: 800 }, { t: 'head', n: 1500, pay: 700 }, { t: 'top', n: 85, pay: 900 }, { t: 'flip', n: 1, pay: 1000 }, { t: 'dmg', n: 10000, pay: 1500 }],
   },
   {
     id: 'site', name: 'Construction Site', price: 12000, pay: 3.25, blurb: 'Hard hats required. Not provided.',
@@ -309,12 +316,14 @@ export const MAPS = [
       S([-9, 45, 0], [18, 90, 13], '#C9785A', { place: true }),                            // the near tower
       S([ALLEY + 9, 58, 0], [18, 116, 19], '#5F87A8'),                                     // the far one, taller
       awning(1, 77), ...cradle(-1, 65, 0), awning(1, 52), jut(-1, 39, 5, 13, 0, 34, 0.6, '#E8DCC4', { fr: 0.01, bounce: 0.25 }), ...cradle(1, 27, 0), awning(-1, 14),
-      S([ALLEY / 2, 42, -16], [ALLEY, 84, 14], '#D8C3A0'),                                  // a building closes off the back
+      S([ALLEY / 2, 44.5, -16], [ALLEY, 79, 14], '#D8C3A0'), ...[1.5, ALLEY - 1.5].map((x) => S([x, 2.5, -16], [3, 5, 14], '#D8C3A0')),   // a building closes off the back, with the road through it
       S([8, -0.5, 0], [150, 1, 90], '#4A4A52', { place: true }),                            // the street
       S([1.5, 0.1, 0], [3, 0.3, 40], '#B9B4AA'), S([ALLEY - 1.5, 0.1, 0], [3, 0.3, 40], '#B9B4AA'),
     ],
     props: [
-      { id: 'glass', x: -3, z: 0 }, { id: 'bus', x: 8.5, z: -1, yaw: 90, y: 0 }, { id: 'tnt', x: 5, z: 1, y: 0 }, { id: 'tnt', x: 12, z: -2, y: 0 }, { id: 'car', x: 9, z: 11, yaw: 90, y: 0 }, { id: 'barrel', x: 5, z: -5, y: 0 },
+      { id: 'glass', x: -3, z: 0 }, { id: 'tnt', x: 1.5, z: 2, y: 0.25 }, { id: 'tnt', x: 15.5, z: -3, y: 0.25 }, { id: 'barrel', x: 15.5, z: 4, y: 0.25 },
+      { id: 'bus', x: 5.7, z: -10, y: 0.02, drive: 13, loop: [-30, 44] }, { id: 'car', x: 5.7, z: 27, y: 0.02, drive: 13, loop: [-30, 44] },
+      { id: 'van', x: 11.3, z: 20, y: 0.02, drive: -14, loop: [-30, 44] }, { id: 'car', x: 11.3, z: -17, y: 0.02, drive: -14, loop: [-30, 44] },
     ],
     paint: [...stripes(1, 77, '#D6202C'), ...stripes(1, 52, '#1F3FB5'), ...stripes(-1, 14, '#2E9C5A')],
     decor: 'tower', dust: ['#D8C8B8', '#9AA6B4', '#F7FAFC'],

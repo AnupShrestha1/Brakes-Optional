@@ -200,6 +200,14 @@ function decorate(map, g) {
     }
     const belt = new THREE.Mesh(new THREE.BoxGeometry(40, 0.6, 1.4), lam('#3A3A44')); belt.position.set(80, 8, -24); belt.rotation.z = 0.35; g.add(belt);
   } else if (map.decor === 'street') {
+    // the shop across the junction: windows, a door, flats above
+    const bx = (x, y, z, w, h, d, c) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lam(c)); m.position.set(x, y, z); g.add(m); };
+    for (const z of [-15, -9.4, -4.6, 4.6, 9.4, 15]) { bx(97.95, 10, z, 0.14, 2.7, 4.2, '#F7FAFC'); bx(97.9, 10, z, 0.16, 2.3, 3.8, '#8FC4DE'); }
+    bx(97.95, 9.4, 0, 0.14, 3.2, 2.2, '#1F3FB5'); bx(97.85, 9.3, 0.7, 0.16, 0.5, 0.12, '#FFD21F');
+    for (let z = -16; z <= 16; z += 5.3) { bx(97.95, 16.6, z, 0.14, 2.5, 2, '#F7FAFC'); bx(97.9, 16.6, z, 0.16, 2.1, 1.6, '#33507A'); }
+    for (const q of [-7.2, -4.8, -2.4, 0, 2.4, 4.8, 7.2]) { const m = new THREE.Mesh(new THREE.BoxGeometry(2.62, 0.34, 1.2), lam('#F7FAFC')); m.position.set(97.6, 13.2, q); m.rotation.z = 24 * Math.PI / 180; g.add(m); }
+    for (const s of [-1, 1]) for (let k = 0; k < 6; k++) bx(79.8 + k * 2.6, 13.4, s * 27.9, 1.3, 0.8, 0.2, k % 2 ? '#F7FAFC' : '#D6202C');
+    for (let z = -26; z <= 26; z += 5) bx(86, 7.84, z, 0.25, 0.04, 2.4, '#F7FAFC');
     const cols = ['#D9B48F', '#C98F6A', '#B8C4CC', '#E0D6C2', '#9AA6B4', '#C7A0A0'];
     // terraced houses stepping down the hill on both sides
     // houses on the far side only, so the camera (on the near side) always sees the street
@@ -379,7 +387,10 @@ function buildWorld() {
   // the map's own scenery first (dropped onto the ground where no height is given), then the player's
   const fixed = (map.props || []).map((p) => {
     const g = p.y === undefined ? surfaceAt(p.x, p.z) : { y: p.y, tilt: 0 };
-    return spawnProp(scene, world, propById(p.id), p.x, g ? g.y : 0, p.z, p.yaw || 0, g ? g.tilt : 0);
+    const P = spawnProp(scene, world, propById(p.id), p.x, g ? g.y : 0, p.z, p.drive ? (p.drive > 0 ? -90 : 90) : p.yaw || 0, g ? g.tilt : 0);
+    // traffic: drives along z at a steady speed and comes round again
+    if (p.drive) P.drive = { v: p.drive, z: p.z, loop: p.loop, honk: -9, at: P.boxes[0].ids.map((i) => [world.x[i], world.y[i], world.z[i] - p.z]) };
+    return P;
   });
   props = [...fixed, ...st.props.map((p) => spawnProp(scene, world, propById(p.id), p.x, p.y, p.z, p.yaw, p.tilt || 0))];
   const tilt = (map.tilt || 0) * Math.PI / 180;
@@ -512,6 +523,8 @@ function runOver(dt) {
   const m = world.motion(rider.ids);
   G.still = m < 0.35 ? G.still + dt : 0;
   G.idle = m < (vehicle.attached ? 1 : 2.5) ? G.idle + dt : 0;
+  // lying in the road with something coming: wait for it
+  if (G.still > 0.4 || G.idle > 1) { const p = rider.id.pelvis; for (const P of props) { const d = P.drive; if (!d) continue; const gap = (world.z[p] - d.z) * Math.sign(d.v); if (gap > 0 && gap < 32 && Math.abs(world.x[p] - P.x) < 1.6 && Math.abs(world.y[p] - P.y) < 2) { G.still = Math.min(G.still, 0.4); G.idle = Math.min(G.idle, 1); } } }
   return (G.t > 1.5 && (G.still > 0.6 || (G.idle > 1.2 && G.t - G.hitAt > 1.2))) || G.t > (map.g ? 19 : 16) || world.y[rider.id.pelvis] < -15;
 }
 
@@ -611,8 +624,21 @@ function carryOn(was, now) {
   if (add <= 0) return;
   for (const i of rider.ids) world.addVel(i, was[0] / sp * add, was[1] / sp * add + 1.6, was[2] / sp * add);
 }
+// traffic runs on rails: it can hit anything and nothing can stop it
+function traffic(step) {
+  for (const P of props) {
+    const d = P.drive; if (!d || !P.boxes[0].alive) continue;
+    const [a, b] = d.loop, p = rider.id.pelvis;
+    d.z += d.v * step; if (d.z > b) d.z -= b - a; else if (d.z < a) d.z += b - a;
+    P.boxes[0].ids.forEach((i, k) => { world.x[i] = d.at[k][0]; world.y[i] = d.at[k][1]; world.z[i] = d.at[k][2] + d.z; world.setVel(i, 0, 0, d.v); });
+    // someone in the road ahead
+    const gap = (world.z[p] - d.z) * Math.sign(d.v);
+    if (gap > 0 && gap < 16 && Math.abs(world.x[p] - P.x) < 2.5 && Math.abs(world.y[p] - P.y) < 5 && G.t - d.honk > 3) { d.honk = G.t; audio.horn(P.def.id === 'bus'); }
+  }
+}
 function simStep(step) {
   snapshotPrev();
+  traffic(step);
   steerRider(step);
   vehicle.drive(step);
   if (vehicle.hopped) { vehicle.hopped = false; G.vPrev = null; audio.boing(); }
