@@ -294,6 +294,32 @@ export const MAPS = [
     goals: [{ t: 'dmg', n: 9000, pay: 3000 }, { t: 'air', n: 3, pay: 2500 }, { t: 'tnt', n: 1, pay: 2500 }, { t: 'top', n: 120, pay: 3200 }, { t: 'flip', n: 2, pay: 3500 }, { t: 'dmg', n: 16000, pay: 5500 }],
   },
   {
+    id: 'airport', name: 'Baggage Claim', price: 65000, pay: 8, blurb: 'Fragile. This way up. Neither applies.',
+    sky: ['#6FB4E8', '#E4F1FA'], fog: ['#D8E8F2', 60, 190], ground: '#7FA85A',
+    start: [-7, 36, 0], tilt: 0, focus: [40, 13, 0], view: [36, 38, 70],
+    statics: [
+      S([-5, 35.75, 0], [14, 0.5, 14], '#D9DEE4', { place: true }), S([-5, 17.7, 0], [13.6, 35.6, 13.6], '#B9C4CE'),   // the check-in hall floor
+      S([-12.2, 38, 0], [0.4, 4, 14], '#F7FAFC'),
+      // the luggage chute: down, level out through the sorting hall, and a kick at the loading door
+      ...withPosts(path(2, 36, 0, [[4, -42], [24, 0], [8, 42], [9, 0], [5, 24], [1.5, 0]], 5, '#3A4452', { fr: 0.05, place: true }), '#7C8794'),
+      ...[-1, 1].flatMap((s) => path(2, 36.5, 0, [[4, -42], [24, 0], [8, 42], [9, 0], [5, 24], [1.5, 0]], 0.3, '#F7B955', { fr: 0.05, z: s * 2.65, t: 0.8 })),
+      S([40, -0.5, 0], [220, 1, 130], '#8B939C', { place: true }),                        // the tarmac
+      // a parked plane, side on: body, windows, stripe, wing and tail
+      S([84, 9.4, 0], [6, 10.4, 46], '#F7FAFC'), S([84, 15.1, 0], [4.4, 1, 44], '#F7FAFC'), ...Array.from({ length: 15 }, (_, k) => S([80.95, 11.4, -19.6 + k * 2.8], [0.12, 1.1, 1.2], '#1B2333')), S([80.95, 8, 0], [0.12, 1.6, 46], '#D6202C'),
+      slab(66, 4.4, 81.5, 8.2, 11, '#C6CED6', { t: 0.5, place: true, fr: 0.01 }), S([73.5, 3.9, 0], [4.4, 1.9, 1.9], '#5A6470', { r: [0, 0, 14] }),
+      S([84, 20, -20], [1, 10, 6], '#D6202C'), ...[-14, 14].map((z) => S([84, 2.1, z], [1, 4.2, 1], '#5A6470')),
+      ...[-1, 1].flatMap((s) => [S([58, 6.2, s * 44], [16, 1.4, 14], '#D9DEE4'), S([50.8, 2.75, s * 44], [1.6, 5.5, 14], '#D9DEE4'), S([65.2, 2.75, s * 44], [1.6, 5.5, 14], '#D9DEE4')]),   // sheds the trains run through
+      S([106, 11, 0], [6, 22, 70], '#B9C4CE'),
+    ],
+    props: [
+      ...[[33.6, -0.8], [34.2, 0.8], [35.2, -1.4], [35.9, 0.1], [36.8, 1.4], [37.4, -0.6]].map(([x, z], k) => ({ id: 'case', x, z, yaw: k * 25 })),
+      { id: 'tug', x: 53.6, z: -14, drive: 14, loop: [-46, 46] }, { id: 'tug', x: 53.6, z: 20, drive: 14, loop: [-46, 46] }, { id: 'tug', x: 59.4, z: 4, drive: -15, loop: [-46, 46] }, { id: 'tug', x: 59.4, z: -30, drive: -15, loop: [-46, 46] },
+      { id: 'tnt', x: 64.2, z: 1.6, y: 0 }, { id: 'tnt', x: 64.2, z: -1.6, y: 0 }, { id: 'tnt', x: 79.6, z: 0.4 }, { id: 'barrel', x: 64.4, z: 3.6, y: 0 }, { id: 'barrel', x: 64.4, z: -3.6, y: 0 },
+    ],
+    decor: 'airport', dust: ['#8B939C', '#C6CED6', '#5A6470'],
+    goals: [{ t: 'dmg', n: 6000, pay: 3000 }, { t: 'air', n: 4, pay: 3500 }, { t: 'hit', n: 2500, pay: 4000 }, { t: 'tnt', n: 1, pay: 4000 }, { t: 'top', n: 110, pay: 5000 }, { t: 'dmg', n: 14000, pay: 8000 }],
+  },
+  {
     id: 'moon', name: 'Moon Base', price: 75000, pay: 9, blurb: 'Half the gravity. All of the momentum.',
     sky: ['#0B1026', '#2B3358'], fog: ['#2B3358', 120, 380], ground: '#A4A8B6', g: -4.6,
     cam: 1.5, start: [-6, 24, 0], tilt: 0, focus: [62, 12, 0], view: [58, 40, 86],

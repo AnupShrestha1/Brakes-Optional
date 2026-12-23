@@ -57,6 +57,8 @@ export const PROPS = [
   { id: 'car', name: 'Parked Car', price: 0, hidden: true, kind: 'box', h: [1.05, 0.42, 0.55], mass: 900, blurb: '', mesh: carMesh },
   { id: 'van', name: 'Van', price: 0, hidden: true, kind: 'box', h: [1.25, 0.75, 0.62], mass: 1500, blurb: '', mesh: vanMesh },
   { id: 'bus', name: 'Bus', price: 0, hidden: true, kind: 'box', h: [2.8, 0.9, 0.8], mass: 6000, blurb: '', mesh: busMesh },
+  { id: 'case', name: 'Suitcase', price: 0, hidden: true, kind: 'box', h: [0.22, 0.3, 0.42], mass: 4, soft: true, blurb: '', mesh: caseMesh },
+  { id: 'tug', name: 'Baggage Train', price: 0, hidden: true, kind: 'box', h: [2.9, 0.62, 0.7], mass: 3000, blurb: '', mesh: tugMesh },
   { id: 'girder', name: 'Girder', price: 0, hidden: true, kind: 'box', h: [1.6, 0.12, 0.12], mass: 120, blurb: '',
     mesh(h) { const g = new THREE.Group(); for (const y of [-1, 1]) { const f = mesh(new THREE.BoxGeometry(h[0] * 2, 0.05, h[2] * 2), M('#C8452F')); f.position.y = y * (h[1] - 0.025); g.add(f); } g.add(mesh(new THREE.BoxGeometry(h[0] * 2, h[1] * 2, 0.04), M('#B03A26'))); return g; } },
   { id: 'mug', name: 'Mug', price: 0, hidden: true, kind: 'box', h: [0.9, 1, 0.9], mass: 260, blurb: '',
@@ -307,6 +309,26 @@ const CAR_COLS = ['#D8402F', '#3F8FD8', '#F2C230', '#5FBF5A', '#E8E4DC', '#7A4AB
 let carCol = 0;
 function wheelsOn(g, h, r, y) {
   for (const x of [-1, 1]) for (const z of [-1, 1]) { const w = mesh(new THREE.CylinderGeometry(r, r, 0.16, 12), M('#1E1E24')); w.rotation.x = Math.PI / 2; w.position.set(x * h[0] * 0.65, y, z * (h[2] - 0.05)); g.add(w); }
+}
+let caseCol = 0;
+function caseMesh(h) {
+  const g = new THREE.Group(), c = ['#D6202C', '#1F3FB5', '#2E9C5A', '#F7B955', '#8A4A9A', '#3FA7E0', '#8E5E2E'][caseCol++ % 7], dark = M('#1B2333');
+  g.add(mesh(new THREE.BoxGeometry(h[0] * 2, h[1] * 2, h[2] * 2), M(c)));
+  for (const z of [-0.2, 0.2]) { const s = mesh(new THREE.BoxGeometry(h[0] * 2.04, h[1] * 2.04, 0.05), dark); s.position.z = z; g.add(s); }
+  const k = mesh(new THREE.BoxGeometry(0.06, 0.08, 0.26), dark); k.position.y = h[1] + 0.04; g.add(k);
+  return g;
+}
+// a tug and two loaded carts, moving as one; its nose is at +x
+function tugMesh(h) {
+  const g = new THREE.Group(), put = (w, t, d, c, x, y, z = 0) => { const m = mesh(new THREE.BoxGeometry(w, t, d), M(c)); m.position.set(x, y, z); g.add(m); }, b = -h[1];
+  put(1.5, 0.5, 1.2, '#F7B955', 2.1, b + 0.45); put(0.6, 0.5, 1.1, '#1B2333', 1.7, b + 0.9); put(0.1, 0.5, 1.1, '#F7B955', 1.35, b + 1);
+  for (const x of [0.25, -1.9]) {
+    put(1.8, 0.12, 1.3, '#5A6470', x, b + 0.32); put(0.5, 0.06, 0.08, '#1B2333', x + 1.1, b + 0.3);
+    [['#D6202C', -0.55, 0], ['#1F3FB5', 0, 0.1], ['#2E9C5A', 0.55, -0.05]].forEach(([c, dx, dz], k) => put(0.48, 0.5 + k * 0.08, 1, c, x + dx, b + 0.64, dz));
+  }
+  const tyre = new THREE.CylinderGeometry(0.17, 0.17, 0.12, 10);
+  for (const x of [2.6, 1.6, 0.8, -0.35, -1.35, -2.5]) for (const z of [-0.6, 0.6]) { const w = mesh(tyre, M('#1B2333')); w.rotation.x = Math.PI / 2; w.position.set(x, b + 0.17, z); g.add(w); }
+  return g;
 }
 function carMesh(h) {
   const g = new THREE.Group(), col = M(CAR_COLS[carCol++ % CAR_COLS.length]);

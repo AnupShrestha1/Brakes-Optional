@@ -316,6 +316,21 @@ function decorate(map, g) {
     for (let i = 0; i <= 5; i++) add(new THREE.BoxGeometry(0.3, 9.4, 0.3), white, 96 + i * 18, 4.7, -13);
     for (let i = 0; i < 16; i++) add(new THREE.IcosahedronGeometry(0.9, 1), lam(cols[i % 5]), 10 + rnd() * 150, 12 + rnd() * 34, -16 - rnd() * 12);
     for (let i = 0; i < 22; i++) { const x = -30 + rnd() * 230, z = -58 - rnd() * 30; add(new THREE.CylinderGeometry(0.4, 0.5, 3, 5), lam('#7A5A3A'), x, 1.5, z); add(new THREE.IcosahedronGeometry(3 + rnd() * 1.5, 0), lam('#4E9A48'), x, 5, z); }
+  } else if (map.decor === 'airport') {
+    const put = (w, h, d, c, x, y, z, ry = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lam(c)); m.position.set(x, y, z); m.rotation.y = ry; g.add(m); return m; };
+    // painted lines, a control tower, the terminal, and planes waiting their turn
+    for (let i = 0; i < 9; i++) put(0.35, 0.03, 5, '#FFD21F', 56.5, 0.02, -36 + i * 9);
+    for (const s of [-1, 1]) for (let i = 0; i < 14; i++) put(5, 0.03, 0.8, '#F7FAFC', -40 + i * 12, 0.02, s * 52);
+    put(4, 26, 4, '#D9DEE4', 20, 13, -34); const cab = new THREE.Mesh(new THREE.CylinderGeometry(5, 3.6, 4, 8), lam('#3A5A78')); cab.position.set(20, 28, -34); g.add(cab);
+    const roof = new THREE.Mesh(new THREE.CylinderGeometry(5.4, 5.4, 0.8, 8), lam('#F7FAFC')); roof.position.set(20, 30.4, -34); g.add(roof); put(0.2, 5, 0.2, '#D6202C', 20, 33, -34);
+    put(26, 14, 24, '#C6CED6', -24, 7, -24); put(26.2, 4, 24.2, '#3A5A78', -24, 9, -24); put(26, 14, 24, '#C6CED6', -24, 7, 24); put(26.2, 4, 24.2, '#3A5A78', -24, 9, 24);
+    for (const [x, z, r, c] of [[-4, -66, 0.3, '#1F3FB5'], [44, -70, 0.1, '#2E9C5A'], [96, -62, -0.3, '#F7B955'], [10, 62, 2.8, '#D6202C']]) {
+      const q = new THREE.Group(); q.position.set(x, 0, z); q.rotation.y = r; g.add(q);
+      const bit = (w, h, d, k, px, py, pz) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lam(k)); m.position.set(px, py, pz); q.add(m); };
+      bit(26, 3.4, 3.4, '#F7FAFC', 0, 4, 0); bit(26.1, 0.6, 3.5, c, 0, 3.6, 0); bit(3, 2, 2.8, '#1B2333', 12.2, 4.8, 0); bit(5, 0.4, 28, '#C6CED6', 0, 3, 0); bit(3.4, 6, 0.4, c, -11.6, 8, 0); bit(2.4, 0.3, 9, '#C6CED6', -12, 5, 0);
+      for (const [px, pz] of [[9, 0], [-1, 2], [-1, -2]]) bit(0.6, 2.4, 0.6, '#5A6470', px, 1.2, pz);
+      for (const pz of [-7, 7]) bit(3.4, 1.4, 1.4, '#5A6470', 1, 2.2, pz);
+    }
   } else if (map.decor === 'tower') {
     const bx = (x, y, z, w, h, d, c) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lam(c)); m.position.set(x, y, z); g.add(m); return m; };
     for (const q of map.paint) bx(...q.p, ...q.s, q.c).rotation.z = q.r[2] * Math.PI / 180;
@@ -434,7 +449,7 @@ function onHit(i, sp, kind, other) {
   if (sp > 7 && G.state === 'run' && G.t > G.bailAt && G.t - G.bailAt < 0.5 && (world.body[i] === VEHICLE_BODY || (kind === 'box' && other.body === VEHICLE_BODY))) { G.bailAt = -9; G.nick = true; }
   // the vehicle slamming into something throws the rider off
   // at once, not at the end of the step: otherwise the straps bring the rider to a gentle stop with the vehicle
-  if ((world.body[i] === VEHICLE_BODY || (kind === 'box' && other.body === VEHICLE_BODY)) && sp > (kind === 'static' && other.track && vehicle.box.R[4] > 0.55 ? 13 : 8.5) && G.t > 0.25 && vehicle.attached && !vehicle.padded) { vehicle.eject(); audio.whoosh(); }
+  if ((world.body[i] === VEHICLE_BODY || (kind === 'box' && other.body === VEHICLE_BODY)) && sp > (kind === 'static' && other.track && vehicle.box.R[4] > 0.55 ? 13 : 8.5) && G.t > 0.25 && vehicle.attached && !vehicle.padded && !(kind === 'box' && other.data && other.data.def.soft) && !(world.body[i] >= 100 && props.some((q) => q.def.soft && q.boxes[0].body === world.body[i]))) { vehicle.eject(); audio.whoosh(); }
   const now = performance.now();
   if (sp > 6 && now - lastSound > 60) {
     lastSound = now;
@@ -456,7 +471,7 @@ function launch() {
   } else for (const i of [...vehicle.ids, ...rider.ids]) world.setVel(i, vx, vy, 0);
   G.bailAt = -9; G.nick = false; G.snack = null; G.photo = G.say = false;
   for (const P of props) if (P.drive) { P.drive.z = P.drive.z0; P.drive.honk = -9; }   // every run meets the same traffic
-  G.state = 'run'; G.juice = STEER_TIME; G.air = 0; G.spin = 0; G.ang = null; G.tricks = []; G.maxAir = 0; G.maxFlips = 0; G.airSum = 0; G.flipSum = 0; G.top = 0; G.bump = null; G.bumpT = 0; G.gusts = 0; drag.x = drag.y = 0; G.eject = false; G.vPrev = null; REC.frames = []; G.t = 0; G.still = 0; G.idle = 0; G.hitAt = 0; G.slowAt = -9; G.hits = []; G.best = 0; G.slow = 0; G.timeScale = 1; G.camPos = null; G.camV = null;
+  G.state = 'run'; G.juice = STEER_TIME; G.air = 0; G.spin = 0; G.ang = null; G.tricks = []; G.maxAir = 0; G.maxFlips = 0; G.airSum = 0; G.flipSum = 0; G.top = 0; G.bump = null; G.bumpT = 0; G.gusts = 0; G.waited = 0; drag.x = drag.y = 0; G.eject = false; G.vPrev = null; REC.frames = []; G.t = 0; G.still = 0; G.idle = 0; G.hitAt = 0; G.slowAt = -9; G.hits = []; G.best = 0; G.slow = 0; G.timeScale = 1; G.camPos = null; G.camV = null;
   ui.showRun();
   audio.whoosh();
   platform.gameplayStart();
@@ -531,7 +546,7 @@ function runOver(dt) {
   G.still = m < 0.35 ? G.still + dt : 0;
   G.idle = m < (vehicle.attached ? 1 : 2.5) ? G.idle + dt : 0;
   // lying in the road with something coming: wait for it
-  if (G.still > 0.4 || G.idle > 1) { const p = rider.id.pelvis; for (const P of props) { const d = P.drive; if (!d) continue; const gap = (world.z[p] - d.z) * Math.sign(d.v); if (gap > 0 && gap < 32 && Math.abs(world.x[p] - P.x) < 1.6 && Math.abs(world.y[p] - P.y) < 2) { G.still = Math.min(G.still, 0.4); G.idle = Math.min(G.idle, 1); } } }
+  if (G.still > 0.4 || G.idle > 1) { const p = rider.id.pelvis; for (const P of props) { const d = P.drive; if (!d) continue; const gap = (world.z[p] - d.z) * Math.sign(d.v); if (gap > 0 && gap < 32 && G.waited < 3 && Math.abs(world.x[p] - P.x) < P.def.h[2] + 0.35 && Math.abs(world.y[p] - P.y) < 2) { G.waited += dt; G.still = Math.min(G.still, 0.4); G.idle = Math.min(G.idle, 1); } } }
   // nothing much happened: a gust picks everyone up and sends them on, twice at most
   if (G.t > 1.5 && G.t < 14 && G.gusts < 2 && rider.total < 400 && (G.still > 0.25 || G.idle > 0.6 || (G.t > 7 && m < 3 && vehicle.attached && !G.gusts))) {
     G.gusts++; G.still = G.idle = 0; G.vPrev = null;
