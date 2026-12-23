@@ -92,7 +92,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .item.sel::before, .item.sel::after { content: ''; position: absolute; inset: -5px -8px -6px; border: 3px solid var(--pen); border-radius: 48% 52% 46% 54% / 56% 44% 58% 42%; transform: rotate(-3deg); pointer-events: none; }
 .item.sel::after { inset: -3px -10px -8px -5px; border-color: transparent var(--pen) var(--pen) transparent; transform: rotate(5deg); }
 .item.sel span { font-weight: 800; }
-.item.tool { width: 62px; }
+.item.tool { width: 62px; } .item:disabled { opacity: .35; pointer-events: none; }
 .item.tool i { font-style: normal; font-size: 26px; height: 54px; display: grid; place-items: center; }
 .launchrow { grid-column: 2; grid-row: 2 / span 2; display: grid; align-content: center; gap: 12px; padding-left: 20px; border-left: 2px solid var(--ink); }
 .power { display: grid; gap: 4px; }

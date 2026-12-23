@@ -89,13 +89,14 @@ export class UI {
         <div class="row"><span class="lbl">Hitting <b class="slots">${st.props.length}/${this.cbs.upg('slots')}</b></span><div class="items">
           <button class="item tool ${tool.id === 'erase' ? 'sel' : ''}" data-p="erase"><i>✕</i><span>Remove</span></button>
           <button class="item tool" data-a="rotate"><i style="transform:rotate(${-tool.yaw}deg)">➜</i><span>Turn ${tool.yaw}°</span></button>
-          <button class="item tool" data-a="clear"><i>⟲</i><span>Clear all</span></button>
+          <button class="item tool" data-a="undo" ${this.cbs.canUndo() ? '' : 'disabled'}><i>⟲</i><span>Undo</span></button>
+          ${st.props.length ? '<button class="item tool" data-a="clear"><i>∅</i><span>Clear all</span></button>' : ''}
           ${ownedP.map((p) => `<button class="item ${tool.id === p.id ? 'sel' : ''}" data-p="${p.id}" title="${esc(p.name)}"><img alt="" src="${thumb('prop', p)}"><span>${esc(p.name)}</span></button>`).join('')}</div></div>
         <div class="launchrow">${save.stats.runs ? '' : '<p class="scribble">Just press Launch. It only hurts Buckle.</p>'}
           <label class="power"><span>Speed <b class="pv"></b></span><input type="range" min="0" max="1" step="0.01" value="${st.power}" aria-label="Launch speed"></label>
           <button class="btn big go launch" data-a="launch">Launch</button>
         </div>
-        <p class="hint">Tap the map to place a prop. Drag to look around.</p>
+        <p class="hint">${st.props.length ? 'Drag a prop to move it, tap it to turn it.' : 'Tap the map to place a prop. Drag to look around.'}</p>
       </div>`, 'screen setup-screen');
     const pv = $('.pv', this.el), range = $('.power input', this.el);
     const showP = () => { pv.textContent = `${Math.round(this.cbs.upg('power') * (0.35 + 0.65 * +range.value))} km/h`; };
@@ -105,7 +106,7 @@ export class UI {
     this.el.querySelectorAll('[data-p]').forEach((b) => (b.onclick = () => { this.cbs.audio.click(); tool.id = b.dataset.p; this.showSetup(); }));
     const cycle = (d) => { const i = ownedM.findIndex((m) => m.id === map.id); this.cbs.pickMap(ownedM[(i + d + ownedM.length) % ownedM.length].id); this.showSetup(); };
     this.bind({ back: () => this.cbs.menu(), shop: () => this.showShop('props', 'setup'), launch: () => this.cbs.launch(),
-      rotate: () => { tool.yaw = (tool.yaw + 45) % 360; this.showSetup(); }, clear: () => { this.cbs.clearProps(); this.showSetup(); },
+      rotate: () => { tool.yaw = (tool.yaw + 45) % 360; this.showSetup(); }, clear: () => { this.cbs.clearProps(); this.showSetup(); }, undo: () => this.cbs.undo(),
       prevmap: () => cycle(-1), nextmap: () => cycle(1) });
     this.showPicked();
   }

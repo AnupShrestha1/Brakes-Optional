@@ -902,6 +902,12 @@ canvas.addEventListener('pointerdown', (e) => {
   audio.unlock();
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   downAt = { x: e.clientX, y: e.clientY, t: performance.now(), button: e.button };
+  if (carry && pointers.size > 1) putDown(false);
+  else if (G.state === 'setup' && e.button === 0 && tool.id !== 'erase') {
+    // press on a prop to pick it up
+    const k = propUnder(e);
+    if (k >= 0) { const q = setupFor(map.id).props[k], P = props[props.length - setupFor(map.id).props.length + k]; carry = { k, P, at: pick(e), q, x: q.x, y: q.y, z: q.z, to: null, base: (P.extra || []).map((m) => m.position.clone()) }; if (ghost) ghost.visible = false; }
+  }
   canvas.setPointerCapture(e.pointerId);
 });
 canvas.addEventListener('pointermove', (e) => {
@@ -910,6 +916,17 @@ canvas.addEventListener('pointermove', (e) => {
   if (G.state !== 'setup' && G.state !== 'menu') {
     // during a run, dragging works like a joystick centred where the finger went down
     if (G.state === 'run' && downAt) { drag.x = clamp((e.clientX - downAt.x) / 60, -1, 1); drag.y = clamp((downAt.y - e.clientY) / 60, -1, 1); }
+    p.x = e.clientX; p.y = e.clientY; return;
+  }
+  if (carry) {
+    if (!carry.to && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 6) return;
+    const to = pick(e);
+    if (to) {
+      // it stays under the finger where it was grabbed; the physics catches up when it's put down
+      carry.to = to; canvas.style.cursor = 'grabbing';
+      const d = tmp2.set(to.x - carry.x, to.y - carry.y, to.z - carry.z);
+      carry.P.group.position.copy(d); (carry.P.extra || []).forEach((m, i) => m.position.copy(carry.base[i]).add(d));
+    }
     p.x = e.clientX; p.y = e.clientY; return;
   }
   if (pointers.size === 2) {
@@ -926,11 +943,12 @@ canvas.addEventListener('pointermove', (e) => {
 });
 const endPointer = (e) => {
   pointers.delete(e.pointerId);
+  if (carry) { putDown(true); downAt = null; return; }
   if (downAt && G.state === 'setup' && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 6 && performance.now() - downAt.t < 500) clickWorld(e, downAt.button === 2);
   downAt = null; drag.x = drag.y = 0;
 };
 canvas.addEventListener('pointerup', endPointer);
-canvas.addEventListener('pointercancel', (e) => { pointers.delete(e.pointerId); downAt = null; drag.x = drag.y = 0; });
+canvas.addEventListener('pointercancel', (e) => { pointers.delete(e.pointerId); if (carry) putDown(false); downAt = null; drag.x = drag.y = 0; });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('wheel', (e) => { if (G.state === 'setup' || G.state === 'menu') orbit.dist = clamp(orbit.dist * (1 + Math.sign(e.deltaY) * 0.1), 6, 120); e.preventDefault(); }, { passive: false });
 
@@ -957,27 +975,65 @@ function surfaceAt(x, z) {
 }
 // the setup's selected tool: a prop id, or 'erase'
 const tool = { id: 'crate', yaw: 0 };
+// the player's own prop under the pointer (its place in the setup's list), or -1
+function propUnder(e) {
+  const st = setupFor(map.id), own = props.slice(props.length - st.props.length);
+  ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  let best = -1, bd = ray.intersectObjects(staticMeshes, false)[0]?.distance ?? Infinity;
+  own.forEach((P, k) => { const h = ray.intersectObjects([P.group, ...(P.extra || [])], true)[0]; if (h && h.distance < bd + 0.5) { bd = h.distance; best = k; } });
+  if (best >= 0 || e.pointerType !== 'touch') return best;
+  // fingers are wide: close enough on the ground will do
+  const p = pick(e); if (!p) return -1;
+  let near = 1.3; st.props.forEach((q, k) => { const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < near) { near = d; best = k; } });
+  return best;
+}
+// changes to a setup can be taken back
+const undos = [];
+function remember() { undos.push({ map: map.id, props: setupFor(map.id).props.map((q) => ({ ...q })) }); if (undos.length > 40) undos.shift(); }
+const canUndo = () => !G.daily && undos.length > 0 && undos[undos.length - 1].map === map.id;
+function undo() { if (!canUndo()) return; setupFor(map.id).props = undos.pop().props; settle(); }
+function settle() { audio.click(); persist(); buildWorld(); ui.refreshSetup(); }
+const nearStart = (p) => Math.hypot(p.x - map.start[0], p.y - map.start[1]) < 2.5;
+// let go of a prop: dropped where it is, turned if it was only tapped, or put back
+let carry = null;
+function putDown(keep) {
+  const { q, to } = carry; carry = null; canvas.style.cursor = '';
+  if (!keep) { buildWorld(); return; }
+  if (to && nearStart(to)) { ui.banner('Too close to the start'); buildWorld(); return; }
+  remember();
+  if (to) Object.assign(q, { x: +to.x.toFixed(2), y: +to.y.toFixed(3), z: +to.z.toFixed(2), tilt: Math.abs(to.tilt) > 1 ? +to.tilt.toFixed(1) : 0 });
+  else q.yaw = (q.yaw + 45) % 360;
+  settle();
+}
 function clickWorld(e, erase) {
   const st = setupFor(map.id);
+  if (erase || tool.id === 'erase') {
+    const k = propUnder(e);
+    if (k >= 0) { remember(); st.props.splice(k, 1); settle(); return; }
+  }
   const p = pick(e);
   if (!p) return;
   if (erase || tool.id === 'erase') {
     let best = -1, bd = 2.2;
     st.props.forEach((q, k) => { const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd) { bd = d; best = k; } });
-    if (best >= 0) { st.props.splice(best, 1); audio.click(); persist(); buildWorld(); ui.refreshSetup(); }
+    if (best >= 0) { remember(); st.props.splice(best, 1); settle(); }
     return;
   }
   if (st.props.length >= upg('slots')) { ui.banner('No free prop slots. Buy more in the shop.'); return; }
   // keep props off the launch spot
-  if (Math.hypot(p.x - map.start[0], p.y - map.start[1]) < 2.5) { ui.banner('Too close to the start'); return; }
+  if (nearStart(p)) { ui.banner('Too close to the start'); return; }
+  remember();
   st.props.push({ id: tool.id, x: +p.x.toFixed(2), y: +p.y.toFixed(3), z: +p.z.toFixed(2), yaw: tool.yaw, tilt: Math.abs(p.tilt) > 1 ? +p.tilt.toFixed(1) : 0 });
-  audio.click(); persist(); buildWorld(); ui.refreshSetup();
+  settle();
 }
 // a ghost of the selected prop follows the cursor in setup
 let ghost = null;
 function hover(e) {
-  if (G.state !== 'setup' || tool.id === 'erase' || window.matchMedia('(pointer: coarse)').matches) { if (ghost) ghost.visible = false; return; }
-  const p = pick(e);
+  if (G.state !== 'setup' || tool.id === 'erase' || window.matchMedia('(pointer: coarse)').matches) { if (ghost) ghost.visible = false; canvas.style.cursor = ''; return; }
+  const over = propUnder(e) >= 0;
+  canvas.style.cursor = over ? 'grab' : '';
+  const p = over ? null : pick(e);
   if (!ghost) { ghost = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 0.05, 24), new THREE.MeshBasicMaterial({ color: '#F2C230', transparent: true, opacity: 0.55 })); scene.add(ghost); }
   ghost.visible = !!p;
   if (p) ghost.position.set(p.x, p.y + 0.03, p.z);
@@ -1000,7 +1056,8 @@ const ui = new UI({
   pickMap(id) { save.map = id; persist(); buildMapScene(mapById(id)); buildWorld(); resetOrbit(); },
   pickVehicle(id) { setupFor(map.id).vehicle = id; persist(); buildWorld(); },
   setPower(v) { setupFor(map.id).power = v; persist(); },
-  clearProps() { setupFor(map.id).props = []; persist(); buildWorld(); },
+  canUndo, undo,
+  clearProps() { if (setupFor(map.id).props.length) remember(); setupFor(map.id).props = []; persist(); buildWorld(); },
   wear(id) { save.outfit = id; persist(); rider.setOutfit(outfitById(id)); },
   buy(kind, id) {
     const list = { maps: MAPS, vehicles: VEHICLES, props: PROPS, outfits: OUTFITS }[kind], item = list.find((x) => x.id === id);
@@ -1039,6 +1096,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Space' && G.state === 'setup') { e.preventDefault(); ui.cbs.launch(); }
   else if ((e.code === 'KeyR' && (G.state === 'results' || G.state === 'run')) || (e.code === 'Space' && G.state === 'results' && !e.repeat && document.querySelector('.results'))) { e.preventDefault(); ui.cbs.retry(); }
   else if (e.code === 'Escape' && G.state === 'replay') endReplay();
+  else if (e.code === 'KeyZ' && (e.ctrlKey || e.metaKey) && G.state === 'setup') { e.preventDefault(); undo(); }
   else if (e.code === 'KeyR' && G.state === 'setup') { tool.yaw = (tool.yaw + 45) % 360; ui.refreshSetup(); }
   else if (e.code === 'Escape' && G.state === 'run') finishRun();
 });
