@@ -66,6 +66,17 @@ const TOP = BOARD.end;   // where the worktop starts
 // jelly: wobbly to look at, and it flings whoever touches it
 const jelly = (x, z, c, c2) => [S([x, TOP[1] + 0.9, z], [2.6, 1.8, 2.6], c, { kick: 14, bounce: 0.5, fr: 0.1, r: [0, 45, 0] }), S([x, TOP[1] + 2, z], [1.8, 0.5, 1.8], c2, { kick: 14, bounce: 0.5, fr: 0.1, r: [0, 45, 0] })];
 
+// the broken coaster: a big drop, a climb, a gap where track should be, then the other half of the track
+const DROP = path(0, 40, 0, [[5, -46], [24, 0], [16, 46], [8, 0], [9, 24]], 6, '#F7FAFC', { t: 0.5, fr: 0.05, place: true });
+const REST = path(82, 19, -6, [[8, -18], [20, 0], [10, 24]], 9, '#F7FAFC', { t: 0.5, fr: 0.05, place: true });
+// red rails along both edges of a track
+const rails = (slabs, w) => slabs.flatMap((s) => [-1, 1].map((k) => { const a = s.r[2] * Math.PI / 180, up = 0.42; return S([s.p[0] - Math.sin(a) * up, s.p[1] + Math.cos(a) * up, k * (w / 2 - 0.15)], [s.s[0], 0.4, 0.3], '#D6202C', { r: s.r, fr: 0.05 }); }));
+// a bouncy castle: a floor and turrets that throw whoever lands on them
+const castle = (x) => [
+  slab(x - 7, 2.6, x + 8, 0.9, 13, '#FFD21F', { t: 1.2, kick: 13, bounce: 0.6, fr: 0.3 }), S([x - 1, 0.4, 0], [12, 0.8, 12.6], '#3FA7E0'),
+  ...[-5.6, 5.6].flatMap((z) => [-5.6, 5.6].flatMap((d) => [S([x + d, 3.4, z], [2, 4, 2], '#E0387A', { kick: 12, bounce: 0.6, fr: 0.3 }), S([x + d, 5.8, z], [1.3, 0.9, 1.3], '#FFD21F', { r: [0, 45, 0] })])),
+];
+
 // goals: the first three not yet done are shown; new ones go at the end (what's done is saved by position)
 export const MAPS = [
   {
@@ -234,6 +245,25 @@ export const MAPS = [
     ],
     decor: 'kitchen', dust: ['#FFFFFF', '#FFE98A', '#D6203C'],
     goals: [{ t: 'dmg', n: 9000, pay: 2500 }, { t: 'head', n: 2500, pay: 2000 }, { t: 'bones', n: 4, pay: 2000 }, { t: 'air', n: 3.5, pay: 2800 }, { t: 'top', n: 95, pay: 2800 }, { t: 'dmg', n: 15000, pay: 4500 }],
+  },
+  {
+    id: 'coaster', name: 'Broken Coaster', price: 55000, pay: 7, blurb: 'The middle bit is being repaired. Keep your arms inside.',
+    sky: ['#4B8FD6', '#FCE3D2'], fog: ['#F6DCD0', 100, 300], ground: '#7DBB5E',
+    cam: 1.3, start: [-6, 40, 0], tilt: 0, focus: [58, 16, 0], view: [54, 42, 88],
+    statics: [
+      S([-6.5, 39.5, 0], [13, 1, 9], '#C98F55', { place: true }),                          // the station
+      ...[-11, -2].flatMap((x) => [-3.8, 3.8].map((z) => S([x, 19.5, z], [0.5, 39, 0.5], '#F7FAFC'))),
+      ...withPosts(DROP, '#3F6FB8'), ...rails(DROP, 6), ...withPosts(REST, '#3F6FB8'), ...rails(REST, 9),
+      ...castle(127),
+      S([153, 1.2, -5], [3, 2.4, 5], '#C98F55'), S([153, 1.2, 5], [3, 2.4, 5], '#C98F55'),   // stalls behind
+      S([168, 3, 0], [1.4, 6, 26], '#8A5AE0'),                                              // the fairground wall
+    ],
+    props: [
+      { id: 'boost', x: 45, z: 0 }, { id: 'tnt', x: 141, z: 0 }, { id: 'tnt', x: 144, z: -1.4 }, { id: 'tnt', x: 144, z: 1.4 }, { id: 'pins', x: 158, z: 0 },
+      { id: 'cactus', x: 163, z: -2.5 }, { id: 'cactus', x: 163, z: 2.5 }, { id: 'glass', x: 153, z: 0 },
+    ],
+    decor: 'fair', dust: ['#FFD21F', '#E0387A', '#3FA7E0'],
+    goals: [{ t: 'dmg', n: 9000, pay: 3000 }, { t: 'air', n: 3, pay: 2500 }, { t: 'tnt', n: 1, pay: 2500 }, { t: 'top', n: 120, pay: 3200 }, { t: 'flip', n: 2, pay: 3500 }, { t: 'dmg', n: 16000, pay: 5500 }],
   },
 ];
 // what each goal asks for, for the screens

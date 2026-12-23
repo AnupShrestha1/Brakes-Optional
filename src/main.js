@@ -279,6 +279,29 @@ function decorate(map, g) {
     add(new THREE.IcosahedronGeometry(1.5, 0), pale, 0, 16.4, 5.4); add(new THREE.ConeGeometry(0.5, 0.7, 3), lam('#D6426A'), 0, 17.2, 6.6, Math.PI);
     add(new THREE.CylinderGeometry(0.9, 1.1, 12, 6), fur, 8, 1.2, 0, Math.PI / 2);
     cat.position.set(112, 0, -24); cat.rotation.y = -0.5; g.add(cat);
+  } else if (map.decor === 'fair') {
+    const add = (geo, m, x, y, z, p = g) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); p.add(o); return o; };
+    const cols = ['#E0387A', '#3FA7E0', '#FFD21F', '#5FC06A', '#8A5AE0'], white = lam('#F7FAFC');
+    // the big wheel, straight behind the gap in the track
+    const wheel = new THREE.Group(); wheel.position.set(70, 27, -44); g.add(wheel);
+    for (const z of [-1.5, 1.5]) add(new THREE.TorusGeometry(21, 0.5, 5, 32), lam('#D6202C'), 0, 0, z, wheel);
+    for (let k = 0; k < 12; k++) {
+      const a = k * Math.PI / 6, sp = add(new THREE.BoxGeometry(0.35, 42, 0.35), white, 0, 0, 0, wheel); if (k < 6) sp.rotation.z = a; else wheel.remove(sp);
+      add(new THREE.BoxGeometry(3.4, 2.4, 3), lam(cols[k % 5]), Math.cos(a) * 21, Math.sin(a) * 21 - 1.8, 0, wheel); add(new THREE.ConeGeometry(2.6, 1.4, 6), white, Math.cos(a) * 21, Math.sin(a) * 21 + 0.6, 0, wheel);
+    }
+    for (const s of [-1, 1]) { const l = add(new THREE.BoxGeometry(0.9, 31, 0.9), lam('#3F6FB8'), 70 + s * 7, 13, -41); l.rotation.z = s * 0.5; }
+    // striped tents and stalls
+    for (let i = 0; i < 13; i++) {
+      const x = -30 + i * 18 + rnd() * 6, z = -30 - rnd() * 6 - (Math.abs(x - 70) < 26 ? 30 : 0), c = cols[i % 5], r = 5 + rnd() * 3;
+      add(new THREE.CylinderGeometry(r, r, 5, 10), white, x, 2.5, z);
+      for (let k = 0; k < 5; k++) { const b = add(new THREE.BoxGeometry(r * 0.42, 5, r * 2 + 0.1), lam(c), x, 2.5, z); b.rotation.y = k * Math.PI / 5; }
+      add(new THREE.ConeGeometry(r * 1.25, 5, 10), lam(c), x, 7.5, z); add(new THREE.BoxGeometry(1.8, 0.9, 0.1), lam('#FFD21F'), x + 0.9, 10.6, z);
+    }
+    // bunting along the front, and loose balloons
+    for (let i = 0; i < 60; i++) { const f = add(new THREE.ConeGeometry(0.5, 1.1, 3), lam(cols[i % 5]), 96 + i * 1.5, 9 - Math.sin((i % 12) / 12 * Math.PI) * 1.6, -13); f.rotation.x = Math.PI; }
+    for (let i = 0; i <= 5; i++) add(new THREE.BoxGeometry(0.3, 9.4, 0.3), white, 96 + i * 18, 4.7, -13);
+    for (let i = 0; i < 16; i++) add(new THREE.IcosahedronGeometry(0.9, 1), lam(cols[i % 5]), 10 + rnd() * 150, 12 + rnd() * 34, -16 - rnd() * 12);
+    for (let i = 0; i < 22; i++) { const x = -30 + rnd() * 230, z = -58 - rnd() * 30; add(new THREE.CylinderGeometry(0.4, 0.5, 3, 5), lam('#7A5A3A'), x, 1.5, z); add(new THREE.IcosahedronGeometry(3 + rnd() * 1.5, 0), lam('#4E9A48'), x, 5, z); }
   } else if (map.decor === 'desert') {
     for (let i = 0; i < 26; i++) {
       const x = -20 + rnd() * 160, z = (rnd() < 0.5 ? -1 : 1) * (14 + rnd() * 40);
@@ -646,10 +669,12 @@ function fireBumper() {
   let dx = world.x[p] - S.c[0], dz = world.z[p] - S.c[2];
   // long ones (rails, flippers) push straight off their long face, square ones away from the middle
   if (S.h[0] > S.h[2] * 3) { const side = Math.sign(dx * S.R[6] + dz * S.R[8]) || 1; dx = S.R[6] * side; dz = S.R[8] * side; }
+  const flat = S.h[0] > 4 && S.h[2] > 4;   // one to land on: up and onwards
+  if (flat) { dx = 1; dz = 0; }
   dx += 0.3 * Math.hypot(dx, dz);   // with a nudge down the course, so nobody ping-pongs on the spot
   const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
   const add = Math.max(0, S.kick - (v[0] * dx + v[2] * dz));
-  for (const i of rider.ids) world.addVel(i, dx * add, S.kick * 0.23, dz * add);
+  for (const i of rider.ids) world.addVel(i, dx * add, flat ? Math.max(0, S.kick * 0.7 - v[1]) : S.kick * 0.23, dz * add);
   const i = rider.id.chest, h = rider.hit(i, S.kick, G.t);
   if (h) G.frameHits.push({ ...h, i, kind: 'static', other: S });
   spray(world.x[p], world.y[p], world.z[p], 12, 4, ['#FFE27A', '#FFFFFF', '#E0387A'], 0.1);
