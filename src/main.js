@@ -305,6 +305,24 @@ function decorate(map, g) {
     for (let i = 0; i <= 5; i++) add(new THREE.BoxGeometry(0.3, 9.4, 0.3), white, 96 + i * 18, 4.7, -13);
     for (let i = 0; i < 16; i++) add(new THREE.IcosahedronGeometry(0.9, 1), lam(cols[i % 5]), 10 + rnd() * 150, 12 + rnd() * 34, -16 - rnd() * 12);
     for (let i = 0; i < 22; i++) { const x = -30 + rnd() * 230, z = -58 - rnd() * 30; add(new THREE.CylinderGeometry(0.4, 0.5, 3, 5), lam('#7A5A3A'), x, 1.5, z); add(new THREE.IcosahedronGeometry(3 + rnd() * 1.5, 0), lam('#4E9A48'), x, 5, z); }
+  } else if (map.decor === 'moon') {
+    const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
+    const glow = (c) => new THREE.MeshBasicMaterial({ color: c, fog: false }), dust = lam('#9296A4'), rim = lam('#B4B8C4'), white = lam('#F7FAFC');
+    // stars, and home a long way off
+    for (let i = 0; i < 130; i++) { const a = rnd() * Math.PI * 2, h = 30 + rnd() * 190; add(new THREE.BoxGeometry(0.9, 0.9, 0.9), glow(i % 6 ? '#FFFFFF' : '#FFE27D'), 60 + Math.cos(a) * 250, h, Math.sin(a) * 250); }
+    add(new THREE.IcosahedronGeometry(19, 2), glow('#3F8FD8'), 96, 74, -170);
+    for (const [x, y, r] of [[-7, 6, 9], [6, -5, 8], [5, 9, 5]]) add(new THREE.IcosahedronGeometry(r, 1), glow('#6AC06A'), 96 + x, 74 + y, -170 + 19 - r * 0.78);
+    // craters, hills and boulders
+    for (let i = 0; i < 26; i++) {
+      const x = -20 + rnd() * 230, z = (rnd() < 0.72 ? -1 : 1) * (20 + rnd() * 60), r = 3 + rnd() * 6;
+      const t = add(new THREE.TorusGeometry(r, r * 0.22, 5, 14), rim, x, 0, z); t.rotation.x = Math.PI / 2; add(new THREE.CylinderGeometry(r * 0.9, r * 0.9, 0.1, 14), dust, x, 0.05, z);
+    }
+    for (let i = 0; i < 12; i++) add(new THREE.ConeGeometry(18 + rnd() * 16, 14 + rnd() * 20, 7), dust, -40 + i * 24, 5, -110 - rnd() * 40);
+    // domes with a tunnel between them, solar panels, a flag that never quite stands still
+    for (const [x, r] of [[8, 8], [30, 11], [54, 7]]) { add(new THREE.IcosahedronGeometry(r, 2), white, x, 0, -30); add(new THREE.TorusGeometry(r, 0.4, 5, 24), lam('#D6202C'), x, 1, -30).rotation.x = Math.PI / 2; add(new THREE.BoxGeometry(2.4, 3.4, 1), lam('#1B2333'), x, 1.7, -30 + r); }
+    add(new THREE.CylinderGeometry(2, 2, 40, 8), white, 30, 1, -30).rotation.z = Math.PI / 2;
+    for (let i = 0; i < 5; i++) { add(new THREE.CylinderGeometry(0.2, 0.2, 4, 5), rim, 76 + i * 9, 2, -24); add(new THREE.BoxGeometry(7, 0.2, 4), lam('#2F55C8'), 76 + i * 9, 4.4, -24).rotation.x = 0.6; }
+    add(new THREE.CylinderGeometry(0.12, 0.12, 8, 5), white, 66, 4, 10); add(new THREE.BoxGeometry(3.4, 2.2, 0.1), lam('#FFD21F'), 67.7, 6.8, 10); add(new THREE.BoxGeometry(1.7, 1.1, 0.14), lam('#1B2333'), 66.9, 7.3, 10); add(new THREE.BoxGeometry(1.7, 1.1, 0.14), lam('#1B2333'), 68.6, 6.2, 10);
   } else if (map.decor === 'desert') {
     for (let i = 0; i < 26; i++) {
       const x = -20 + rnd() * 160, z = (rnd() < 0.5 ? -1 : 1) * (14 + rnd() * 40);
@@ -333,7 +351,7 @@ function buildWorld() {
   for (const P of props) removeProp(scene, P);
   for (const b of G.booms) scene.remove(b.fire, b.light);
   G.booms = []; G.pendingBoom = null; G.tnt = 0; clearDebris(); IP.ok = false;
-  world = new World();
+  world = new World(); if (map.g) world.g = map.g;
   // the ground goes on far beyond the map, so nobody steers off the edge of the world
   world.addStatic([40, -5.05, 0], [500, 5, 500], rot(0, 0, 0), { fr: 0.6 });
   for (const s of map.statics) world.addStatic(s.p, s.s.map((v) => v / 2), rot(...s.r), { fr: s.fr, bounce: s.bounce }).kick = s.kick;
@@ -470,7 +488,7 @@ function runOver(dt) {
   const m = world.motion(rider.ids);
   G.still = m < 0.35 ? G.still + dt : 0;
   G.idle = m < (vehicle.attached ? 1 : 2.5) ? G.idle + dt : 0;
-  return (G.t > 1.5 && (G.still > 0.6 || (G.idle > 1.2 && G.t - G.hitAt > 1.2))) || G.t > 16 || world.y[rider.id.pelvis] < -15;
+  return (G.t > 1.5 && (G.still > 0.6 || (G.idle > 1.2 && G.t - G.hitAt > 1.2))) || G.t > (map.g ? 19 : 16) || world.y[rider.id.pelvis] < -15;
 }
 
 // ---------- keeping it smooth on slow devices ----------

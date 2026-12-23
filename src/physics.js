@@ -36,6 +36,7 @@ export class World {
     this.onHit = null;
     this.h = 1 / 60 / STEPS;
     this.time = 0;
+    this.g = GRAV;     // maps can be lighter
     this.drag = 0.97;  // share of speed kept per second of air drag
   }
 
@@ -211,7 +212,7 @@ export class World {
 
   substep(h) {
     const { x, y, z, px, py, pz, w, n } = this;
-    const g = GRAV * h * h, dr = Math.pow(this.drag, h), vm = VMAX * h;
+    const g = this.g * h * h, dr = Math.pow(this.drag, h), vm = VMAX * h;
     for (let i = 0; i < n; i++) {
       if (!w[i]) { px[i] = x[i]; py[i] = y[i]; pz[i] = z[i]; continue; }
       let vx = (x[i] - px[i]) * dr, vy = (y[i] - py[i]) * dr, vz = (z[i] - pz[i]) * dr;

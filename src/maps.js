@@ -71,11 +71,16 @@ const DROP = path(0, 40, 0, [[5, -46], [24, 0], [16, 46], [8, 0], [9, 24]], 6, '
 const REST = path(82, 19, -6, [[8, -18], [20, 0], [10, 24]], 9, '#F7FAFC', { t: 0.5, fr: 0.05, place: true });
 // red rails along both edges of a track
 const rails = (slabs, w) => slabs.flatMap((s) => [-1, 1].map((k) => { const a = s.r[2] * Math.PI / 180, up = 0.42; return S([s.p[0] - Math.sin(a) * up, s.p[1] + Math.cos(a) * up, k * (w / 2 - 0.15)], [s.s[0], 0.4, 0.3], '#D6202C', { r: s.r, fr: 0.05 }); }));
+// an inflatable pod: throws back whoever hits it
+const bumperPod = (x, z) => [S([x, 2, z], [4.4, 4, 4.4], '#F28A2E', { kick: 15, bounce: 0.5, fr: 0.2, r: [0, 45, 0] }), S([x, 4.6, z], [2.8, 1.2, 2.8], '#FFD21F', { kick: 15, bounce: 0.5, fr: 0.2, r: [0, 45, 0] })];
 // a bouncy castle: a floor and turrets that throw whoever lands on them
 const castle = (x) => [
   slab(x - 7, 2.6, x + 8, 0.9, 13, '#FFD21F', { t: 1.2, kick: 13, bounce: 0.6, fr: 0.3 }), S([x - 1, 0.4, 0], [12, 0.8, 12.6], '#3FA7E0'),
   ...[-5.6, 5.6].flatMap((z) => [-5.6, 5.6].flatMap((d) => [S([x + d, 3.4, z], [2, 4, 2], '#E0387A', { kick: 12, bounce: 0.6, fr: 0.3 }), S([x + d, 5.8, z], [1.3, 0.9, 1.3], '#FFD21F', { r: [0, 45, 0] })])),
 ];
+
+// moon base: a launch rail
+const RAIL = path(0, 24, 0, [[4, -28], [26, 0], [12, 28], [16, 0], [10, 24]], 7, '#E4E8F0', { t: 0.5, fr: 0.03, place: true });
 
 // goals: the first three not yet done are shown; new ones go at the end (what's done is saved by position)
 export const MAPS = [
@@ -264,6 +269,27 @@ export const MAPS = [
     ],
     decor: 'fair', dust: ['#FFD21F', '#E0387A', '#3FA7E0'],
     goals: [{ t: 'dmg', n: 9000, pay: 3000 }, { t: 'air', n: 3, pay: 2500 }, { t: 'tnt', n: 1, pay: 2500 }, { t: 'top', n: 120, pay: 3200 }, { t: 'flip', n: 2, pay: 3500 }, { t: 'dmg', n: 16000, pay: 5500 }],
+  },
+  {
+    id: 'moon', name: 'Moon Base', price: 75000, pay: 9, blurb: 'Half the gravity. All of the momentum.',
+    sky: ['#0B1026', '#2B3358'], fog: ['#2B3358', 120, 380], ground: '#A4A8B6', g: -4.6,
+    cam: 1.5, start: [-6, 24, 0], tilt: 0, focus: [62, 12, 0], view: [58, 40, 86],
+    statics: [
+      S([-6.5, 23.5, 0], [13, 1, 10], '#C6CCD8', { place: true }), S([-7, 11.5, 0], [10, 23, 8], '#E4E8F0'), S([-7, 18, 4.1], [7, 3, 0.3], '#D6202C'),
+      ...withPosts(RAIL, '#5A6470'), ...rails(RAIL, 7),
+      S([60, -0.4, 0], [320, 1, 160], '#A4A8B6', { place: true }),                          // the surface
+      ...bumperPod(90, 0), ...bumperPod(101, -6), ...bumperPod(101, 6),                     // inflatable pods
+      S([118, 5, 0], [5, 10, 5], '#E0B040'), S([118, 11.5, 0], [3.4, 3, 3.4], '#C6CCD8'),   // the lander
+      ...[-3.4, 3.4].flatMap((z) => [-3.4, 3.4].map((x) => S([118 + x, 1.5, z], [0.5, 3, 0.5], '#5A6470'))),
+      S([140, 14, 0], [7, 28, 9], '#F7FAFC'), S([140, 26, 0], [7.2, 3, 9.2], '#D6202C'), S([140, 31, 0], [4, 6, 5], '#D6202C'),   // tomorrow's rocket
+      S([140, 4, 7], [5, 8, 5], '#D6202C'), S([140, 4, -7], [5, 8, 5], '#D6202C'),
+    ],
+    props: [
+      { id: 'boost', x: 46, z: 0 }, { id: 'boost', x: 53, z: 0 }, { id: 'glass', x: 110, z: 0 }, { id: 'tnt', x: 113, z: 0 }, { id: 'tnt', x: 113, z: 2 }, { id: 'tnt', x: 113, z: -2 },
+      { id: 'tnt', x: 133, z: -2 }, { id: 'tnt', x: 133, z: 2 }, { id: 'barrel', x: 131, z: 0 }, { id: 'spring', x: 126, z: 0 },
+    ],
+    decor: 'moon', dust: ['#C6CCD8', '#A4A8B6', '#FFFFFF'],
+    goals: [{ t: 'dmg', n: 8000, pay: 3500 }, { t: 'air', n: 6, pay: 3000 }, { t: 'tnt', n: 2, pay: 3500 }, { t: 'flip', n: 3, pay: 4000 }, { t: 'hit', n: 3000, pay: 4000 }, { t: 'dmg', n: 16000, pay: 7000 }],
   },
 ];
 // what each goal asks for, for the screens

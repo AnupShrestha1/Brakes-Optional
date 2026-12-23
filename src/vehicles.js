@@ -262,7 +262,7 @@ export class Vehicle {
   // wings: the faster it goes, the more of Buckle's weight they carry, and the nose follows the way it's flying
   glide(dt) {
     const w = this.world, B = this.box, R = B.R, v = w.boxVel(B, this._v), sp = Math.hypot(v[0], v[2]);
-    const up = Math.min(v[1] < -9 ? 12 : 6.5, sp * 0.5) * dt, on = sp < 30 && v[1] < 0 ? Math.min(7, -v[1]) * dt / (sp || 1) : 0;   // height turns into speed
+    const up = Math.min(v[1] < -9 ? 12 : 6.5, sp * 0.5) * (w.g / -9.8) * dt, on = sp < 30 && v[1] < 0 ? Math.min(7, -v[1]) * dt / (sp || 1) : 0;   // height turns into speed
     for (const i of [...this.ids, ...this.crew]) w.addVel(i, v[0] * on, up, v[2] * on);
     // pitch towards the flight path about the sideways axis (R[6..8])
     const want = Math.atan2(v[1], sp || 1) * 0.6, pitch = Math.asin(Math.max(-1, Math.min(1, R[1]))), rate = this.prevPitch == null ? 0 : (pitch - this.prevPitch) / dt;
