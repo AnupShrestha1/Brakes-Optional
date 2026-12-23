@@ -25,7 +25,7 @@ Play it at **https://brakes-optional.vercel.app**.
 1. Pick a map and a ride.
 2. Choose a prop in the dock and tap the map to place it. Drag a placed prop to move it, tap it to turn it, right-click it (or use **Remove**) to take it away, and **Undo** or `Ctrl+Z` to take anything back.
 3. Set the launch power and press **Launch** (or `Space`).
-4. Turn your ride with the arrow keys, `WASD` or by dragging. Press **Bail!** (`Space`) to leap off at the right moment, then steer Buckle through the air. You get three seconds of steering, and good hits top it up. `R` starts again at any time.
+4. Turn your ride with the arrow keys, `WASD` or by dragging. Press **Bail!** (`Space`) to leap off at the right moment, then steer Buckle through the air. You get three seconds of steering, and good hits top it up. `R` starts again at any time. Let go of the wheel and a ride straightens itself up. A gamepad works too: left stick to steer, bottom button to launch, bail and go again.
 5. When it's over, press **Replay** to see it again at half speed, **Again** (`R`) for another go, or go to the shop.
 
 ## Running it locally

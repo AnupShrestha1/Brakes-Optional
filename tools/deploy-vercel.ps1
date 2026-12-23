@@ -16,6 +16,7 @@ $site = Join-Path $root 'dist/vercel/brakes-optional'
 New-Item -ItemType Directory -Force $site | Out-Null
 Get-ChildItem $site -Force | Where-Object { $_.Name -ne '.vercel' } | Remove-Item -Recurse -Force
 Copy-Item -Recurse (Join-Path $root 'dist/crazygames/*') $site
+Copy-Item (Join-Path $root 'share.jpg') $site   # the picture shown with a shared link
 
 # the CLI writes progress to stderr, which Windows PowerShell would treat as a failure: judge by the exit code
 $ErrorActionPreference = 'Continue'

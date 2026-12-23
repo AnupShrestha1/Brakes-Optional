@@ -523,6 +523,7 @@ function frame() {
   requestAnimationFrame(frame);
   const real = clock.getDelta(), dt = Math.min(0.05, real);
   if (G.state === 'run') watchSpeed(real * 1000);
+  padButtons();
   if (G.state === 'run') {
     // slow motion after a big hit
     if (G.slow > 0) { G.slow -= dt; G.timeScale += (0.35 - G.timeScale) * Math.min(1, dt * 12); } else G.timeScale += (1 - G.timeScale) * Math.min(1, dt * 7);
@@ -618,10 +619,21 @@ function simStep(step) {
 // ---------- playing the run: bail off the ride, then steer Buckle through the air ----------
 const STEER_TIME = 3, STEER_ACC = 16, RIDE_ACC = 12, STEER_MAX = 13;   // seconds of steering in the tank, how hard it pushes Buckle, and how hard it turns a ride (m/s2)
 const keys = new Set(), drag = { x: 0, y: 0 };
+const gamepad = () => (navigator.getGamepads ? [...navigator.getGamepads()].find((p) => p && p.connected && p.mapping === 'standard') : null);
+// the bottom button does whatever Space does, the right one goes again
+let padWas = [false, false];
+function padButtons() {
+  const p = gamepad(); if (!p) return;
+  const now = [p.buttons[0].pressed, p.buttons[1].pressed], hit = now.map((b, i) => b && !padWas[i]); padWas = now;
+  if (hit[0]) { if (G.state === 'run') bail(); else if (G.state === 'setup') ui.cbs.launch(); else if (G.state === 'menu') ui.cbs.play(); else if (G.state === 'results' && document.querySelector('.results')) ui.cbs.retry(); }
+  else if (hit[1] && (G.state === 'run' || (G.state === 'results' && document.querySelector('.results')))) ui.cbs.retry();
+}
 // what the player is asking for: x = screen right, y = away from the camera, length up to 1
 function steerInput() {
   const k = (...c) => c.some((q) => keys.has(q)) ? 1 : 0;
   let x = k('ArrowRight', 'KeyD') - k('ArrowLeft', 'KeyA') + drag.x, y = k('ArrowUp', 'KeyW') - k('ArrowDown', 'KeyS') + drag.y;
+  const pad = gamepad();
+  if (pad) { x += Math.abs(pad.axes[0]) > 0.2 ? pad.axes[0] : 0; y -= Math.abs(pad.axes[1]) > 0.2 ? pad.axes[1] : 0; }
   const l = Math.hypot(x, y);
   if (l > 1) { x /= l; y /= l; }
   return [x, y, Math.min(1, l)];
@@ -636,26 +648,31 @@ function steerRider(step) {
   }
   if (!riding && G.juice <= 0) return;
   const [x, y, l] = steerInput();
+  if (riding) { turnRide(l < 0.15 ? 0 : x, step); return; }
   if (l < 0.15) return;
-  if (!riding) G.juice = Math.max(0, G.juice - step * l);
+  G.juice = Math.max(0, G.juice - step * l);
   // the run camera always looks along (0.66, -0.75) on the ground plane, so screen directions are fixed
-  const dv = (riding ? RIDE_ACC : STEER_ACC) * step;
+  const dv = STEER_ACC * step;
   let vx = (x * 0.75 + y * 0.66) * dv, vz = (x * 0.66 - y * 0.75) * dv;
-  if (riding) {
-    // a ride can be turned but not pushed: keep only the sideways part, and the speed it already had
-    const v = world.boxVel(vehicle.box, vNow), sp = Math.hypot(v[0], v[2]);
-    if (sp < 1.5) return;
-    const hx = v[0] / sp, hz = v[2] / sp, side = (hx * vz - hz * vx) * Math.min(1, sp / 6);
-    vx = -hz * side; vz = hx * side;
-    const keep = sp / Math.hypot(v[0] + vx, v[2] + vz);
-    vx = (v[0] + vx) * keep - v[0]; vz = (v[2] + vz) * keep - v[2];
-  } else {
-    // off it he can be pushed any way, but only up to a speed: steering aims him, the map does the hurting
-    const p = rider.id.pelvis, v = world.vel(p, vNow), l2 = Math.hypot(vx, vz) || 1, along = (v[0] * vx + v[2] * vz) / l2;
-    const k = Math.max(0, Math.min(1, (STEER_MAX - along) / 4)); vx *= k; vz *= k;
-  }
+  // he can be pushed any way, but only up to a speed: steering aims him, the map does the hurting
+  const p = rider.id.pelvis, v = world.vel(p, vNow), l2 = Math.hypot(vx, vz) || 1, along = (v[0] * vx + v[2] * vz) / l2;
+  const k = Math.max(0, Math.min(1, (STEER_MAX - along) / 4)); vx *= k; vz *= k;
   for (const i of rider.ids) world.addVel(i, vx, 0, vz);
-  if (riding) for (const i of vehicle.ids) world.addVel(i, vx, 0, vz);
+}
+// a ride steers like a car: x = -1..1 turns it left or right at the speed it has, and with hands off the
+// wheel it eases back to running straight down the course, so a tap moves you over instead of off the edge
+function turnRide(x, step) {
+  const v = world.boxVel(vehicle.box, vNow), sp = Math.hypot(v[0], v[2]);
+  if (sp < 1.5) return;
+  const hx = v[0] / sp, hz = v[2] / sp, off = Math.atan2(hz, hx);
+  let side = x * RIDE_ACC;
+  if (!x) { if (Math.abs(off) > 1.2 || Math.abs(off) < 0.004) return; side = -clamp(off * 2.2 * sp, -RIDE_ACC * 0.8, RIDE_ACC * 0.8); }
+  side *= Math.min(1, sp / 6) * step;
+  let vx = -hz * side, vz = hx * side;
+  const keep = sp / Math.hypot(v[0] + vx, v[2] + vz);   // turned, not pushed
+  vx = (v[0] + vx) * keep - v[0]; vz = (v[2] + vz) * keep - v[2];
+  for (const i of rider.ids) world.addVel(i, vx, 0, vz);
+  for (const i of vehicle.ids) world.addVel(i, vx, 0, vz);
 }
 // style: time in the air and whole flips, paid in coins when Buckle comes down
 function trackTricks(step) {
