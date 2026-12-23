@@ -151,6 +151,13 @@ export class UI {
     this.layer.appendChild(el);
     this.pops.push({ el, pos: pos.clone(), sum: v, part, top: add ? Math.max(last.top, v - last.sum) : v, t: add ? 0.1 : 0, dx: (Math.random() - 0.5) * 40 });
   }
+  // the insurer's view of a really big hit, stamped across the claim
+  verdict(v, part) {
+    this.el.querySelector('.verdict')?.remove();
+    const say = v > 2500 ? ['Total loss', 'Policy cancelled', 'Beyond repair'] : part === 'head' ? ['Helmet not covered', 'No claims bonus: gone', 'Use your head less'] : ['Not covered', 'Act of gravity', 'See small print', 'Premium going up'];
+    const el = document.createElement('div'); el.className = 'verdict stamp'; el.textContent = say[Math.floor(Math.random() * say.length)];
+    this.el.appendChild(el); setTimeout(() => el.remove(), 1100);
+  }
   banner(text, cls = '') {
     const b = $('.banners', this.el) || this.el;
     const el = document.createElement('div'); el.className = 'banner ' + cls; el.textContent = text;

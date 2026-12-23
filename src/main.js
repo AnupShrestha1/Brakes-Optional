@@ -428,7 +428,7 @@ function launch() {
 // ---------- results ----------
 function finishRun() {
   if (G.state !== 'run') return;
-  landTrick();
+  landTrick(); audio.hush(); G.verdictAt = -9;
   G.state = 'results';
   platform.gameplayStop();
   const total = Math.round(rider.total);
@@ -570,6 +570,8 @@ function processHits() {
   ui.setDamage(rider.total); ui.setBody(rider.dmg, rider.broken);
   audio.thud(Math.min(1, sum / 300));
   if (broke.length) { audio.crack(); for (const b of broke) ui.banner(`${b} broken!`); }
+  if (sum > 150) audio.oof(Math.min(1, sum / 900));
+  if (sum > 900 && G.t - (G.verdictAt ?? -9) > 1.6) { G.verdictAt = G.t; ui.verdict(sum, top.part.id); audio.stamp(); }
   if (sum > 40) G.shake = Math.min(1, G.shake + sum / 500);   // only real slams shake the camera
   G.hitAt = G.t;
   // slow motion is for the slams worth seeing, and not over and over
@@ -678,8 +680,9 @@ function turnRide(x, step) {
 function trackTricks(step) {
   const w = world, a = rider.id.pelvis, b = rider.id.chest;
   const down = rider.ids.some((i) => w.contact[i]) || (vehicle.attached && vehicle.box.ids.some((i) => w.contact[i]));
-  if (down) { landTrick(); return; }
+  if (down) { audio.hush(); landTrick(); return; }
   G.air += step;
+  if (!vehicle.attached && G.air > 0.8 && (w.y[a] - w.py[a]) / w.h < -6) audio.aah();
   const dx = w.x[b] - w.x[a], dy = w.y[b] - w.y[a];
   if (Math.hypot(dx, dy) < 0.1) { G.ang = null; return; }   // lying across the view: no clear angle
   const ang = Math.atan2(dy, dx);

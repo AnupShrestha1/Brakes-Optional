@@ -191,6 +191,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .scribble { margin: 0; font: 700 19px/1.15 var(--hand); color: var(--pen); transform: rotate(-2deg); }
 .scribble.tip { position: absolute; bottom: 106px; left: 50%; transform: translateX(-50%) rotate(-2deg); white-space: nowrap; background: var(--white); border-radius: 4px; padding: 7px 14px 4px; }
 /* the claim's stamp comes down once the sheet is up */
+.verdict.stamp { position: absolute; left: 50%; top: 122px; translate: -50% 0; font-size: 29px; padding: 9px 15px; border-width: 5px; outline-width: 2px; background: rgba(247, 250, 252, .93); opacity: 1; white-space: nowrap; pointer-events: none; animation: thump .2s backwards cubic-bezier(.3, 0, .7, 1); }
+@media (max-width: 560px) { .verdict.stamp { font-size: 23px; top: 128px; } }
 .results .stamp { animation: thump .28s .35s backwards cubic-bezier(.3, 0, .7, 1); }
 @keyframes thump { from { transform: rotate(-14deg) scale(2.6); opacity: 0; } 75% { transform: rotate(-4deg) scale(.92); opacity: 1; } }
 

@@ -37,6 +37,15 @@ export const audio = {
     wind.g.gain.setTargetAtTime(k * k * 0.42, t, 0.12);
     wind.f.frequency.setTargetAtTime(350 + k * 1100, t, 0.12);
   },
+  // Buckle has opinions: a short "oof" for a good hit, a long "aaah" on the way down (cut off by whatever he lands on)
+  oof(k) {
+    if (!ctx || ctx.currentTime - this.oofAt < 0.45) return;
+    this.hush(); this.oofAt = ctx.currentTime;
+    voice(ctx.currentTime, 0.16 + k * 0.12, 210 + Math.random() * 70 + k * 90, 120, 480, 900, 0.3 + k * 0.25);
+  },
+  oofAt: -9, cry: null,
+  aah() { if (ctx && !this.cry) { const f = 330 + Math.random() * 90; this.cry = voice(ctx.currentTime, 2.6, f, f * 0.62, 780, 1250, 0.2, 6.5); } },
+  hush() { if (!this.cry) return; const g = this.cry.gain, t = ctx.currentTime; this.cry = null; g.cancelScheduledValues(t); g.setTargetAtTime(0, t, 0.02); },
   // a rubber stamp on a desk
   stamp() {
     if (!ctx) return;
@@ -100,6 +109,16 @@ export const audio = {
   buy() { if (!ctx) return; const t = ctx.currentTime; [523, 659, 784, 1047].forEach((f, i) => tone(t + i * 0.08, f, f, 0.14, 0.18, 'square')); },
 };
 
+// a buzz through two mouth-shaped filters is near enough a voice; wob is vibrato in Hz
+function voice(t, dur, f0, f1, m1, m2, vol, wob = 0) {
+  const o = ctx.createOscillator(), out = ctx.createGain();
+  o.type = 'sawtooth'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  if (wob) { const l = ctx.createOscillator(), a = ctx.createGain(); l.frequency.value = wob; a.gain.value = f0 * 0.05; l.connect(a); a.connect(o.frequency); l.start(t); l.stop(t + dur); }
+  for (const [m, q] of [[m1, 5], [m2, 8]]) { const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = m; f.Q.value = q; o.connect(f); f.connect(out); }
+  out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(vol, t + 0.03); out.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  out.connect(sfx); o.start(t); o.stop(t + dur + 0.02);
+  return out;
+}
 // endless noise through a filter, silent until its gain is raised
 function loop(type, freq) {
   const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
