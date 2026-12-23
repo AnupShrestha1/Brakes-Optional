@@ -453,7 +453,7 @@ function launch() {
   } else for (const i of [...vehicle.ids, ...rider.ids]) world.setVel(i, vx, vy, 0);
   G.bailAt = -9; G.nick = false;
   for (const P of props) if (P.drive) { P.drive.z = P.drive.z0; P.drive.honk = -9; }   // every run meets the same traffic
-  G.state = 'run'; G.juice = STEER_TIME; G.air = 0; G.spin = 0; G.ang = null; G.tricks = []; G.maxAir = 0; G.maxFlips = 0; G.airSum = 0; G.flipSum = 0; G.top = 0; G.bump = null; G.bumpT = 0; drag.x = drag.y = 0; G.eject = false; G.vPrev = null; REC.frames = []; G.t = 0; G.still = 0; G.idle = 0; G.hitAt = 0; G.slowAt = -9; G.hits = []; G.best = 0; G.slow = 0; G.timeScale = 1; G.camPos = null; G.camV = null;
+  G.state = 'run'; G.juice = STEER_TIME; G.air = 0; G.spin = 0; G.ang = null; G.tricks = []; G.maxAir = 0; G.maxFlips = 0; G.airSum = 0; G.flipSum = 0; G.top = 0; G.bump = null; G.bumpT = 0; G.gusts = 0; drag.x = drag.y = 0; G.eject = false; G.vPrev = null; REC.frames = []; G.t = 0; G.still = 0; G.idle = 0; G.hitAt = 0; G.slowAt = -9; G.hits = []; G.best = 0; G.slow = 0; G.timeScale = 1; G.camPos = null; G.camV = null;
   ui.showRun();
   audio.whoosh();
   platform.gameplayStart();
@@ -529,6 +529,13 @@ function runOver(dt) {
   G.idle = m < (vehicle.attached ? 1 : 2.5) ? G.idle + dt : 0;
   // lying in the road with something coming: wait for it
   if (G.still > 0.4 || G.idle > 1) { const p = rider.id.pelvis; for (const P of props) { const d = P.drive; if (!d) continue; const gap = (world.z[p] - d.z) * Math.sign(d.v); if (gap > 0 && gap < 32 && Math.abs(world.x[p] - P.x) < 1.6 && Math.abs(world.y[p] - P.y) < 2) { G.still = Math.min(G.still, 0.4); G.idle = Math.min(G.idle, 1); } } }
+  // nothing much happened: a gust picks everyone up and sends them on, twice at most
+  if (G.t > 1.5 && G.t < 14 && G.gusts < 2 && rider.total < 400 && (G.still > 0.25 || G.idle > 0.6 || (G.t > 7 && m < 3 && vehicle.attached && !G.gusts))) {
+    G.gusts++; G.still = G.idle = 0; G.vPrev = null;
+    for (const i of vehicle.attached ? [...vehicle.ids, ...rider.ids] : rider.ids) world.addVel(i, 7, 5, 0);
+    const p = riderPos(); audio.whoosh(); spray(p[0] - 1, p[1], p[2], 18, 5, ['#F7FAFC', '#D8ECF8'], 0.08); ui.banner('Helpful gust of wind', 'trick');
+    return false;
+  }
   return (G.t > 1.5 && (G.still > 0.6 || (G.idle > 1.2 && G.t - G.hitAt > 1.2))) || G.t > (map.g ? 19 : 16) + (m > 6 ? 5 : 0) || world.y[rider.id.pelvis] < -15;
 }
 
@@ -563,13 +570,14 @@ function frame() {
   if (G.state === 'run') {
     // slow motion after a big hit
     if (G.slow > 0) { G.slow -= dt; G.timeScale += (0.35 - G.timeScale) * Math.min(1, dt * 12); } else G.timeScale += (1 - G.timeScale) * Math.min(1, dt * 7);
-    acc += dt;
-    while (acc >= 1 / 60) {
+    // always the same steps, fewer of them in slow motion: a launch then ends the same way on every machine
+    acc += dt * G.timeScale;
+    while (acc >= 1 / 60 && G.state === 'run') {
       acc -= 1 / 60;
-      simStep((1 / 60) * G.timeScale);
+      simStep(1 / 60);
+      // the run ends once everything is still, or after a while, or if Buckle leaves the map
+      if (runOver(1 / 60)) finishRun();
     }
-    // the run ends once everything is still, or after a while, or if Buckle leaves the map
-    if (runOver(dt)) finishRun();
   }
   if (G.state === 'replay') replayFrame(dt);
   if (G.state === 'setup' || G.state === 'menu') traffic(dt);   // so you can see what you're in for
@@ -661,10 +669,10 @@ function simStep(step) {
       // coming down on its wheels and still rolling is a landing, not a crash
       const kept = Math.hypot(...vNow) / (Math.hypot(...G.vPrev) || 1), landed = vehicle.box.R[4] > 0.55 && kept > 0.65;
       if (vehicle.grace > 0) { if (vehicle.calm(step)) G.eject = true; }
-      else if (vehicle.bumps > 0 && (vehicle.bumps < vehicle.def.bumps ? vehicle.touching : dv > (landed ? 10 : 5) * G.timeScale)) {
+      else if (vehicle.bumps > 0 && (vehicle.bumps < vehicle.def.bumps ? vehicle.touching : dv > (landed ? 10 : 5))) {
         vehicle.bump(G.vPrev, vNow); vNow[0] = vNow[1] = vNow[2] = 0; world.boxVel(vehicle.box, vNow);
         const c = vehicle.box.c; audio.boing(); spray(c[0] + 0.8, c[1], c[2], 16, 5, ['#FFD21F', '#FFFFFF', '#3FA7E0'], 0.09); ui.banner(vehicle.bumps ? 'Bump!' : 'Bigger bump!', 'trick'); G.shake = Math.min(1, G.shake + 0.4);
-      } else if (dv > (vehicle.def.hop || landed ? 10 : 5) * G.timeScale) { G.eject = true; if (!G.bump) carryOn(G.vPrev, vNow); }
+      } else if (dv > (vehicle.def.hop || landed ? 10 : 5)) { G.eject = true; if (!G.bump) carryOn(G.vPrev, vNow); }
     }
     G.vPrev = [...vNow];
   }
@@ -818,18 +826,21 @@ function blendIn(f) {
   const n = IP.n, { x, y, z } = world;
   IP.cx.set(x.subarray(0, n)); IP.cy.set(y.subarray(0, n)); IP.cz.set(z.subarray(0, n));
   for (let i = 0; i < n; i++) { x[i] = IP.ox[i] + (x[i] - IP.ox[i]) * f; y[i] = IP.oy[i] + (y[i] - IP.oy[i]) * f; z[i] = IP.oz[i] + (z[i] - IP.oz[i]) * f; }
-  for (const B of world.boxes) if (B.alive) world.frame(B);
+  // what each box was is kept, not worked out again: a rounding error here would grow into a different crash
+  const F = IP.f || (IP.f = []); let k = 0;
+  for (const B of world.boxes) if (B.alive) { for (let q = 0; q < 9; q++) F[k++] = B.R[q]; for (let q = 0; q < 3; q++) F[k++] = B.c[q]; world.frame(B); }
 }
 function blendOut() {
   const n = IP.n;
   world.x.set(IP.cx.subarray(0, n)); world.y.set(IP.cy.subarray(0, n)); world.z.set(IP.cz.subarray(0, n));
-  for (const B of world.boxes) if (B.alive) world.frame(B);
+  let k = 0;
+  for (const B of world.boxes) if (B.alive) { for (let q = 0; q < 9; q++) B.R[q] = IP.f[k++]; for (let q = 0; q < 3; q++) B.c[q] = IP.f[k++]; }
 }
 
 // ---------- replay: every particle's position, each step, for up to ~18 s ----------
 const REC = { frames: [] };
 function recordFrame() {
-  if (REC.frames.length >= 1100) return;
+  if (REC.frames.length >= 1500) return;
   const n = world.n, a = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) { a[i * 3] = world.x[i]; a[i * 3 + 1] = world.y[i]; a[i * 3 + 2] = world.z[i]; }
   REC.frames.push({ t: G.t, a, dmg: rider.total });
