@@ -421,7 +421,7 @@ function onHit(i, sp, kind, other) {
     if (kind === 'static' && other.sharp) sp = 4 + Math.max(0, sp - 4) * Math.pow(other.sharp, 2 / 3);   // spikes: damage goes by speed^1.5
     sp = Math.min(sp, 34);   // a safety cap: nothing in the game should hit harder than this
     const h = rider.hit(i, sp, G.t);
-    if (h) { G.frameHits.push({ ...h, i, kind, other }); if (h.dmg > 45 && vehicle.attached) G.eject = true; }
+    if (h) { G.frameHits.push({ ...h, i, kind, other }); if (h.dmg > 45 && vehicle.attached && !vehicle.padded) G.eject = true; }
     return;
   }
   // knock a TNT crate hard enough and it goes off (after this substep)
@@ -431,7 +431,7 @@ function onHit(i, sp, kind, other) {
   if (sp > 7 && G.state === 'run' && G.t > G.bailAt && G.t - G.bailAt < 0.5 && (world.body[i] === VEHICLE_BODY || (kind === 'box' && other.body === VEHICLE_BODY))) { G.bailAt = -9; G.nick = true; }
   // the vehicle slamming into something throws the rider off
   // at once, not at the end of the step: otherwise the straps bring the rider to a gentle stop with the vehicle
-  if ((world.body[i] === VEHICLE_BODY || (kind === 'box' && other.body === VEHICLE_BODY)) && sp > (kind === 'static' && other.track && vehicle.box.R[4] > 0.55 ? 13 : 8.5) && G.t > 0.25 && vehicle.attached) { vehicle.eject(); audio.whoosh(); }
+  if ((world.body[i] === VEHICLE_BODY || (kind === 'box' && other.body === VEHICLE_BODY)) && sp > (kind === 'static' && other.track && vehicle.box.R[4] > 0.55 ? 13 : 8.5) && G.t > 0.25 && vehicle.attached && !vehicle.padded) { vehicle.eject(); audio.whoosh(); }
   const now = performance.now();
   if (sp > 6 && now - lastSound > 60) {
     lastSound = now;
@@ -529,7 +529,7 @@ function runOver(dt) {
   G.idle = m < (vehicle.attached ? 1 : 2.5) ? G.idle + dt : 0;
   // lying in the road with something coming: wait for it
   if (G.still > 0.4 || G.idle > 1) { const p = rider.id.pelvis; for (const P of props) { const d = P.drive; if (!d) continue; const gap = (world.z[p] - d.z) * Math.sign(d.v); if (gap > 0 && gap < 32 && Math.abs(world.x[p] - P.x) < 1.6 && Math.abs(world.y[p] - P.y) < 2) { G.still = Math.min(G.still, 0.4); G.idle = Math.min(G.idle, 1); } } }
-  return (G.t > 1.5 && (G.still > 0.6 || (G.idle > 1.2 && G.t - G.hitAt > 1.2))) || G.t > (map.g ? 19 : 16) || world.y[rider.id.pelvis] < -15;
+  return (G.t > 1.5 && (G.still > 0.6 || (G.idle > 1.2 && G.t - G.hitAt > 1.2))) || G.t > (map.g ? 19 : 16) + (m > 6 ? 5 : 0) || world.y[rider.id.pelvis] < -15;
 }
 
 // ---------- keeping it smooth on slow devices ----------
@@ -660,11 +660,15 @@ function simStep(step) {
       const dv = Math.hypot(vNow[0] - G.vPrev[0], vNow[1] - G.vPrev[1], vNow[2] - G.vPrev[2]);
       // coming down on its wheels and still rolling is a landing, not a crash
       const kept = Math.hypot(...vNow) / (Math.hypot(...G.vPrev) || 1), landed = vehicle.box.R[4] > 0.55 && kept > 0.65;
-      if (dv > (vehicle.def.hop || landed ? 10 : 5) * G.timeScale) { G.eject = true; if (!G.bump) carryOn(G.vPrev, vNow); }
+      if (vehicle.grace > 0) { if (vehicle.calm(step)) G.eject = true; }
+      else if (vehicle.bumps > 0 && (vehicle.bumps < vehicle.def.bumps ? vehicle.touching : dv > (landed ? 10 : 5) * G.timeScale)) {
+        vehicle.bump(G.vPrev, vNow); vNow[0] = vNow[1] = vNow[2] = 0; world.boxVel(vehicle.box, vNow);
+        const c = vehicle.box.c; audio.boing(); spray(c[0] + 0.8, c[1], c[2], 16, 5, ['#FFD21F', '#FFFFFF', '#3FA7E0'], 0.09); ui.banner(vehicle.bumps ? 'Bump!' : 'Bigger bump!', 'trick'); G.shake = Math.min(1, G.shake + 0.4);
+      } else if (dv > (vehicle.def.hop || landed ? 10 : 5) * G.timeScale) { G.eject = true; if (!G.bump) carryOn(G.vPrev, vNow); }
     }
     G.vPrev = [...vNow];
   }
-  if (G.eject || (vehicle.attached && vehicle.box.R[4] < -0.1)) { G.eject = false; if (vehicle.attached) { vehicle.eject(); audio.whoosh(); } }
+  if (G.eject || (vehicle.attached && !vehicle.padded && vehicle.box.R[4] < -0.1)) { G.eject = false; if (vehicle.attached) { vehicle.eject(); audio.whoosh(); } }
   const rp = riderPos(); for (const P of props) if (updateProp(P, world, step, rp) || G.pendingBoom === P) explode(P);
   G.t += step;
   if (G.nick) { G.nick = false; const c = Math.round(120 * map.pay); G.tricks.push({ name: 'Last-second bail', coins: c }); ui.banner(`Last-second bail +${c}`, 'trick'); audio.coin(2); }
@@ -1006,6 +1010,7 @@ function updateCamera(dt) {
 
 // orbit by dragging, zoom with the wheel or a pinch; a click (no drag) places a prop in setup
 const pointers = new Map();
+const slack = (e) => (e.pointerType === 'touch' ? 14 : 6);   // how far a tap may wander: fingers wobble
 let downAt = null;
 canvas.addEventListener('pointerdown', (e) => {
   audio.unlock();
@@ -1028,7 +1033,7 @@ canvas.addEventListener('pointermove', (e) => {
     p.x = e.clientX; p.y = e.clientY; return;
   }
   if (carry) {
-    if (!carry.to && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 6) return;
+    if (!carry.to && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < slack(e)) return;
     const to = pick(e);
     if (to) {
       // it stays under the finger where it was grabbed; the physics catches up when it's put down
@@ -1053,7 +1058,7 @@ canvas.addEventListener('pointermove', (e) => {
 const endPointer = (e) => {
   pointers.delete(e.pointerId);
   if (carry) { putDown(true); downAt = null; return; }
-  if (downAt && G.state === 'setup' && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 6 && performance.now() - downAt.t < 500) clickWorld(e, downAt.button === 2);
+  if (downAt && G.state === 'setup' && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < slack(e) && performance.now() - downAt.t < 500) clickWorld(e, downAt.button === 2);
   downAt = null; drag.x = drag.y = 0;
 };
 canvas.addEventListener('pointerup', endPointer);

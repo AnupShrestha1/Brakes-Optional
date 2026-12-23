@@ -155,6 +155,20 @@ export const VEHICLES = [
     },
   },
   {
+    id: 'dodgem', name: 'Bumper Car', price: 15000, blurb: 'Hits something, bounces higher. Then higher again.',
+    h: [0.78, 0.2, 0.5], mass: 120, lift: 0.36, seat: [-0.2, 0.2, 0], pose: 'legs', grips: true, pegs: false, bumps: 2,
+    wheels: [[0.5, -0.24, 0.3, 0.1], [0.5, -0.24, -0.3, 0.1], [-0.5, -0.24, 0.3, 0.1], [-0.5, -0.24, -0.3, 0.1]],
+    mesh(g) {
+      const blue = M('#1F3FB5'), dark = M('#1B2333'), gold = M('#FFD21F'), white = M('#F7FAFC'), steel = M('#9AA3AD');
+      part(g, box(1.66, 0.2, 1.1), dark, 0, -0.08, 0); part(g, box(1.45, 0.3, 0.9), blue, 0, 0.06, 0);
+      part(g, box(0.5, 0.26, 0.8), blue, 0.45, 0.3, 0, 0, 0, -0.2); part(g, box(0.16, 0.6, 0.8), blue, -0.66, 0.42, 0, 0, 0, 0.15);
+      part(g, box(0.6, 0.03, 0.2), gold, 0.46, 0.44, 0, 0, 0, -0.2);
+      for (const z of [-0.28, 0.28]) part(g, new THREE.IcosahedronGeometry(0.09, 1), white, 0.76, 0.2, z);
+      part(g, cyl(0.02, 1.9, 6), steel, -0.78, 1.1, 0); part(g, box(0.16, 0.12, 0.03), gold, -0.72, 2.05, 0);
+      part(g, cyl(0.13, 0.03, 12), dark, 0.2, 0.42, 0, 0, 0, Math.PI / 2 - 0.5);
+    },
+  },
+  {
     id: 'cannon', name: 'Human Cannon', price: 20000, blurb: 'Skip the vehicle. Fire the volunteer.',
     h: [0.8, 0.35, 0.5], mass: 3000, lift: 0.45, seat: [-0.1, 0.75, 0], pose: 'legs', grips: false, pegs: false, cannon: true, aim: 38,
     wheels: [[0.55, -0.25, 0.55, 0.22], [0.55, -0.25, -0.55, 0.22], [-0.55, -0.25, 0.55, 0.22], [-0.55, -0.25, -0.55, 0.22]],
@@ -203,7 +217,7 @@ export class Vehicle {
     // the rider sits on the seat; hands and feet are pinned where they spawn when the vehicle has grips/pegs
     const seat = world.boxPoint(this.box, L(def.seat), [0, 0, 0]);
     const id = rider.spawn(world, seat, def.pose, tilt + (def.aim || 0) * Math.PI / 180);
-    this.crew = rider.ids;
+    this.crew = rider.ids; this.bumps = def.bumps || 0; this.grace = 0;
     world.noCollide(VEHICLE_BODY, 1);
     const local = (i) => toLocal(world, this.box, [world.x[i], world.y[i], world.z[i]]);
     this.pins = [world.pin(id.pelvis, this.box, L(def.seat), { stiff: 0.5, brk: 0.35, tag: 'seat' })];
@@ -212,6 +226,7 @@ export class Vehicle {
     this.pins.push(world.pin(id.chest, this.box, local(id.chest), { stiff: 0.5, brk: 0.35, tag: 'belt' }));
     if (def.grips) for (const j of ['haL', 'haR']) this.pins.push(world.pin(id[j], this.box, local(id[j]), { stiff: 0.4, brk: 0.25, tag: 'grip' }));
     if (def.pegs || def.pose === 'legs') for (const j of ['ftL', 'ftR']) this.pins.push(world.pin(id[j], this.box, local(id[j]), { stiff: 0.4, brk: 0.3, tag: 'peg' }));
+    if (this.bumps) for (const p of this.pins) { p.was = p.brk; p.brk = 0; }   // strapped in until the last bump
     // the vehicle answers the rider's pins as if much heavier: a light cart carrying a heavy ragdoll on
     // pins otherwise rocks itself over within seconds
     for (const p of this.pins) p.boxW = 0.12;
@@ -316,6 +331,24 @@ export class Vehicle {
     const x = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
     const e = x(up, t), r = x(was, up), k = [0, 1, 2].map((i) => (45 * e[i] - 10 * r[i] / dt) * dt), c = B.c;
     for (const i of [...this.ids, ...this.crew]) { const d = x(k, [w.x[i] - c[0], w.y[i] - c[1], w.z[i] - c[2]]); w.addVel(i, d[0], d[1], d[2]); }
+  }
+
+  // still has a bump in it, or is in the middle of one
+  get padded() { return this.bumps > 0 || this.grace > 0; }
+  // the last bump ends with the driver leaving through where the roof would be; true when that happens
+  calm(dt) {
+    if ((this.grace -= dt) > 0 || this.bumps) return false;
+    for (const i of this.crew) this.world.addVel(i, 0, 6, 0);
+    return true;
+  }
+  get touching() { return this.box.ids.some((i) => this.world.contact[i]); }
+
+  // a bumper car's bump: higher and faster every time, back the other way if the thing it hit won't budge
+  bump(was, now) {
+    this.bumps--; this.grace = 0.45;
+    const w = this.world, back = was[0] * now[0] + was[2] * now[2] < 0.35 * (was[0] ** 2 + was[2] ** 2) ? -0.7 : 1;
+    const h = Math.hypot(was[0], was[2]) || 1, k = back * Math.min(22, Math.max(h * 1.15, 12)) / h, up = this.bumps ? 11 : 15;
+    for (const i of [...this.ids, ...this.crew]) w.setVel(i, was[0] * k, up, was[2] * k);
   }
 
   // whether the rider is still held by the seat; once the seat pin goes, every pin lets go
