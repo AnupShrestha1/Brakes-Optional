@@ -79,24 +79,24 @@ export class UI {
     this.set(`
       <div class="top">
         <button class="btn sm" data-a="back">Menu</button>
-        <div class="mapsel">${ownedM.length > 1 ? '<button class="arrow" data-a="prevmap" aria-label="Previous map">‹</button>' : ''}<div><b>${esc(map.name)}</b><small>${daily ? 'Daily challenge' : `Best ${fmt(best)}`}</small></div>${ownedM.length > 1 ? '<button class="arrow" data-a="nextmap" aria-label="Next map">›</button>' : ''}</div>
+        <div class="mapsel">${ownedM.length > 1 ? '<button class="arrow" data-a="prevmap" aria-label="Previous map">‹</button>' : ''}<div><b>${esc(map.name)}</b><small>${daily ? (daily.friend ? 'Challenge from a friend' : 'Daily challenge') : `Best ${fmt(best)}`}</small></div>${ownedM.length > 1 ? '<button class="arrow" data-a="nextmap" aria-label="Next map">›</button>' : ''}</div>
         ${this.wallet()}
         <button class="btn sm" data-a="shop">Shop</button>
       </div>
       <div class="dock">
-        <div class="goals">${showGoals(this.cbs.goals()).map((g) => `<span class="goal ${g.done ? 'done' : ''}"><i class="tick"></i>${esc(g.text)}${g.done ? '' : ` <b>${COIN}${fmt(g.pay)}</b>`}</span>`).join('')}${goalCount(this.cbs.goals())}</div>
+        <div class="goals">${showGoals(this.cbs.goals()).map((g) => `<span class="goal ${g.done ? 'done' : ''}"><i class="tick"></i>${esc(g.text)}${g.done || !g.pay ? '' : ` <b>${COIN}${fmt(g.pay)}</b>`}</span>`).join('')}${goalCount(this.cbs.goals())}</div>
         <div class="row"><span class="lbl">Riding</span><div class="items">${ownedV.map((v) => `<button class="item ${st.vehicle === v.id ? 'sel' : ''}" data-v="${v.id}" title="${esc(v.name)}"><img alt="" src="${thumb('vehicle', v)}"><span>${esc(v.name)}</span></button>`).join('')}</div></div>
-        <div class="row"><span class="lbl">Hitting <b class="slots">${st.props.length}/${this.cbs.upg('slots')}</b></span><div class="items">
+        ${daily && daily.friend ? '' : `<div class="row"><span class="lbl">Hitting <b class="slots">${st.props.length}/${this.cbs.upg('slots')}</b></span><div class="items">
           <button class="item tool ${tool.id === 'erase' ? 'sel' : ''}" data-p="erase"><i>✕</i><span>Remove</span></button>
           <button class="item tool" data-a="rotate"><i style="transform:rotate(${-tool.yaw}deg)">➜</i><span>Turn ${tool.yaw}°</span></button>
           <button class="item tool" data-a="undo" ${this.cbs.canUndo() ? '' : 'disabled'}><i>⟲</i><span>Undo</span></button>
           ${st.props.length ? '<button class="item tool" data-a="clear"><i>∅</i><span>Clear all</span></button>' : ''}
-          ${ownedP.map((p) => `<button class="item ${tool.id === p.id ? 'sel' : ''}" data-p="${p.id}" title="${esc(p.name)}"><img alt="" src="${thumb('prop', p)}"><span>${esc(p.name)}</span></button>`).join('')}</div></div>
+          ${ownedP.map((p) => `<button class="item ${tool.id === p.id ? 'sel' : ''}" data-p="${p.id}" title="${esc(p.name)}"><img alt="" src="${thumb('prop', p)}"><span>${esc(p.name)}</span></button>`).join('')}</div></div>`}
         <div class="launchrow">${save.stats.runs ? '' : '<p class="scribble">Just press Launch. It only hurts Buckle.</p>'}
-          <label class="power"><span>Speed <b class="pv"></b></span><input type="range" min="0" max="1" step="0.01" value="${st.power}" aria-label="Launch speed"></label>
+          <label class="power" ${daily && daily.friend ? 'hidden' : ''}><span>Speed <b class="pv"></b></span><input type="range" min="0" max="1" step="0.01" value="${st.power}" aria-label="Launch speed"></label>
           <button class="btn big go launch" data-a="launch">Launch</button>
         </div>
-        <p class="hint">${st.props.length ? 'Drag a prop to move it, tap it to turn it.' : 'Tap the map to place a prop. Drag to look around.'}</p>
+        <p class="hint">${daily && daily.friend ? `Same course, same ride, ${daily.kmh} km/h. Steer better and jump off at the right moment.` : st.props.length ? 'Drag a prop to move it, tap it to turn it.' : 'Tap the map to place a prop. Drag to look around.'}</p>
       </div>`, 'screen setup-screen');
     const pv = $('.pv', this.el), range = $('.power input', this.el);
     const showP = () => { pv.textContent = `${Math.round(this.cbs.upg('power') * (0.35 + 0.65 * +range.value))} km/h`; };
@@ -171,11 +171,11 @@ export class UI {
 
   showResults(r) {
     const dmg = Object.fromEntries(r.parts.map((p) => [p.id, p.dmg])), broken = Object.fromEntries(r.parts.map((p) => [p.id, p.broken]));
-    const stamp = r.daily ? (r.daily.won ? 'Daily beaten' : `Needs ${fmt(r.daily.target)}`) : r.record ? 'New record' : r.total < 100 ? 'Barely hurt' : r.bones >= 4 ? 'Write-off' : 'Paid';
+    const stamp = r.daily ? (r.daily.won ? (r.daily.friend ? 'You win' : 'Daily beaten') : r.daily.friend && r.total === r.daily.target ? 'Dead heat' : `Needs ${fmt(r.daily.target + (r.daily.friend ? 1 : 0))}`) : r.record ? 'New record' : r.total < 100 ? 'Barely hurt' : r.bones >= 4 ? 'Write-off' : 'Paid';
     const cannon = r.ride === 'Human Cannon';
     this.set(`
       <div class="results sheet pink">
-        <div class="shead"><h2>Damage claim</h2><span class="stamp ${/Barely|Needs/.test(stamp) ? 'blue' : ''}">${esc(stamp)}</span></div>
+        <div class="shead"><h2>Damage claim</h2><span class="stamp ${/Barely|Needs|Dead/.test(stamp) ? 'blue' : ''}">${esc(stamp)}</span></div>
         <p class="cause"><span>Cause of accident</span><b>${cannon ? `Was fired out of a cannon at ${esc(r.map)}` : `Took ${/^[aeiou]/i.test(r.ride) ? 'an' : 'a'} ${esc(r.ride.toLowerCase())} to ${esc(r.map)} at ${r.kmh} km/h`}</b></p>
         <div class="injuries">${bodySvg(dmg, broken)}
           <div class="parts">${r.parts.map((p) => `<div class="part ${p.broken ? 'broken' : ''}"><span>${esc(p.name)}</span><i>${p.broken ? 'broken' : ''}</i><b>${fmt(p.dmg)}</b></div>`).join('')}
@@ -187,10 +187,11 @@ export class UI {
         ${r.goals.length ? `<div class="newgoals">${r.goals.map((g) => `<div class="goal done"><i class="tick"></i>${esc(g.text)} <b>${COIN}+${fmt(g.pay)}</b></div>`).join('')}</div>` : ''}
         <div class="payout"><div class="earn"><span>Payout</span><b>${COIN}${fmt(r.coins)}</b>${r.mapPay > 1 || r.mult > 1 ? `<small>includes ${[r.mapPay > 1 ? `×${r.mapPay} map` : '', r.mult > 1 ? `×${r.mult} insurance` : ''].filter(Boolean).join(' and ')}</small>` : ''}</div>
           <div class="sign"><b class="${broken.armR ? 'x' : ''}">${broken.armR ? 'X' : 'Buckle'}</b><span>Signature</span></div></div>
-        <div class="btns"><button class="btn big go" data-a="retry">Again <kbd>R</kbd></button>${r.replay ? '<button class="btn" data-a="replay">Replay</button>' : ''}<button class="btn" data-a="setup">Edit setup</button><button class="btn" data-a="shop">Shop</button></div>
+        <div class="btns"><button class="btn big go" data-a="retry">Again <kbd>R</kbd></button>${r.replay ? '<button class="btn" data-a="replay">Replay</button>' : ''}<button class="btn" data-a="setup">${r.daily && r.daily.friend ? 'Back' : 'Edit setup'}</button>${r.daily && r.daily.friend ? '<button class="btn" data-a="home">My own game</button>' : '<button class="btn" data-a="shop">Shop</button>'}${this.cbs.canChallenge() && r.total >= 100 ? '<button class="btn" data-a="dare">Challenge a friend</button>' : ''}</div>
         <div class="foot">${r.next ? `<span class="next">${r.wallet >= r.next.price ? `You can afford the <b>${esc(r.next.name)}</b>` : `<b>${esc(r.next.name)}</b> in ${COIN}${fmt(r.next.price - r.wallet)}`}</span>` : '<span class="next">You own everything</span>'}${this.wallet()}</div>
       </div>`, 'screen results-screen');
-    this.bind({ retry: () => this.cbs.retry(), setup: () => this.cbs.setup(), replay: () => this.cbs.replay(), shop: () => this.showShop(r.next && r.wallet >= r.next.price ? r.next.kind : 'vehicles', 'setup') });
+    this.bind({ home: () => this.cbs.menu(), dare: async (b) => { const t = await this.cbs.challenge(); if (t) { b.textContent = t; setTimeout(() => { b.textContent = 'Challenge a friend'; }, 2200); } },
+      retry: () => this.cbs.retry(), setup: () => this.cbs.setup(), replay: () => this.cbs.replay(), shop: () => this.showShop(r.next && r.wallet >= r.next.price ? r.next.kind : 'vehicles', 'setup') });
   }
 
   // shop: tabs for maps, vehicles, props and upgrades; back returns to where you came from

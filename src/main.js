@@ -9,6 +9,7 @@ import { Vehicle, VEHICLES, vehicleById, VEHICLE_BODY } from './vehicles.js';
 import { PROPS, propById, spawnProp, updateProp, removeProp, zonePush } from './props.js';
 import { MAPS, mapById, goalText } from './maps.js';
 import { collect } from './milestones.js';
+import { pack, fromAddress } from './challenge.js';
 import { dailyFor, dailyPay, dayKey, streak } from './daily.js';
 import { sceneThumb } from './thumbs.js';
 import { audio } from './audio.js';
@@ -58,6 +59,7 @@ const upg = (k) => UPGRADES[k].levels[save.upg[k]];
 // in the daily challenge the map and ride are lent, and the setup is its own
 const mapNow = () => (G.daily ? G.daily.map : save.map);
 function setupFor(mapId) {
+  if (G.daily && G.daily.friend) return G.daily.st;   // everything in a friend's course is lent
   if (G.daily) { G.daily.st.props = G.daily.st.props.filter((p) => save.own.props.includes(p.id)); return G.daily.st; }
   const st = save.setups[mapId] || (save.setups[mapId] = { vehicle: (save.setups[save.last] || {}).vehicle || 'cart', props: [], power: (save.setups[save.last] || {}).power || 0.6 });
   if (!save.own.vehicles.includes(st.vehicle)) st.vehicle = 'cart';
@@ -406,9 +408,9 @@ function onHit(i, sp, kind, other) {
   }
 }
 
+const launchKmh = () => (G.daily && G.daily.kmh) || upg('power') * (0.35 + 0.65 * setupFor(map.id).power);
 function launch() {
-  const st = setupFor(map.id);
-  const speed = upg('power') / 3.6 * (0.35 + 0.65 * st.power);
+  const speed = launchKmh() / 3.6;
   const tilt = (map.tilt || 0) * Math.PI / 180;
   const vx = Math.cos(tilt) * speed, vy = Math.sin(tilt) * speed;
   if (vehicle.def.cannon) {
@@ -431,7 +433,9 @@ function finishRun() {
   platform.gameplayStop();
   const total = Math.round(rider.total);
   const bones = Object.keys(rider.broken).length;
-  const coins = Math.round((total / 10 + bones * 30) * upg('cash') * map.pay);
+  // on a friend's map you're paid at the rate of your own best one
+  const rate = G.daily && G.daily.friend ? Math.min(map.pay, Math.max(...save.own.maps.map((m) => mapById(m).pay))) : map.pay;
+  const coins = Math.round((total / 10 + bones * 30) * upg('cash') * rate);
   const prevBest = save.best[map.id] || 0;
   // goals: each pays once
   const D = G.daily, done = D ? [] : save.goals[map.id] || (save.goals[map.id] = []);
@@ -443,13 +447,14 @@ function finishRun() {
   const trickCoins = G.tricks.reduce((a, t) => a + t.coins, 0);
   let daily = null;
   if (D) {
-    const won = total >= D.target, first = won && save.daily.day !== D.day;
+    const won = D.friend ? total > D.target : total >= D.target, first = won && !D.friend && save.daily.day !== D.day;
     if (first) {
       const st = streak(save.daily, D.day) + 1;
       newGoals.push({ text: st > 1 ? `Daily challenge, ${st} days in a row` : 'Daily challenge', pay: dailyPay(D, st - 1) });
       save.daily = { day: D.day, streak: st };
     }
-    daily = { target: D.target, won };
+    if (won) D.beaten = true;
+    daily = { target: D.target, won, friend: !!D.friend };
   }
   if (!D) save.best[map.id] = Math.max(prevBest, total);
   Object.assign(save.stats, { runs: save.stats.runs + 1, damage: save.stats.damage + total, bestHit: Math.max(save.stats.bestHit, Math.round(G.best)), bones: save.stats.bones + bones });
@@ -465,10 +470,10 @@ function finishRun() {
   if (!D && total > prevBest && prevBest > 0) platform.happytime();
   audio.coin(Math.ceil(coins / 50));
   G.lastResult = {
-    map: map.name, ride: vehicle.def.name, kmh: Math.round(upg('power') * (0.35 + 0.65 * setupFor(map.id).power)),
+    map: map.name, ride: vehicle.def.name, kmh: Math.round(launchKmh()),
     total, coins, bones, best: Math.round(G.best), record: !D && total > prevBest, prevBest, daily, tricks: G.tricks,
     parts: PARTS.map((p) => ({ id: p.id, name: p.name, dmg: Math.round(rider.dmg[p.id]), broken: !!rider.broken[p.id] })),
-    mult: upg('cash'), mapPay: map.pay, wallet: save.coins, goals: newGoals, near, next: nextUnlock(), replay: REC.frames.length > 30,
+    mult: upg('cash'), mapPay: rate, wallet: save.coins, goals: newGoals, near, next: nextUnlock(), replay: REC.frames.length > 30,
   };
   ui.showResults(G.lastResult);
   setTimeout(() => { if (G.state === 'results') audio.stamp(); }, 560);   // as the stamp comes down
@@ -921,7 +926,7 @@ canvas.addEventListener('pointerdown', (e) => {
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   downAt = { x: e.clientX, y: e.clientY, t: performance.now(), button: e.button };
   if (carry && pointers.size > 1) putDown(false);
-  else if (G.state === 'setup' && e.button === 0 && tool.id !== 'erase') {
+  else if (G.state === 'setup' && e.button === 0 && tool.id !== 'erase' && !locked()) {
     // press on a prop to pick it up
     const k = propUnder(e);
     if (k >= 0) { const q = setupFor(map.id).props[k], P = props[props.length - setupFor(map.id).props.length + k]; carry = { k, P, at: pick(e), q, x: q.x, y: q.y, z: q.z, to: null, base: (P.extra || []).map((m) => m.position.clone()) }; if (ghost) ghost.visible = false; }
@@ -1024,7 +1029,9 @@ function putDown(keep) {
   else q.yaw = (q.yaw + 45) % 360;
   settle();
 }
+const locked = () => G.daily && G.daily.friend;   // a friend's course stays as they built it
 function clickWorld(e, erase) {
+  if (locked()) return;
   const st = setupFor(map.id);
   if (erase || tool.id === 'erase') {
     const k = propUnder(e);
@@ -1048,7 +1055,7 @@ function clickWorld(e, erase) {
 // a ghost of the selected prop follows the cursor in setup
 let ghost = null;
 function hover(e) {
-  if (G.state !== 'setup' || tool.id === 'erase' || window.matchMedia('(pointer: coarse)').matches) { if (ghost) ghost.visible = false; canvas.style.cursor = ''; return; }
+  if (G.state !== 'setup' || locked() || tool.id === 'erase' || window.matchMedia('(pointer: coarse)').matches) { if (ghost) ghost.visible = false; canvas.style.cursor = ''; return; }
   const over = propUnder(e) >= 0;
   canvas.style.cursor = over ? 'grab' : '';
   const p = over ? null : pick(e);
@@ -1063,8 +1070,23 @@ const ui = new UI({
   play() { G.state = 'setup'; buildWorld(); resetOrbit(); orbit.phi = Math.max(orbit.phi, 0.35); ui.showSetup(); },
   dailyInfo() { const d = dailyFor(dayKey()), st = streak(save.daily, d.day); return { ...d, done: save.daily.day === d.day, streak: st, pay: dailyPay(d, st) }; },
   isDaily: () => G.daily,
+  playFriend(c) { G.daily = c; buildMapScene(mapById(c.map)); ui.cbs.play(); },
+  canChallenge: () => platform.env !== 'crazygames',
+  // hands over a link to this run's course; resolves to what to tell the player
+  async challenge() {
+    const st = setupFor(map.id), total = G.lastResult.total;
+    const url = `${location.origin}${location.pathname}#c=${pack({ map: map.id, vehicle: st.vehicle, kmh: launchKmh(), damage: total, props: st.props })}`;
+    const text = `I did ${total.toLocaleString('en-US')} damage on ${map.name}. Beat that:`;
+    try {
+      if (TOUCH && navigator.share) { await navigator.share({ title: 'Brakes Optional', text, url }); return 'Sent!'; }
+      await navigator.clipboard.writeText(`${text} ${url}`); return 'Link copied!';
+    } catch (e) {
+      if (e && e.name === 'AbortError') return '';
+      window.prompt('Copy this link and send it:', url); return '';
+    }
+  },
   playDaily() { G.daily = { ...dailyFor(dayKey()), st: null }; G.daily.st = { vehicle: G.daily.vehicle, power: 0.8, props: [] }; buildMapScene(mapById(G.daily.map)); ui.cbs.play(); },
-  menu() { if (G.daily) { G.daily = null; buildMapScene(mapById(save.map)); } G.state = 'menu'; if (ghost) ghost.visible = false; buildWorld(); resetOrbit(); ui.showMenu(); },
+  menu() { if (location.hash) history.replaceState(null, '', location.pathname + location.search); if (G.daily) { G.daily = null; buildMapScene(mapById(save.map)); } G.state = 'menu'; if (ghost) ghost.visible = false; buildWorld(); resetOrbit(); ui.showMenu(); },
   setup() { G.state = 'setup'; buildWorld(); ui.showSetup(); },
   launch() { if (G.state === 'setup') { if (ghost) ghost.visible = false; launch(); } },
   retry() { const go = () => { buildWorld(); clearDebris(); launch(); G.snap = true; G.shake = 0; G.look = null; G.camV = null; }; const mid = G.state === 'run'; if (mid) finishRun(); G.runs++; if (G.runs % 4 === 0 && !mid) platform.midgame(go); else go(); },   // a restart mid-run still pays for the damage so far
@@ -1100,7 +1122,7 @@ const ui = new UI({
   currentSetup: () => setupFor(map.id),
   currentMap: () => map,
   mapThumb: (m) => mapThumb(m),
-  goals: () => G.daily ? [{ text: `Deal ${G.daily.target.toLocaleString('en-US')} damage in one run`, pay: ui.cbs.dailyInfo().pay, done: save.daily.day === G.daily.day }] : (map.goals || []).map((g, k) => ({ text: goalText(g), pay: g.pay, done: !!(save.goals[map.id] || [])[k] })),
+  goals: () => G.daily && G.daily.friend ? [{ text: `Beat your friend's ${G.daily.target.toLocaleString('en-US')} damage`, pay: 0, done: !!G.daily.beaten }] : G.daily ? [{ text: `Deal ${G.daily.target.toLocaleString('en-US')} damage in one run`, pay: ui.cbs.dailyInfo().pay, done: save.daily.day === G.daily.day }] : (map.goals || []).map((g, k) => ({ text: goalText(g), pay: g.pay, done: !!(save.goals[map.id] || [])[k] })),
   toggleSound() { save.sound = audio.sound = !audio.sound; persist(); audio.apply(); },
   toggleMusic() { save.music = audio.music = !audio.music; persist(); audio.apply(); },
 });
@@ -1114,7 +1136,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Space' && G.state === 'setup') { e.preventDefault(); ui.cbs.launch(); }
   else if ((e.code === 'KeyR' && (G.state === 'results' || G.state === 'run')) || (e.code === 'Space' && G.state === 'results' && !e.repeat && document.querySelector('.results'))) { e.preventDefault(); ui.cbs.retry(); }
   else if (e.code === 'Escape' && G.state === 'replay') endReplay();
-  else if (e.code === 'KeyZ' && (e.ctrlKey || e.metaKey) && G.state === 'setup') { e.preventDefault(); undo(); }
+  else if (e.code === 'KeyZ' && (e.ctrlKey || e.metaKey) && G.state === 'setup' && !locked()) { e.preventDefault(); undo(); }
   else if (e.code === 'KeyR' && G.state === 'setup') { tool.yaw = (tool.yaw + 45) % 360; ui.refreshSetup(); }
   else if (e.code === 'Escape' && G.state === 'run') finishRun();
 });
@@ -1134,6 +1156,8 @@ function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   buildWorld();
   resetOrbit();
   ui.showMenu();
+  const c = fromAddress(); if (c) ui.cbs.playFriend(c);
+  window.addEventListener('hashchange', () => { const n = fromAddress(); if (n && G.state !== 'run') ui.cbs.playFriend(n); });
   platform.loadingStop();
   const boot = document.getElementById('boot'); if (boot) { boot.classList.add('gone'); setTimeout(() => boot.remove(), 600); }
   frame();
