@@ -2,6 +2,7 @@
 // Pick a map and a vehicle, place props and obstacles, set the launch power, and send Buckle down.
 // Every hit hurts; the more damage, the more coins; coins unlock maps, vehicles, props and upgrades.
 
+import { claimCard } from './card.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { World, rot } from './physics.js';
 import { Rider, RIDER_BODY, PARTS } from './rider.js';
@@ -601,7 +602,7 @@ function frame() {
 }
 
 // evidence for the claim: at the worst hit a second camera, down at Buckle's level, takes one picture
-const photo = document.createElement('canvas'), press = new THREE.PerspectiveCamera(38, 1.5, 0.1, 400); photo.width = 384; photo.height = 256;
+const photo = document.createElement('canvas'), press = new THREE.PerspectiveCamera(38, 1.5, 0.1, 400); photo.width = 768; photo.height = 512;
 function takePhoto() {
   G.say = false;
   const p = rider.id.chest, at = new THREE.Vector3(world.x[p], world.y[p], world.z[p]), d = new THREE.Vector3(), things = [...staticMeshes, vehicle.group];
@@ -622,6 +623,12 @@ function takePhoto() {
   renderer.setViewport(0, 0, W, H); renderer.render(scene, camera);
   renderer.shadowMap.autoUpdate = true;
   G.photo = true;
+}
+
+async function claimFile() {
+  const c = claimCard(G.lastResult, G.photo ? photo : null, /vercel/.test(location.host) ? location.host : '');
+  const b = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.92));
+  return b && new File([b], 'damage-claim.jpg', { type: 'image/jpeg' });
 }
 
 const vSnd = [0, 0, 0];
@@ -1212,13 +1219,23 @@ const ui = new UI({
   isDaily: () => G.daily,
   playFriend(c) { G.daily = c; buildMapScene(mapById(c.map)); ui.cbs.play(); },
   canChallenge: () => platform.env !== 'crazygames',
+  // the claim as a picture, straight to the downloads
+  async keepClaim() {
+    const f = await claimFile(); if (!f) return '';
+    const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    return 'Saved!';
+  },
   // hands over a link to this run's course; resolves to what to tell the player
   async challenge() {
     const st = setupFor(map.id), total = G.lastResult.total;
     const url = `${location.origin}${location.pathname}#c=${pack({ map: map.id, vehicle: st.vehicle, kmh: launchKmh(), damage: total, props: st.props })}`;
     const text = `I did ${total.toLocaleString('en-US')} damage on ${map.name}. Beat that:`;
     try {
-      if (TOUCH && navigator.share) { await navigator.share({ title: 'Brakes Optional', text, url }); return 'Sent!'; }
+      if (TOUCH && navigator.share) {
+        const f = await claimFile(), pic = f && navigator.canShare && navigator.canShare({ files: [f] }) ? { files: [f] } : {};
+        await navigator.share({ title: 'Brakes Optional', text, url, ...pic }); return 'Sent!';
+      }
       await navigator.clipboard.writeText(`${text} ${url}`); return 'Link copied!';
     } catch (e) {
       if (e && e.name === 'AbortError') return '';

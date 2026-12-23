@@ -11,7 +11,7 @@ Every hit hurts, and every hurt pays:
 - Damage is scored per body part.
 - Big hits break bones.
 - Coins come from the total damage.
-- The worst hit of every run is photographed at ground level and clipped to the damage claim as Exhibit A. Click it for the replay.
+- The worst hit of every run is photographed at ground level and clipped to the damage claim as Exhibit A. Click it for the replay, or **Save this claim** to keep the whole form as a picture.
 - Coins unlock new maps, vehicles and props, plus upgrades for launch power, prop slots and payouts.
 - Pricier maps pay more coins for the same damage, up to ten times as much.
 - Long air time and whole flips pay a bonus.
@@ -50,6 +50,7 @@ Then open http://localhost:8080/. On localhost, `?test` switches to a separate t
 | `src/maps.js` | Map geometry and colours. |
 | `src/milestones.js` | Career milestones: what they count, their steps and what they pay. |
 | `src/challenge.js` | Packs a course and score into a link, and checks what comes back. |
+| `src/card.js` | Draws the damage claim as a picture to save or send. |
 | `src/daily.js` | The daily challenge: which map, ride and target each date gets, and streaks. |
 | `src/outfits.js` | What Buckle can wear (looks only). |
 | `src/main.js` | The game loop, camera, placing props, scoring, saves and the shop logic. |

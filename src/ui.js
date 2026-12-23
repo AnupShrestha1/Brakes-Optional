@@ -179,25 +179,26 @@ export class UI {
   showResults(r) {
     const dmg = Object.fromEntries(r.parts.map((p) => [p.id, p.dmg])), broken = Object.fromEntries(r.parts.map((p) => [p.id, p.broken]));
     const stamp = r.daily ? (r.daily.won ? (r.daily.friend ? 'You win' : 'Daily beaten') : r.daily.friend && r.total === r.daily.target ? 'Dead heat' : `Needs ${fmt(r.daily.target + (r.daily.friend ? 1 : 0))}`) : r.record ? 'New record' : r.total < 100 ? 'Barely hurt' : r.bones >= 4 ? 'Write-off' : 'Paid';
-    const cannon = r.ride === 'Human Cannon';
+    r.stamp = stamp;
+    r.cause = r.ride === 'Human Cannon' ? `Was fired out of a cannon at ${r.map}` : `Took ${/^[aeiou]/i.test(r.ride) ? 'an' : 'a'} ${r.ride.toLowerCase()} to ${r.map} at ${r.kmh} km/h`;
     this.set(`
       <div class="results sheet pink">
         <div class="half"><div class="shead"><h2>Damage claim</h2><span class="stamp ${/Barely|Needs|Dead/.test(stamp) ? 'blue' : ''}">${esc(stamp)}</span></div>
-        <p class="cause"><span>Cause of accident</span><b>${cannon ? `Was fired out of a cannon at ${esc(r.map)}` : `Took ${/^[aeiou]/i.test(r.ride) ? 'an' : 'a'} ${esc(r.ride.toLowerCase())} to ${esc(r.map)} at ${r.kmh} km/h`}</b></p>
+        <p class="cause"><span>Cause of accident</span><b>${esc(r.cause)}</b></p>
         <div class="injuries">${bodySvg(dmg, broken)}
           <div class="parts">${r.parts.map((p) => `<div class="part ${p.broken ? 'broken' : ''}"><span>${esc(p.name)}</span><i>${p.broken ? 'broken' : ''}</i><b>${fmt(p.dmg)}</b></div>`).join('')}
             <div class="part sum"><span>Total damage</span><b>${fmt(r.total)}</b></div>
           </div>
         </div></div>
         <div class="half"><div class="proof">${r.photo ? `<button class="photo" data-a="replay" aria-label="Replay"><img alt="Buckle at the moment of the worst hit" src="${r.photo}"><span>Exhibit A</span></button>` : ''}<div class="told"><div class="facts"><span>Biggest hit <b>${fmt(r.best)}</b></span>${r.daily ? '' : `<span>Map best <b>${fmt(Math.max(r.total, r.prevBest))}</b></span>`}${r.tricks.length ? `<span>${r.tricks.length > 1 ? `${r.tricks.length} tricks` : esc(r.tricks[0].name)} <b>+${fmt(r.tricks.reduce((a, t) => a + t.coins, 0))}</b></span>` : ''}</div>
-        ${r.near ? `<p class="near"><span>${r.near.k > 0.8 ? 'So close' : 'Next goal'}</span><b>${esc(r.near.text)}</b><i>got ${r.near.got}</i></p>` : ''}</div></div>
+        ${r.near ? `<p class="near"><span>${r.near.k > 0.8 ? 'So close' : 'Next goal'}</span><b>${esc(r.near.text)}</b><i>got ${r.near.got}</i></p>` : ''}${r.photo ? '<button class="link" data-a="keep">Save this claim</button>' : ''}</div></div>
         ${r.goals.length ? `<div class="newgoals">${r.goals.map((g) => `<div class="goal done"><i class="tick"></i>${esc(g.text)} <b>${COIN}+${fmt(g.pay)}</b></div>`).join('')}</div>` : ''}
         <div class="payout"><div class="earn"><span>Payout</span><b>${COIN}${fmt(r.coins)}</b>${r.mapPay > 1 || r.mult > 1 ? `<small>includes ${[r.mapPay > 1 ? `×${r.mapPay} map` : '', r.mult > 1 ? `×${r.mult} insurance` : ''].filter(Boolean).join(' and ')}</small>` : ''}</div>
           <div class="sign"><b class="${broken.armR ? 'x' : ''}">${broken.armR ? 'X' : 'Buckle'}</b><span>Signature</span></div></div>
         <div class="btns"><button class="btn big go" data-a="retry">Again <kbd>R</kbd></button>${r.replay ? '<button class="btn" data-a="replay">Replay</button>' : ''}<button class="btn" data-a="setup">${r.daily && r.daily.friend ? 'Back' : 'Edit setup'}</button>${r.daily && r.daily.friend ? '<button class="btn" data-a="home">My own game</button>' : '<button class="btn" data-a="shop">Shop</button>'}${this.cbs.canChallenge() && r.total >= 100 && this.cbs.save.stats.runs > 3 ? '<button class="btn" data-a="dare">Challenge a friend</button>' : ''}</div>
         <div class="foot">${r.next ? `<span class="next">${r.wallet >= r.next.price ? `You can afford the <b>${esc(r.next.name)}</b>` : `<b>${esc(r.next.name)}</b> in ${COIN}${fmt(r.next.price - r.wallet)}`}</span>` : '<span class="next">You own everything</span>'}${this.wallet()}</div></div>
       </div>`, 'screen results-screen');
-    this.bind({ home: () => this.cbs.menu(), dare: async (b) => { const t = await this.cbs.challenge(); if (t) { b.textContent = t; setTimeout(() => { b.textContent = 'Challenge a friend'; }, 2200); } },
+    this.bind({ keep: async (b) => { b.textContent = (await this.cbs.keepClaim()) || 'Save this claim'; }, home: () => this.cbs.menu(), dare: async (b) => { const t = await this.cbs.challenge(); if (t) { b.textContent = t; setTimeout(() => { b.textContent = 'Challenge a friend'; }, 2200); } },
       retry: () => this.cbs.retry(), setup: () => this.cbs.setup(), replay: () => this.cbs.replay(), shop: () => this.showShop(r.next && r.wallet >= r.next.price ? r.next.kind : 'vehicles', 'setup') });
   }
 
