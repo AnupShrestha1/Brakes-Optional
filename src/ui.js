@@ -128,7 +128,7 @@ export class UI {
     $('i', this.steerEl).style.width = `${(left * 100).toFixed(0)}%`;
   }
   showReplay() {
-    this.set(`<div class="dmg"><small>Replay</small><b>0</b></div><div class="replaytag">Replay at half speed</div><button class="btn sm skip" data-a="skip">Skip</button>`, 'screen run-screen replay-screen');
+    this.set(`<div class="dmg"><small>Replay</small><b>0</b></div><div class="replaytag">The crash again</div><button class="btn sm skip" data-a="skip">Skip</button>`, 'screen run-screen replay-screen');
     this.dmgEl = $('.dmg b', this.el);
     this.bind({ skip: () => this.cbs.skip() });
   }

@@ -155,7 +155,7 @@ export const MAPS = [
   {
     id: 'rush', name: 'Rush Hour', price: 7000, pay: 1.75, blurb: 'A steep street into a busy road. The buses never stop.',
     sky: ['#F4B27A', '#FBE6CE'], fog: ['#F2D8BE', 50, 170], ground: '#6E7A5A',
-    start: [-8, 25, 0], tilt: 0, focus: [30, 10, 0], view: [30, 26, 46],
+    start: [-8, 25, 0], tilt: 0, focus: [48, 12, 0], view: [66, 58, 62],
     statics: [
       S([-8, 12.5, 0], [12, 25, 12], '#8A8F98', { place: true }),                         // the hilltop
       ...path(-2, 25, 0, [[4, -14], [66, 0], [6, 14], [40, 0]], 12, '#4A4A52', { t: 2, place: true, fr: 0.12 }),

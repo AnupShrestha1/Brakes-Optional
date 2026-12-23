@@ -389,7 +389,7 @@ function buildWorld() {
     const g = p.y === undefined ? surfaceAt(p.x, p.z) : { y: p.y, tilt: 0 };
     const P = spawnProp(scene, world, propById(p.id), p.x, g ? g.y : 0, p.z, p.drive ? (p.drive > 0 ? -90 : 90) : p.yaw || 0, g ? g.tilt : 0);
     // traffic: drives along z at a steady speed and comes round again
-    if (p.drive) P.drive = { v: p.drive, z: p.z, loop: p.loop, honk: -9, at: P.boxes[0].ids.map((i) => [world.x[i], world.y[i], world.z[i] - p.z]) };
+    if (p.drive) P.drive = { v: p.drive, z: p.z, z0: p.z, loop: p.loop, honk: -9, at: P.boxes[0].ids.map((i) => [world.x[i], world.y[i], world.z[i] - p.z]) };
     return P;
   });
   props = [...fixed, ...st.props.map((p) => spawnProp(scene, world, propById(p.id), p.x, p.y, p.z, p.yaw, p.tilt || 0))];
@@ -449,6 +449,7 @@ function launch() {
     for (const i of rider.ids) world.setVel(i, Math.cos(a) * v, Math.sin(a) * v, 0);
     G.shake = 0.8; audio.boom();
   } else for (const i of [...vehicle.ids, ...rider.ids]) world.setVel(i, vx, vy, 0);
+  for (const P of props) if (P.drive) { P.drive.z = P.drive.z0; P.drive.honk = -9; }   // every run meets the same traffic
   G.state = 'run'; G.juice = STEER_TIME; G.air = 0; G.spin = 0; G.ang = null; G.tricks = []; G.maxAir = 0; G.maxFlips = 0; G.airSum = 0; G.flipSum = 0; G.top = 0; G.bump = null; G.bumpT = 0; drag.x = drag.y = 0; G.eject = false; G.vPrev = null; REC.frames = []; G.t = 0; G.still = 0; G.idle = 0; G.hitAt = 0; G.slowAt = -9; G.hits = []; G.best = 0; G.slow = 0; G.timeScale = 1; G.camPos = null; G.camV = null;
   ui.showRun();
   audio.whoosh();
@@ -568,6 +569,7 @@ function frame() {
     if (runOver(dt)) finishRun();
   }
   if (G.state === 'replay') replayFrame(dt);
+  if (G.state === 'setup' || G.state === 'menu') traffic(dt);   // so you can see what you're in for
   const blend = G.state === 'run' && IP.ok && IP.n === world.n;
   if (blend) blendIn(Math.min(1, acc * 60));
   rider.update(); vehicle.update(G.state === 'run' ? dt * G.timeScale : G.state === 'replay' ? dt * 0.5 : 0);
@@ -631,6 +633,7 @@ function traffic(step) {
     const [a, b] = d.loop, p = rider.id.pelvis;
     d.z += d.v * step; if (d.z > b) d.z -= b - a; else if (d.z < a) d.z += b - a;
     P.boxes[0].ids.forEach((i, k) => { world.x[i] = d.at[k][0]; world.y[i] = d.at[k][1]; world.z[i] = d.at[k][2] + d.z; world.setVel(i, 0, 0, d.v); });
+    if (G.state !== 'run') { world.frame(P.boxes[0]); continue; }
     // someone in the road ahead
     const gap = (world.z[p] - d.z) * Math.sign(d.v);
     if (gap > 0 && gap < 16 && Math.abs(world.x[p] - P.x) < 2.5 && Math.abs(world.y[p] - P.y) < 5 && G.t - d.honk > 3) { d.honk = G.t; audio.horn(P.def.id === 'bus'); }
@@ -823,19 +826,25 @@ function recordFrame() {
 }
 function startReplay() {
   if (REC.frames.length < 2) return;
-  G.state = 'replay'; G.rt = 0; G.camPos = null; G.look = null; G.shake = 0; G.rdmg = 0; clearDebris();
+  // the crash, not the commute: starts just before the first proper hit, slows down for the big ones
+  const F = REC.frames, hits = [], big = [], bar = Math.max(150, rider.total * 0.08);
+  for (let k = 1; k < F.length; k++) { const d = F[k].dmg - F[k - 1].dmg; if (d > 40) hits.push(F[k].t); if (d > bar) big.push(F[k].t); }
+  REC.big = big; REC.end = hits.length ? Math.min(F[F.length - 1].t, hits[hits.length - 1] + 0.8) : F[F.length - 1].t; REC.rate = 1;
+  G.state = 'replay'; G.rt = hits.length ? Math.max(0, hits[0] - 1.6) : 0; G.camPos = null; G.look = null; G.shake = 0; G.rdmg = 0; clearDebris(); G.snap = true; G.camV = null;
   ui.showReplay();
 }
 function replayFrame(dt) {
-  const F = REC.frames, last = F[F.length - 1];
-  G.rt += dt * 0.5;   // half speed
-  if (G.rt > last.t + 0.6) { endReplay(); return; }
+  const F = REC.frames, near = REC.big.some((t) => G.rt > t - 0.22 && G.rt < t + 0.3);
+  REC.rate += ((near ? 0.25 : 1) - REC.rate) * Math.min(1, dt * 14);
+  G.rt += dt * REC.rate;
+  if (G.rt > REC.end + 0.6) { endReplay(); return; }
   let k = 0;
   while (k < F.length - 2 && F[k + 1].t < G.rt) k++;
   const A = F[k], B = F[k + 1], f = Math.max(0, Math.min(1, (G.rt - A.t) / ((B.t - A.t) || 1)));
   const n = Math.min(world.n, A.a.length / 3);
   for (let i = 0; i < n; i++) {
     const j = i * 3;
+    if (Math.abs(B.a[j + 2] - A.a[j + 2]) > 20) continue;   // traffic going round again
     world.x[i] = world.px[i] = A.a[j] + (B.a[j] - A.a[j]) * f;
     world.y[i] = world.py[i] = A.a[j + 1] + (B.a[j + 1] - A.a[j + 1]) * f;
     world.z[i] = world.pz[i] = A.a[j + 2] + (B.a[j + 2] - A.a[j + 2]) * f;
@@ -844,7 +853,7 @@ function replayFrame(dt) {
   const d = A.dmg + (B.dmg - A.dmg) * f;
   ui.setDamage(d, true);
   // the replay re-kicks up dust wherever the damage jumps
-  if (d - G.rdmg > 25) { const pi = rider.id.chest; spray(world.x[pi], world.y[pi], world.z[pi], Math.min(20, (d - G.rdmg) / 10), 3, map.dust || ['#B8A88A', '#9A8C72', '#D8CCB0']); }
+  if (d - G.rdmg > 25) { audio.thud(Math.min(1, (d - G.rdmg) / 300)); const pi = rider.id.chest; spray(world.x[pi], world.y[pi], world.z[pi], Math.min(20, (d - G.rdmg) / 10), 3, map.dust || ['#B8A88A', '#9A8C72', '#D8CCB0']); }
   G.rdmg = d;
 }
 function endReplay() {
