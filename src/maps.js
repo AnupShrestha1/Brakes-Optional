@@ -50,6 +50,9 @@ function stairs(x0, top, n, run, rise, w, c, c2) {
   return out;
 }
 
+// the condemned house: each storey's floor height and wallpaper, from the ground up
+const HOUSE = [[0, '#F0E2C0'], [6, '#A8C4B4'], [12, '#E8B8B0'], [18, '#B8C8E0'], [24, '#C8A880']];
+
 // the pinball table: a playfield sloping down along +x from (0, PT.y) at PT.a degrees; pin() puts a box on it,
 // u metres down the slope, z across, turned by yaw, standing hgt tall
 const PT = { y: 26, a: -15 };
@@ -273,6 +276,27 @@ export const MAPS = [
     ],
     decor: 'kitchen', dust: ['#FFFFFF', '#FFE98A', '#D6203C'],
     goals: [{ t: 'dmg', n: 9000, pay: 2500 }, { t: 'head', n: 2500, pay: 2000 }, { t: 'bones', n: 4, pay: 2000 }, { t: 'air', n: 3.5, pay: 2800 }, { t: 'top', n: 95, pay: 2800 }, { t: 'dmg', n: 15000, pay: 4500 }],
+  },
+  {
+    id: 'house', name: 'Condemned House', price: 48000, pay: 6.25, blurb: 'Four floors. None of them load-bearing.',
+    sky: ['#8E9CC8', '#F6D9C0'], fog: ['#E8D4C8', 60, 200], ground: '#7C9A58',
+    from: [-2.2, 0.8, 9.5], start: [-7, 32, 0], tilt: 0, focus: [11, 15, 0], view: [2, 27, 48],
+    statics: [
+      S([-7, 31.75, 0], [14, 0.5, 9], '#8A4A3A', { place: true }), S([-7, 15.75, 0], [13.4, 31.5, 8.4], '#C98A6A'),   // next door's roof
+      ...path(0, 32, 0, [[3, -32], [3.2, 0]], 4, '#B8834A', { fr: 0.06, place: true, t: 0.2 }),                      // a plank across to the attic window
+      ...HOUSE.flatMap(([y, wall], k) => [S([14.1, y + 3, -4.3], [20.4, 6, 0.4], wall), S([14.1, y + 0.25, -4.05], [20, 0.5, 0.12], '#F7F1E4'),
+        ...(k ? [8.9, 13.8, 18.7].map((x) => S([x, y - 0.32, 0], [0.16, 0.3, 5], '#6E4A2C', { fr: 0.01, bounce: 0.3 })) : [])]),                   // wallpaper, skirting, and joists to hit on the way down
+      S([4, 12, 0], [0.4, 24, 8.8], '#C9785A'), S([24.3, 15, 0], [0.5, 30, 8.8], '#C9785A'),
+      S([14.1, 0.1, 0], [19.8, 0.2, 8.4], '#D8D2C4', { place: true }),                                                // kitchen tiles, on solid ground at last
+      S([40, -0.5, 0], [320, 1, 200], '#7C9A58', { place: true }),
+    ],
+    props: [
+      ...HOUSE.slice(1).flatMap(([y]) => Array.from({ length: 8 }, (_, k) => ({ id: 'board', x: +(5.5 + k * 2.44).toFixed(2), z: 0, y: y - 0.16 }))),
+      { id: 'wardrobe', x: 17.5, z: -1.4, y: 24.02 }, { id: 'wardrobe', x: 20.5, z: -2, y: 18.02 }, { id: 'wardrobe', x: 8.5, z: -2.2, y: 12.02, yaw: 180 },
+      { id: 'stove', x: 16, z: -2.4, y: 0.2 }, { id: 'stove', x: 12, z: 0.6, y: 6.02 }, { id: 'tnt', x: 10.5, z: 0.8, y: 0.2 }, { id: 'tnt', x: 18.5, z: 0, y: 0.2 }, { id: 'tnt', x: 21.5, z: -1, y: 0.2 },
+    ],
+    decor: 'house', dust: ['#D8D2C4', '#B98A54', '#F7F1E4'],
+    goals: [{ t: 'dmg', n: 5000, pay: 2200 }, { t: 'bones', n: 4, pay: 2500 }, { t: 'tnt', n: 1, pay: 2500 }, { t: 'hit', n: 2000, pay: 3000 }, { t: 'flip', n: 2, pay: 3500 }, { t: 'dmg', n: 12000, pay: 6000 }],
   },
   {
     id: 'coaster', name: 'Broken Coaster', price: 55000, pay: 7, blurb: 'The middle bit is being repaired. Keep your arms inside.',

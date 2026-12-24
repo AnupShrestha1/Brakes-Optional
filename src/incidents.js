@@ -22,6 +22,7 @@ export const INCIDENTS = [
   { id: 'piano', text: 'Played the piano, badly', pay: 1500, how: "Go under a Grand Piano. The rope won't hold." },
   { id: 'ball', text: 'Met a wrecking ball', pay: 1500, how: "Hang a Wrecking Ball in your own way." },
   { id: 'mug', text: 'Hurt by crockery', pay: 2000, how: "There are mugs on the counter in the Giant Kitchen." },
+  { id: 'floor', text: 'Went through the floor', pay: 3000, how: "No floor in the Condemned House holds for long." },
   { id: 'train', text: 'Lost by the airline', pay: 3000, how: "Get in the way of a baggage train at Baggage Claim." },
 ];
 
@@ -33,7 +34,7 @@ export function incidentOf(h, props, vehicleBody) {
     if (other.body === vehicleBody) return dmg > 30 ? 'ride' : null;
     const P = other.data, id = P && P.def.id;
     if (P && P.drive && (id === 'car' || id === 'van')) return 'car';
-    return { glass: 'window', cone: dmg > 1 && 'cones', pins: 'strike', bus: 'bus', piano: 'piano', vending: 'vending', mug: 'mug', can: 'mug', tug: 'train' }[id] || null;
+    return { glass: 'window', cone: dmg > 1 && 'cones', pins: 'strike', bus: 'bus', piano: 'piano', vending: 'vending', mug: 'mug', can: 'mug', tug: 'train', board: 'floor' }[id] || null;
   }
   if (kind === 'sphere') return props.some((P) => P.ball === other) ? 'ball' : null;
   return kind === 'static' && other.sharp ? 'cactus' : null;

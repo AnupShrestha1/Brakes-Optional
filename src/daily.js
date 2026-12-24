@@ -13,6 +13,7 @@ const PASSIVE = {
   site: { cart: 4084, bin: 4927, bike: 10680, chair: 1790, hopper: 7891, kart: 13272, sofa: 4142, tub: 3857, ejector: 4826, glider: 7065, rocket: 6386, dodgem: 5284, cannon: 2855 },
   pinball: { cart: 4193, bin: 8542, bike: 11486, chair: 8709, hopper: 5560, kart: 7304, sofa: 7474, tub: 11227, ejector: 11821, glider: 5399, rocket: 12821, dodgem: 8272, cannon: 7768 },
   kitchen: { cart: 5034, bin: 5926, bike: 5242, chair: 3076, hopper: 4239, kart: 5002, sofa: 5880, tub: 5545, ejector: 5652, glider: 12087, rocket: 15220, dodgem: 5745, cannon: 3077 },
+  house: { cart: 5001, bin: 4991, bike: 4637, chair: 8440, hopper: 5085, kart: 5152, sofa: 7567, tub: 6033, ejector: 6431, glider: 5784, rocket: 9315, dodgem: 6276, cannon: 5573 },
   coaster: { cart: 5946, bin: 5065, bike: 5787, chair: 6544, hopper: 2781, kart: 5499, sofa: 5817, tub: 5262, ejector: 5690, glider: 4273, rocket: 13844, dodgem: 6219, cannon: 8970 },
   airport: { cart: 7787, bin: 7259, bike: 4063, chair: 6911, hopper: 4192, kart: 7784, sofa: 6057, tub: 7158, ejector: 7897, glider: 7070, rocket: 8716, dodgem: 3682, cannon: 6136 },
   moon: { cart: 7764, bin: 10321, bike: 9255, chair: 8637, hopper: 8960, kart: 10918, sofa: 8352, tub: 6596, ejector: 7486, glider: 3212, rocket: 8237, dodgem: 6660, cannon: 3268 },

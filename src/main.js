@@ -334,6 +334,19 @@ function decorate(map, g) {
       for (const [px, pz] of [[9, 0], [-1, 2], [-1, -2]]) bit(0.6, 2.4, 0.6, '#5A6470', px, 1.2, pz);
       for (const pz of [-7, 7]) bit(3.4, 1.4, 1.4, '#5A6470', 1, 2.2, pz);
     }
+  } else if (map.decor === 'house') {
+    const bx = (x, y, z, w, h, d, c) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lam(c)); m.position.set(x, y, z); g.add(m); };
+    // the back half of the roof, a chimney, windows, the neighbours, and a garden nobody has kept up
+    for (let k = 0; k < 7; k++) { const x = 5 + k * 3; bx(x, 29.4, -4.2, 0.2, 5, 0.2, '#6E4A2C'); }
+    bx(14.1, 31.9, -4.3, 20.8, 0.3, 0.9, '#8A4A3A'); bx(21, 33, -4.4, 1.6, 4, 1.2, '#A85A44'); bx(21, 35.2, -4.4, 1.9, 0.4, 1.5, '#5A4A44');
+    for (const y of [2.2, 8.2, 14.2, 20.2]) for (const x of [9, 19]) { bx(x, y + 1, -4.05, 2.2, 2.4, 0.1, '#F7F1E4'); bx(x, y + 1, -4, 1.9, 2.1, 0.1, '#8FC4DE'); bx(x, y + 1, -3.96, 0.1, 2.1, 0.1, '#F7F1E4'); }
+    for (const [x, y, c] of [[14, 9.6, '#D6202C'], [14, 15.4, '#1F3FB5'], [13.2, 21.4, '#2E9C5A'], [15, 21.8, '#F7B955']]) { bx(x, y, -4.04, 1.3, 1, 0.08, '#6E4A2C'); bx(x, y, -3.99, 1.05, 0.76, 0.08, c); }
+    for (let k = 0; k < 14; k++) for (const z of [-14, 24]) { bx(-18 + k * 5, 0.7, z, 0.2, 1.4, 0.2, '#F7F1E4'); bx(-15.5 + k * 5, 0.9, z, 5, 0.18, 0.1, '#F7F1E4'); bx(-15.5 + k * 5, 0.45, z, 5, 0.18, 0.1, '#F7F1E4'); }
+    for (const [x, z, h, c, r] of [[40, -24, 16, '#E8D8B8', '#7A4A3E'], [60, -26, 14, '#B8C8C0', '#5A6470'], [-34, -26, 15, '#D8B8A0', '#6E4A2C'], [80, -20, 17, '#E0C8A8', '#8A4A3A']]) {
+      bx(x, h / 2, z, 13, h, 11, c); const f = new THREE.Mesh(new THREE.ConeGeometry(10.6, 6, 4), lam(r)); f.position.set(x, h + 3, z); f.rotation.y = Math.PI / 4; g.add(f);
+      for (const dx of [-3.4, 3.4]) for (let y = 3; y < h; y += 5) bx(x + dx, y, z + 5.55, 2, 2.4, 0.1, '#5F87A8');
+    }
+    bx(30, 2, 9, 0.2, 4, 0.2, '#6E4A2C'); bx(30, 3.6, 9.1, 5, 1.8, 0.15, '#FFD21F'); bx(30, 3.6, 9.2, 4.2, 0.25, 0.1, '#1B2333'); bx(30, 3.1, 9.2, 3, 0.2, 0.1, '#1B2333'); bx(30, 4.1, 9.2, 3.6, 0.2, 0.1, '#1B2333');
   } else if (map.decor === 'tower') {
     const bx = (x, y, z, w, h, d, c) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lam(c)); m.position.set(x, y, z); g.add(m); return m; };
     for (const q of map.paint) bx(...q.p, ...q.s, q.c).rotation.z = q.r[2] * Math.PI / 180;
@@ -611,6 +624,9 @@ function frame() {
   }
   if (G.state === 'replay') replayFrame(dt);
   if (G.state === 'setup' || G.state === 'menu') traffic(dt);   // so you can see what you're in for
+  // speeds are read before blending: once things are drawn in between two steps, position minus last position
+  // is no longer how fast they're going
+  readSpeeds();
   const blend = G.state === 'run' && IP.ok && IP.n === world.n;
   if (blend) blendIn(Math.min(1, acc * 60));
   rider.update(); vehicle.update(G.state === 'run' ? dt * G.timeScale : G.state === 'replay' ? dt * 0.5 : 0);
@@ -660,6 +676,10 @@ async function claimFile() {
 }
 
 const vSnd = [0, 0, 0];
+function readSpeeds() {
+  if (G.state !== 'run') { vCam.fill(0); vehicle.vel = null; return; }
+  world.vel(rider.id.pelvis, vCam); vehicle.vel = world.boxVel(vehicle.box, vRide);
+}
 function rideSound() {
   if (G.state !== 'run') { audio.ride(0, false); return; }
   const v = world.vel(rider.id.pelvis, vSnd), on = vehicle.attached && vehicle.bottom.some((i) => world.contact[i]);
@@ -1097,6 +1117,7 @@ function shiftView() {
   if (key) camera.setViewOffset(w, h, x, y, w, h); else camera.clearViewOffset();
 }
 const vCam = [0, 0, 0];
+const vRide = [0, 0, 0];
 // where the run camera sits, seen from Buckle (a map can have its own)
 const FROM = [-4.2, 3.4, 4.8];
 function updateCamera(dt) {
@@ -1107,7 +1128,7 @@ function updateCamera(dt) {
     const far = (camera.aspect < 0.8 ? 1.45 : 1) * (vehicle.attached ? 1 : 1.4) * (map.cam || 1);
     const from = map.from || FROM;
     // lead him by his speed: a camera that only chases ends up looking at where he was
-    const live = G.state === 'run', v = live ? world.vel(rider.id.pelvis, vCam) : vCam.fill(0), k = 1 - Math.exp(-dt * 5);
+    const live = G.state === 'run', v = vCam, k = 1 - Math.exp(-dt * 5);
     if (!G.camV) G.camV = new THREE.Vector3(...v);
     for (const [j, q] of [[0, 'x'], [1, 'y'], [2, 'z']]) G.camV[q] += (v[j] * (live ? G.timeScale : 1) - G.camV[q]) * k;
     const want = tmp2.set(p.x + from[0] * far, p.y + from[1] * far, p.z + from[2] * far).addScaledVector(G.camV, 0.33);
@@ -1402,7 +1423,7 @@ function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 // local testing hooks (localhost only)
 if (TEST) {
   window.__bc = { surfaceAt,
-    G, save, orbit, renderer, scene, camera, debris, deb, blendTest(f) { blendIn(f); rider.update(); vehicle.update(0); updateCamera(1 / 60); blendOut(); }, get world() { return world; }, rider, get vehicle() { return vehicle; }, get props() { return props; }, ui, buildWorld, launch, finishRun,
+    G, save, orbit, renderer, scene, camera, debris, deb, blendTest(f) { readSpeeds(); blendIn(f); rider.update(); vehicle.update(0); updateCamera(1 / 60); blendOut(); }, get world() { return world; }, rider, get vehicle() { return vehicle; }, get props() { return props; }, ui, buildWorld, launch, finishRun,
     // run the simulation quickly without rendering: seconds of game time
     sim(sec) { const n = Math.round(sec * 60); for (let k = 0; k < n && G.state === 'run'; k++) { simStep(1 / 60); if (runOver(1 / 60)) finishRun(); } },
     keys, bail, Q, watchSpeed,

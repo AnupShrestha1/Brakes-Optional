@@ -60,6 +60,14 @@ export const PROPS = [
   { id: 'bus', name: 'Bus', price: 0, hidden: true, kind: 'box', h: [2.8, 0.9, 0.8], mass: 6000, blurb: '', mesh: busMesh },
   { id: 'case', name: 'Suitcase', price: 0, hidden: true, kind: 'box', h: [0.22, 0.3, 0.42], mass: 4, soft: true, blurb: '', mesh: caseMesh },
   { id: 'tug', name: 'Baggage Train', price: 0, hidden: true, kind: 'box', h: [2.9, 0.62, 0.7], mass: 3000, blurb: '', mesh: tugMesh },
+  // a floor that holds until somebody lands on it, and what stood on it. All boards share a body number, so
+  // they pass through each other: jammed together they'd fling Buckle about for free
+  { id: 'board', name: 'Floorboards', price: 0, hidden: true, kind: 'box', h: [1.2, 0.08, 3.9], mass: 30, body: 50, brief: 0.35, blurb: '',
+    mesh(h) { const g = new THREE.Group(); for (let k = 0; k < 6; k++) { const m = mesh(new THREE.BoxGeometry(h[0] * 2, h[1] * 2, h[2] / 3 - 0.04), M(k % 2 ? '#B98A54' : '#A87A48')); m.position.z = (k - 2.5) * h[2] / 3; g.add(m); } return g; } },
+  { id: 'wardrobe', name: 'Wardrobe', price: 0, hidden: true, kind: 'box', h: [0.45, 1, 0.7], mass: 90, blurb: '',
+    mesh(h) { const g = new THREE.Group(); g.add(mesh(new THREE.BoxGeometry(h[0] * 2, h[1] * 2, h[2] * 2), M('#7A4A2E'))); for (const s of [-1, 1]) { const d = mesh(new THREE.BoxGeometry(0.04, h[1] * 1.8, h[2] * 0.92), M('#94603C')); d.position.set(-h[0], 0, s * h[2] / 2); g.add(d); const k = mesh(new THREE.BoxGeometry(0.08, 0.16, 0.05), M('#F7B955')); k.position.set(-h[0] - 0.03, 0, s * 0.09); g.add(k); } return g; } },
+  { id: 'stove', name: 'Cooker', price: 0, hidden: true, kind: 'box', h: [0.42, 0.48, 0.45], mass: 120, blurb: '',
+    mesh(h) { const g = new THREE.Group(); const put = (a, b, c, x, y, z, col) => { const m = mesh(new THREE.BoxGeometry(a, b, c), M(col)); m.position.set(x, y, z); g.add(m); }; put(h[0] * 2, h[1] * 2, h[2] * 2, 0, 0, 0, '#F1F4F6'); put(0.04, 0.5, 0.66, -h[0], -0.08, 0, '#1B2333'); for (const x of [-0.18, 0.18]) for (const z of [-0.2, 0.2]) put(0.24, 0.03, 0.24, x, h[1] + 0.01, z, '#1B2333'); return g; } },
   { id: 'girder', name: 'Girder', price: 0, hidden: true, kind: 'box', h: [1.6, 0.12, 0.12], mass: 120, blurb: '',
     mesh(h) { const g = new THREE.Group(); for (const y of [-1, 1]) { const f = mesh(new THREE.BoxGeometry(h[0] * 2, 0.05, h[2] * 2), M('#C8452F')); f.position.y = y * (h[1] - 0.025); g.add(f); } g.add(mesh(new THREE.BoxGeometry(h[0] * 2, h[1] * 2, 0.04), M('#B03A26'))); return g; } },
   { id: 'mug', name: 'Mug', price: 0, hidden: true, kind: 'box', h: [0.9, 1, 0.9], mass: 260, blurb: '',
@@ -80,7 +88,7 @@ export function spawnProp(scene, world, def, x, y, z, yaw = 0, tilt = 0) {
   // a world point from prop-local (lx, ly, lz)
   const at = (lx, ly, lz) => [x + R[0] * lx + R[3] * ly + R[6] * lz, y + R[1] * lx + R[4] * ly + R[7] * lz, z + R[2] * lx + R[5] * ly + R[8] * lz];
   const addBox = (lx, ly, lz, h, mass, m, o = {}) => {
-    const B = world.addBox(at(lx, ly, lz), h, [...R], { mass, body: nextBody++, fr: o.fr ?? 0.6, bounce: o.bounce ?? 0.05, data: P });
+    const B = world.addBox(at(lx, ly, lz), h, [...R], { mass, body: def.body || nextBody++, fr: o.fr ?? 0.6, bounce: o.bounce ?? 0.05, data: P });
     group.add(m); P.boxes.push(B); P.items.push({ B, m });
     return B;
   };
@@ -264,6 +272,7 @@ export function spawnProp(scene, world, def, x, y, z, yaw = 0, tilt = 0) {
       const d = [world.x[i] - x, world.y[i] - y, world.z[i] - z];
       for (let k = 0; k < 3; k++) { const l = d[0] * R[k * 3] + d[1] * R[k * 3 + 1] + d[2] * R[k * 3 + 2]; S.lo[k] = Math.min(S.lo[k], l); S.hi[k] = Math.max(S.hi[k], l); }
     }
+    S.far = (Math.hypot(...[0, 1, 2].map((k) => Math.max(-S.lo[k], S.hi[k]))) + 1.5) ** 2;
     P.asleep = S;
   }
   if (def.kind === 'tnt') { P.tnt = true; P.lastV = [0, 0, 0]; }
@@ -296,12 +305,14 @@ export function updateProp(P, world, dt, rider) {
     const dx = rider[0] - P.trigger[0], dz = rider[2] - P.trigger[2];
     if (Math.hypot(dx, dz) < 3.5) { for (const [i, w] of P.frozen) world.w[i] = w; P.frozen = null; }
   }
+  // a broken floorboard hurts once, on the way through; after that it's falling scenery
+  if (P.def.brief && !P.asleep && rider && dt > 0 && P.boxes[0].collide) { P.age = (P.age || 0) + dt; if (P.age > P.def.brief) P.boxes[0].collide = false; }
   if (P.asleep && rider && dt > 0) {
     const S = P.asleep, { R, o, lo, hi } = S;
     for (let i = 0; i < world.n; i++) {
       if (!world.w[i] || S.own.has(i)) continue;
       const dx = world.x[i] - o[0], dy = world.y[i] - o[1], dz = world.z[i] - o[2];
-      if (dx * dx + dy * dy + dz * dz > 16) continue;
+      if (dx * dx + dy * dy + dz * dz > S.far) continue;
       const m = 0.12 + world.r[i] + Math.hypot(world.x[i] - world.px[i], world.y[i] - world.py[i], world.z[i] - world.pz[i]) / world.h * dt;
       const a = dx * R[0] + dy * R[1] + dz * R[2], b = dx * R[3] + dy * R[4] + dz * R[5], c = dx * R[6] + dy * R[7] + dz * R[8];
       if (a > lo[0] - m && a < hi[0] + m && b > lo[1] - m && b < hi[1] + m && c > lo[2] - m && c < hi[2] + m) { wake(P, world); break; }

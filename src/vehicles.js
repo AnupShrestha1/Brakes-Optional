@@ -219,7 +219,7 @@ export class Vehicle {
     const seat = world.boxPoint(this.box, L(def.seat), [0, 0, 0]);
     const id = rider.spawn(world, seat, def.pose, tilt + (def.aim || 0) * Math.PI / 180);
     this.crew = rider.ids; this.bumps = def.bumps || 0; this.grace = 0;
-    world.noCollide(VEHICLE_BODY, 1);
+    world.noCollide(VEHICLE_BODY, 1); world.noCollide(VEHICLE_BODY, 50);   // 50: floorboards, which only have to feel solid to Buckle
     const local = (i) => toLocal(world, this.box, [world.x[i], world.y[i], world.z[i]]);
     this.pins = [world.pin(id.pelvis, this.box, L(def.seat), { stiff: 0.5, brk: 0.35, tag: 'seat' })];
     // and a belt across the chest: with only the pelvis held, the torso balanced on it like an upturned
@@ -374,7 +374,7 @@ export class Vehicle {
     const fwd = new THREE.Vector3(R[0], R[1], R[2]);
     const flame = this.group.userData.flame;
     if (flame) { flame.visible = this.burn > 0; flame.scale.setScalar(0.8 + Math.random() * 0.5); }
-    const v = w.boxVel(B, this._v), sp = v[0] * fwd.x + v[1] * fwd.y + v[2] * fwd.z;
+    const v = this.vel || w.boxVel(B, this._v), sp = v[0] * fwd.x + v[1] * fwd.y + v[2] * fwd.z;
     this.wheels.forEach((wh, k) => {
       wh.spin -= sp / wh.r * dt;
       this.wheelMeshes[k].rotation.z = wh.spin;
