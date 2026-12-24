@@ -488,6 +488,7 @@ function launch() {
   } else for (const i of [...vehicle.ids, ...rider.ids]) world.setVel(i, vx, vy, 0);
   G.bailAt = -9; G.nick = false; G.snack = null; G.photo = G.say = false;
   for (const P of props) if (P.drive) { P.drive.z = P.drive.z0; P.drive.honk = -9; }   // every run meets the same traffic
+  G.gasAt = undefined; G.gasShown = false;
   G.state = 'run'; G.juice = STEER_TIME; G.air = 0; G.spin = 0; G.ang = null; G.tricks = []; G.maxAir = 0; G.maxFlips = 0; G.airSum = 0; G.flipSum = 0; G.top = 0; G.bump = null; G.bumpT = 0; G.gusts = 0; G.waited = 0; G.log = new Set(); drag.x = drag.y = 0; G.eject = false; G.vPrev = null; REC.frames = []; G.t = 0; G.still = 0; G.idle = 0; G.hitAt = 0; G.slowAt = -9; G.hits = []; G.best = 0; G.slow = 0; G.timeScale = 1; G.lift = 0; G.camPos = null; G.camV = null;
   ui.showRun();
   audio.whoosh();
@@ -740,6 +741,7 @@ function simStep(step) {
   steerRider(step);
   vehicle.drive(step);
   if (vehicle.hopped) { vehicle.hopped = false; G.vPrev = null; audio.boing(); }
+  const held = vehicle.attached;
   world.step(step);
   vehicle.checkAttached(); vehicle.checkClear();
   fireBumper();
@@ -761,6 +763,7 @@ function simStep(step) {
     G.vPrev = [...vNow];
   }
   if (G.eject || (vehicle.attached && !vehicle.padded && vehicle.box.R[4] < -0.1)) { G.eject = false; if (vehicle.attached) { vehicle.eject(); audio.whoosh(); } }
+  if (vehicle.lit(step, held && !vehicle.attached)) gasBlast();
   const rp = riderPos(); for (const P of props) if (updateProp(P, world, step, rp) || G.pendingBoom === P) explode(P);
   for (const P of props) { if (P.snap) { P.snap = false; P.snapAt = G.t; audio.whoosh(); } if (P.chord) { P.chord = false; if (G.t - (P.rang || -9) > 0.35) { P.rang = G.t; audio.piano(); } } }
   G.t += step;
@@ -981,6 +984,7 @@ function startReplay() {
   const F = REC.frames, hits = [], big = [], bar = Math.max(150, rider.total * 0.08);
   for (let k = 1; k < F.length; k++) { const d = F[k].dmg - F[k - 1].dmg; if (d > 40) hits.push(F[k].t); if (d > bar) big.push(F[k].t); }
   REC.big = big; REC.end = hits.length ? Math.min(F[F.length - 1].t, hits[hits.length - 1] + 0.8) : F[F.length - 1].t; REC.rate = 1;
+  G.gasShown = false;
   G.state = 'replay'; G.rt = hits.length ? Math.max(0, hits[0] - 1.6) : 0; G.lift = 0; G.camPos = null; G.look = null; G.shake = 0; G.rdmg = 0; clearDebris(); G.snap = true; G.camV = null;
   ui.showReplay();
 }
@@ -1002,6 +1006,7 @@ function replayFrame(dt) {
   }
   for (const bx of world.boxes) world.frame(bx);
   // the crates go off again on cue, and the piano hangs until it doesn't
+  if (G.gasAt !== undefined && !G.gasShown && G.rt >= G.gasAt) { G.gasShown = true; fireball(vehicle.box.c); }
   for (const P of props) {
     if (P.boomAt !== undefined) { if (G.rt >= P.boomAt && P.boxes[0].alive) fireball(P.boxes[0].c); unboom(P, G.rt < P.boomAt); }
     if (P.rope) P.rope.visible = G.rt < (P.snapAt ?? 1e9);
@@ -1038,6 +1043,16 @@ function explode(P) {
 // one lamp for every explosion, always in the scene: adding lights as they go off makes the graphics card
 // rebuild every material, a stutter right at the bang
 const flash = new THREE.PointLight('#FFA040', 0, 18); scene.add(flash);
+// the Portable Toilet's tank: from underneath, so whoever is on the seat goes up
+function gasBlast() {
+  const c = vehicle.box.c; G.gasAt = G.t;
+  for (const q of props) if (q.asleep && Math.hypot(q.x - c[0], q.y - c[1], q.z - c[2]) < 5) wake(q, world);
+  world.blast(c[0], c[1] - 0.9, c[2], 5, 18);
+  const d = rider.blastHit(c[0], c[1] - 0.6, c[2], 4, 450);
+  if (d > 1) { G.log.add('loo'); ui.popDamage(d, new THREE.Vector3(...c), 'Blast'); ui.setDamage(rider.total); G.best = Math.max(G.best, d); }
+  spray(c[0], c[1], c[2], 30, 9, ['#3FA7E0', '#2F7FC4', '#F7FAFC'], 0.12);
+  fireball(c); G.slow = 0.6;
+}
 function fireball(c) {
   spray(c[0], c[1], c[2], 60, 12, ['#C8372B', '#8A5A2E', '#FFB030', '#333'], 0.14);
   audio.boom(); G.shake = 1; flash.position.set(...c);

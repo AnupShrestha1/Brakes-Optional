@@ -1,6 +1,6 @@
 # Brakes Optional
 
-A ragdoll crash game for the browser. Put Buckle, the crash-test volunteer, on one of thirteen rides, from a shopping cart and a space hopper to a bumper car, a hang glider, an ejector seat, a rocket sled, or straight out of a human cannon. Then build an obstacle course of crates, walls, TNT and wrecking balls and send it.
+A ragdoll crash game for the browser. Put Buckle, the crash-test volunteer, on one of fourteen rides, from a shopping cart and a space hopper to a bumper car, an explosive portable toilet, a hang glider, an ejector seat, a rocket sled, or straight out of a human cannon. Then build an obstacle course of crates, walls, TNT and wrecking balls and send it.
 
 There are thirteen maps: Grand Stairs, Mega Ramp, Quarry Cliffs, Rush Hour, Construction Site, Ski Jump, Pinball Table, Giant Kitchen, Broken Coaster, the airport of Baggage Claim, the low-gravity Moon Base, the Condemned House with floors that give way, and the Skyscraper.
 

@@ -170,6 +170,24 @@ export const VEHICLES = [
     },
   },
   {
+    id: 'loo', name: 'Portable Toilet', price: 17500, blurb: 'Not emptied since the festival. The gas goes off when it crashes.',
+    h: [0.52, 0.95, 0.5], mass: 60, lift: 1.12, seat: [-0.14, -0.28, 0], pose: 'sit', grips: false, pegs: true, gas: true,
+    wheels: [[0.42, -0.98, 0.4, 0.11], [0.42, -0.98, -0.4, 0.11], [-0.42, -0.98, 0.4, 0.11], [-0.42, -0.98, -0.4, 0.11]],
+    mesh(g) {
+      const blue = M('#2F7FC4'), deep = M('#1F5F9C'), white = M('#F7FAFC'), dark = M('#1B2333'), red = M('#D6202C');
+      part(g, box(1.12, 0.12, 1.08), dark, 0, -0.88, 0);
+      part(g, box(0.06, 1.8, 1.0), blue, -0.52, 0.05, 0); part(g, box(1.04, 1.8, 0.06), blue, 0, 0.05, -0.5);              // back and far side
+      for (const [x, z] of [[0.5, 0.48], [-0.5, 0.48], [0.5, -0.48]]) part(g, box(0.09, 1.8, 0.09), deep, x, 0.05, z);
+      for (const x of [-0.26, 0, 0.26]) part(g, box(0.05, 1.5, 0.03), deep, x, 0.05, -0.54);
+      part(g, box(1.16, 0.08, 1.12), white, 0, 0.98, 0); part(g, box(0.8, 0.1, 0.76), white, 0, 1.06, 0);
+      part(g, cyl(0.05, 0.5, 8), deep, -0.38, 1.25, -0.36);                                                             // the vent
+      part(g, box(0.5, 0.42, 0.9), white, -0.24, -0.62, 0); part(g, cyl(0.21, 0.05, 14), dark, -0.14, -0.4, 0);          // the throne
+      const door = new THREE.Group(); door.position.set(0.52, 0.05, 0.5); door.rotation.y = 0.8; g.add(door);              // swung wide open
+      part(door, box(0.05, 1.7, 0.9), blue, 0, 0, 0.45); part(door, box(0.07, 0.1, 0.22), red, 0, 0.1, 0.72); part(door, box(0.07, 0.3, 0.3), white, 0, 0.5, 0.45);
+      part(g, cyl(0.08, 0.14, 10), white, 0.1, 0.05, -0.42, Math.PI / 2, 0, 0);                                            // spare roll
+    },
+  },
+  {
     id: 'cannon', name: 'Human Cannon', price: 20000, blurb: 'Skip the vehicle. Fire the volunteer.',
     h: [0.8, 0.35, 0.5], mass: 3000, lift: 0.45, seat: [-0.1, 0.75, 0], pose: 'legs', grips: false, pegs: false, cannon: true, aim: 38,
     wheels: [[0.55, -0.25, 0.55, 0.22], [0.55, -0.25, -0.55, 0.22], [-0.55, -0.25, 0.55, 0.22], [-0.55, -0.25, -0.55, 0.22]],
@@ -350,6 +368,14 @@ export class Vehicle {
     const w = this.world, back = was[0] * now[0] + was[2] * now[2] < 0.35 * (was[0] ** 2 + was[2] ** 2) ? -0.7 : 1;
     const h = Math.hypot(was[0], was[2]) || 1, k = back * Math.min(22, Math.max(h * 1.15, 12)) / h, up = this.bumps ? 11 : 15;
     for (const i of [...this.ids, ...this.crew]) w.setVel(i, was[0] * k, up, was[2] * k);
+  }
+
+  // a full tank goes off at the first real crash, with or without somebody sitting on it
+  lit(dt, crashed) {
+    if (!this.def.gas || this.blown || this.attached) return false;
+    const w = this.world, v = w.boxVel(this.box, [0, 0, 0]), p = this.gv; this.gv = v;
+    if (!crashed && !(p && Math.hypot(v[0] - p[0], v[1] - p[1], v[2] - p[2]) > 4)) return false;
+    return this.blown = true;
   }
 
   // once thrown clear, the rider had better look out for the ride coming down behind
