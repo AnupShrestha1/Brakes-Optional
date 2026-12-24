@@ -256,7 +256,8 @@ export function spawnProp(scene, world, def, x, y, z, yaw = 0, tilt = 0) {
   }
   // things in piles stand stock still until something is about to touch them: left to the physics,
   // a stack trembles until it bursts, long before anybody arrives
-  if ((def.kind === 'stack' && !P.frozen) || def.kind === 'pins') {
+  // (and a crate on a slope slides off). Not suitcases: those are on their way down a chute
+  if ((def.kind === 'stack' && !P.frozen) || def.kind === 'pins' || ((def.kind === 'box' || def.kind === 'tnt') && !def.hang && !def.soft)) {
     const S = { w: [], own: new Set(), R: [...R], o: at(0, 0, 0), lo: [9, 9, 9], hi: [-9, -9, -9] };
     for (const B of P.boxes) for (const i of B.ids) {
       S.w.push([i, world.w[i]]); S.own.add(i); world.w[i] = 0;
@@ -303,7 +304,7 @@ export function updateProp(P, world, dt, rider) {
       if (dx * dx + dy * dy + dz * dz > 16) continue;
       const m = 0.12 + world.r[i] + Math.hypot(world.x[i] - world.px[i], world.y[i] - world.py[i], world.z[i] - world.pz[i]) / world.h * dt;
       const a = dx * R[0] + dy * R[1] + dz * R[2], b = dx * R[3] + dy * R[4] + dz * R[5], c = dx * R[6] + dy * R[7] + dz * R[8];
-      if (a > lo[0] - m && a < hi[0] + m && b > lo[1] - m && b < hi[1] + m && c > lo[2] - m && c < hi[2] + m) { for (const [j, w] of S.w) world.w[j] = w; P.asleep = null; break; }
+      if (a > lo[0] - m && a < hi[0] + m && b > lo[1] - m && b < hi[1] + m && c > lo[2] - m && c < hi[2] + m) { wake(P, world); break; }
     }
   }
   if (P.hung && rider && dt > 0) {
@@ -333,6 +334,8 @@ export function updateProp(P, world, dt, rider) {
 }
 
 // what a zone does to someone at p this step: a change in speed [x, y, z], or null. t = run time in seconds
+// back to obeying gravity
+export function wake(P, world) { if (P.asleep) for (const [i, w] of P.asleep.w) world.w[i] = w; P.asleep = null; }
 // how far out the glove is at time t: out in a blink, back at its leisure
 export function stretch(P, t) {
   let k = 0; for (const h of P.punches) { const d = t - h; if (d >= 0 && d < 0.9) k = d < 0.06 ? d / 0.06 : 1 - (d - 0.06) / 0.84; }

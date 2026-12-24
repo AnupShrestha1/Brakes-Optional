@@ -187,7 +187,7 @@ export const MAPS = [
   {
     id: 'site', name: 'Construction Site', price: 12000, pay: 2.5, blurb: 'Hard hats required. Not provided.',
     sky: ['#8FB8DE', '#DCEAF4'], fog: ['#D4E2EC', 45, 150], ground: '#A88A62',
-    start: [-6, 14, 0], tilt: 0, focus: [27, 3, 0], view: [25, 25, 50],
+    start: [-6, 14, 0], tilt: 0, focus: [27, 3, 0], view: [25, 25, 50], deep: 5,
     statics: [
       S([-7, 7, 0], [14, 14, 12], '#B9B4AA', { place: true }),                            // a half-built floor, open at the end
       S([-7, 3.5, 0], [13.6, 0.3, 11.6], '#A39C90'),
@@ -200,10 +200,10 @@ export const MAPS = [
       S([34, -4.5, 0], [12, 1, 12], '#5E4A36', { place: true }),                          // the foundation pit, 4 m deep
       S([34, -2.5, 9.5], [12, 5, 7], '#A88A62', { place: true }), S([34, -2.5, -9.5], [12, 5, 7], '#A88A62', { place: true }),
       S([4, -2.5, 0], [48, 5, 26], '#A88A62', { place: true }), S([70, -2.5, 0], [60, 5, 26], '#A88A62', { place: true }),
-      S([40, -0.5, 30], [120, 1, 34], '#A88A62'), S([40, -0.5, -30], [120, 1, 34], '#A88A62'),
+      S([40, -2.5, 213], [500, 5, 400], '#A88A62'), S([40, -2.5, -213], [500, 5, 400], '#A88A62'), S([195, -2.5, 0], [190, 5, 26], '#A88A62'), S([-115, -2.5, 0], [190, 5, 26], '#A88A62'),
     ],
     props: [
-      { id: 'girder', x: 5, z: -1.6, y: 5.3 }, { id: 'boost', x: 16.4, z: 0 }, { id: 'boost', x: 19.4, z: 0 }, { id: 'boost', x: 23.7, z: 0, y: 3 }, { id: 'wall', x: 25.6, z: 0, y: 3 },
+      { id: 'girder', x: 5, z: -1.6, y: 5.1, tilt: -11.8 }, { id: 'boost', x: 16.4, z: 0 }, { id: 'boost', x: 19.4, z: 0 }, { id: 'boost', x: 23.7, z: 0, y: 3 }, { id: 'wall', x: 25.6, z: 0, y: 3 },
       { id: 'ball', x: 31, z: 0, yaw: 0 }, { id: 'barrel', x: 44, z: 2 }, { id: 'barrel', x: 44, z: -1 }, { id: 'tnt', x: 34, z: 0, y: -4 }, { id: 'tnt', x: 37.6, z: 1.2, y: -4 }, { id: 'tnt', x: 37.6, z: -1.2, y: -4 },
     ],
     decor: 'site', dust: ['#A07850', '#806040', '#C09870'],

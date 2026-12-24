@@ -8,7 +8,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { World, rot } from './physics.js';
 import { Rider, RIDER_BODY, PARTS } from './rider.js';
 import { Vehicle, VEHICLES, vehicleById, VEHICLE_BODY } from './vehicles.js';
-import { PROPS, propById, spawnProp, updateProp, removeProp, discard, zonePush, stretch } from './props.js';
+import { PROPS, propById, spawnProp, updateProp, removeProp, wake, discard, zonePush, stretch } from './props.js';
 import { MAPS, mapById, goalText } from './maps.js';
 import { collect } from './milestones.js';
 import { pack, fromAddress } from './challenge.js';
@@ -114,7 +114,7 @@ function buildMapGroup(map) {
     m.updateMatrixWorld(true);
     (Math.max(...st.s) >= 60 ? parts.ground : st.place ? parts.place : parts.solid).push(m);
   }
-  const floor = new THREE.Mesh(new THREE.BoxGeometry(1000, 0.1, 1000), new THREE.MeshLambertMaterial({ color: map.ground })); floor.position.set(40, -0.1, 0); group.add(floor);
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(1000, 0.1, 1000), new THREE.MeshLambertMaterial({ color: map.ground })); floor.position.set(40, -0.1 - (map.deep || 0), 0); group.add(floor);
   for (const [k, list] of Object.entries(parts)) {
     if (!list.length) continue;
     const merged = mergeMeshes(list);
@@ -401,13 +401,14 @@ function buildWorld() {
   G.booms = []; G.pendingBoom = null; G.tnt = 0; clearDebris(); IP.ok = false;
   world = new World(); if (map.g) world.g = map.g;
   // the ground goes on far beyond the map, so nobody steers off the edge of the world
-  world.addStatic([40, -5.05, 0], [500, 5, 500], rot(0, 0, 0), { fr: 0.6 });
+  world.addStatic([40, -5.05 - (map.deep || 0), 0], [500, 5, 500], rot(0, 0, 0), { fr: 0.6 });
   for (const s of map.statics) Object.assign(world.addStatic(s.p, s.s.map((v) => v / 2), rot(...s.r), { fr: s.fr, bounce: s.bounce }), { kick: s.kick, track: s.fr <= 0.12 && !s.kick });
   // the map's own scenery first (dropped onto the ground where no height is given), then the player's
   const fixed = (map.props || []).map((p) => {
-    const g = p.y === undefined ? surfaceAt(p.x, p.z) : { y: p.y, tilt: 0 };
+    const g = p.y === undefined ? surfaceAt(p.x, p.z) : { y: p.y, tilt: p.tilt || 0 };
     const P = spawnProp(scene, world, propById(p.id), p.x, g ? g.y : 0, p.z, p.drive ? (p.drive > 0 ? -90 : 90) : p.yaw || 0, g ? g.tilt : 0);
     // traffic: drives along z at a steady speed and comes round again
+    if (p.drive) wake(P, world);
     if (p.drive) P.drive = { v: p.drive, z: p.z, z0: p.z, loop: p.loop, honk: -9, at: P.boxes[0].ids.map((i) => [world.x[i], world.y[i], world.z[i] - p.z]) };
     return P;
   });
@@ -1001,7 +1002,7 @@ function explode(P) {
   P.boom = true; G.tnt = (G.tnt || 0) + 1;
   const B = P.boxes[0], c = B.c;
   B.alive = false; P.group.visible = false;
-  for (const q of props) if (q.asleep && Math.hypot(q.x - c[0], q.y - c[1], q.z - c[2]) < 6) { for (const [i, w] of q.asleep.w) world.w[i] = w; q.asleep = null; }
+  for (const q of props) if (q.asleep && Math.hypot(q.x - c[0], q.y - c[1], q.z - c[2]) < 6) wake(q, world);
   world.blast(c[0], c[1], c[2], 6, 16);
   spray(c[0], c[1], c[2], 60, 12, ['#C8372B', '#8A5A2E', '#FFB030', '#333'], 0.14);
   const d = rider.blastHit(c[0], c[1], c[2], 4.5, 260);
