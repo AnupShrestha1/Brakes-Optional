@@ -167,12 +167,14 @@ export class Rider {
     }
     // head faces where the chest faces
     this.pos('head', this.head.position);
-    const up = this.pos('neck', a).sub(this.pos('chest', b)).normalize();
+    const up = this.pos('neck', new THREE.Vector3()).sub(this.pos('chest', b)).normalize();   // its own vector: a is used again below
     const side = this.pos('shR', a).sub(this.pos('shL', b)).normalize();
     const fwd = new THREE.Vector3().crossVectors(up, side).normalize();
+    side.crossVectors(fwd, up);   // square again when the shoulders are twisted
     const m = new THREE.Matrix4().makeBasis(fwd, up, side);
     this.head.quaternion.setFromRotationMatrix(m);
-    this.pos('chest', this.body.position); this.body.quaternion.copy(this.head.quaternion);
+    this.pos('chest', this.body.position).addScaledVector(fwd, 0.01);   // clear of the torso, or it swallows badges and stripes
+    this.body.quaternion.copy(this.head.quaternion);
     for (const e of this.ends) { this.pos(e.j, e.m.position); e.m.quaternion.copy(this.head.quaternion); }
     for (const d of this.discs) { this.pos(d.j, d.m.position); d.m.position.addScaledVector(side, d.j === 'shR' ? 0.09 : -0.09); d.m.lookAt(d.m.position.clone().addScaledVector(side, d.j === 'shR' ? 1 : -1)); }
     // bruises: parts go from suit colour towards purple as they take damage

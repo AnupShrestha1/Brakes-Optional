@@ -17,6 +17,12 @@ export const OUTFITS = [
       put(h, cyl(0.21, 0.21, 0.025, 14), k, 0, 0.09, 0); put(h, cyl(0.125, 0.14, 0.13, 12), k, 0, 0.16, 0); put(h, cyl(0.142, 0.142, 0.03, 12), lam('#C8372B'), 0, 0.115, 0);
       put(b, box(0.03, 0.2, 0.13), lam('#F7FAFC'), 0.165, 0.04, 0); put(b, box(0.03, 0.22, 0.05), lam('#C8372B'), 0.185, 0.02, 0);
     } },
+  { id: 'cone', name: 'Traffic Cone', price: 1500, blurb: 'Highly visible. Hit anyway.', suit: '#F26B21', limbs: '#2A2A33', head: '#F26B21', dark: '#2A2A33',
+    wear(h, b, lam) {
+      const o = lam('#F26B21'), w = lam('#F7F7F2');
+      put(h, cyl(0.21, 0.21, 0.03, 4), o, -0.01, 0.09, 0); put(h, cyl(0.1, 0.15, 0.13, 10), o, -0.01, 0.17, 0); put(h, cyl(0.065, 0.1, 0.1, 10), w, -0.01, 0.285, 0); put(h, cyl(0.03, 0.065, 0.12, 10), o, -0.01, 0.395, 0);
+      put(b, box(0.03, 0.07, 0.3), w, 0.165, 0.06, 0); put(b, box(0.03, 0.07, 0.3), w, 0.165, -0.08, 0);
+    } },
   { id: 'chicken', name: 'Chicken Suit', price: 2500, blurb: 'Cannot fly. Will be made to.', suit: '#F7F3E4', legs: '#F2A02E', head: '#F7F3E4', dark: '#F2A02E',
     wear(h, b, lam) {
       const red = lam('#D6202C'), w = lam('#F7F3E4');
@@ -29,11 +35,26 @@ export const OUTFITS = [
       const y = lam('#FFD93B');
       put(h, cyl(0.09, 0.15, 0.2, 7), y, -0.02, 0.17, 0, 0.12); put(h, cyl(0.035, 0.09, 0.14, 7), y, -0.065, 0.32, 0, 0.35); put(h, cyl(0.03, 0.035, 0.07, 6), lam('#6B4A2A'), -0.105, 0.42, 0, 0.4);
     } },
+  { id: 'mummy', name: 'Pre-Bandaged', price: 5500, blurb: 'Saves the hospital a step.', suit: '#E9DFC6', head: '#E9DFC6', dark: '#8C7B58',
+    wear(h, b, lam) {
+      const w = lam('#F8F2E0'), d = lam('#CDBE98');
+      for (const [y, r, tilt] of [[0.1, 0.125, 0.18], [0.045, 0.155, -0.12], [-0.075, 0.145, 0.15]]) put(h, cyl(r, r, 0.035, 10), w, 0, y, 0, tilt * 0.4, tilt);
+      for (const [y, t] of [[0.14, 0.2], [0.05, -0.16], [-0.04, 0.14], [-0.13, -0.2]]) put(b, box(0.03, 0.035, 0.31), t > 0 ? w : d, 0.165, y, 0, 0, t);
+      put(h, box(0.02, 0.2, 0.05), w, -0.17, -0.1, 0.04, -0.35); put(h, box(0.02, 0.14, 0.04), d, -0.16, -0.07, -0.05, -0.5);
+    } },
   { id: 'skeleton', name: 'Skeleton', price: 7500, blurb: 'Saves the X-ray department some time.', suit: '#23232B', limbs: '#F4F1EA', head: '#F4F1EA', dark: '#23232B',
     wear(h, b, lam) {
       const w = lam('#F4F1EA');
       for (const [y, z] of [[0.12, 0.26], [0.05, 0.24], [-0.02, 0.2], [-0.09, 0.15]]) put(b, box(0.03, 0.035, z), w, 0.165, y, 0);
       put(b, box(0.035, 0.32, 0.035), w, 0.17, -0.03, 0); put(h, box(0.06, 0.06, 0.14), w, 0.1, -0.13, 0);
+    } },
+  { id: 'shark', name: 'Loan Shark', price: 9500, blurb: 'Swims in debt. Falls in everything else.', suit: '#5F7F96', head: '#5F7F96', dark: '#2B3A48',
+    wear(h, b, lam) {
+      const g = lam('#5F7F96'), w = lam('#F7FAFC'), k = lam('#1B2333');
+      put(h, cone(0.17, 0.3, 8), g, 0.06, 0.17, 0, -0.75); put(h, cone(0.07, 0.17, 4), g, -0.13, 0.17, 0, 0.6);
+      for (const z of [-0.1, 0.1]) put(h, new THREE.IcosahedronGeometry(0.028, 0), k, 0.1, 0.15, z);
+      for (let i = -2; i <= 2; i++) put(h, cone(0.022, 0.055, 4), w, 0.16 - Math.abs(i) * 0.02, 0.065, i * 0.045, Math.PI);
+      put(b, box(0.03, 0.36, 0.2), w, 0.165, -0.02, 0); put(b, cone(0.13, 0.3, 4), g, -0.24, 0.04, 0, 0.9);
     } },
   { id: 'knight', name: 'Sir Dents-a-Lot', price: 12000, blurb: 'Full plate armour. It does not help.', suit: '#9AA6B4', head: '#B8C4CE', dark: '#4A5462',
     wear(h, b, lam) {
