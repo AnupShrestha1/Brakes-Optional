@@ -86,6 +86,7 @@ export class World {
     this.statics.push(S);
     return S;
   }
+  doCollide(a, b) { this.ignore.delete(a < b ? a * 65536 + b : b * 65536 + a); }
   noCollide(a, b) { this.ignore.add(a < b ? a * 65536 + b : b * 65536 + a); }
   collides(a, b) { return a !== b && (this.ignore.size === 0 || !this.ignore.has(a < b ? a * 65536 + b : b * 65536 + a)); }
   setVel(i, vx, vy, vz) { this.px[i] = this.x[i] - vx * this.h; this.py[i] = this.y[i] - vy * this.h; this.pz[i] = this.z[i] - vz * this.h; }

@@ -16,6 +16,7 @@ Every hit hurts, and every hurt pays:
 - Pricier maps pay more coins for the same damage, up to ten times as much.
 - Long air time and whole flips pay a bonus.
 - **Challenge a friend** on the results screen copies a link to your exact course, with your damage as the score to beat. The course travels in the link itself.
+- The incident log on the Stats page lists twenty odd ways to get hurt. Each pays a bonus the first time.
 - Career milestones on the Stats page pay out as the totals climb.
 - Each map has six goals, shown three at a time, that each pay a one-time bonus.
 
@@ -49,6 +50,7 @@ Then open http://localhost:8080/. On localhost, `?test` switches to a separate t
 | `src/props.js` | The props and obstacles, including TNT and the wrecking ball. |
 | `src/maps.js` | Map geometry and colours. |
 | `src/milestones.js` | Career milestones: what they count, their steps and what they pay. |
+| `src/incidents.js` | The incident log: what counts, and what it pays. |
 | `src/challenge.js` | Packs a course and score into a link, and checks what comes back. |
 | `src/card.js` | Draws the damage claim as a picture to save or send. |
 | `src/daily.js` | The daily challenge: which map, ride and target each date gets, and streaks. |

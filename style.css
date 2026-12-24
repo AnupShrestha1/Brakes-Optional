@@ -191,6 +191,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .mile .boxes { display: flex; gap: 4px; } .mile .bar { grid-column: 1 / -1; height: 9px; border: 2px solid var(--ink); background: #F7FAFC; } .mile .bar i { display: block; height: 100%; background: var(--pen); }
 .mile .boxes, .mile em { justify-self: end; }
 .mile em { display: inline-flex; align-items: center; font-style: normal; font-weight: 800; }
+.loghead { display: flex; align-items: baseline; justify-content: space-between; border-top: 2px solid var(--ink); padding-top: 10px; } .loghead h3 { margin: 0; font: 400 21px/1 var(--poster); } .loghead span { font: 700 18px/1 var(--hand); color: var(--pen); }
+.log { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 26px; font-size: 13.5px; } .log .goal { white-space: normal; }
+@media (max-width: 560px) { .log { grid-template-columns: 1fr; } }
 @media (max-width: 560px) { .miles { grid-template-columns: 1fr; gap: 9px; } }
 .srow { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1.5px solid var(--rule); padding: 5px 0; } .srow b { font: 700 23px/1.1 var(--hand); color: var(--pen); }
 

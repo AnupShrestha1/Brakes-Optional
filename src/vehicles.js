@@ -351,6 +351,13 @@ export class Vehicle {
     for (const i of [...this.ids, ...this.crew]) w.setVel(i, was[0] * k, up, was[2] * k);
   }
 
+  // once thrown clear, the rider had better look out for the ride coming down behind
+  checkClear() {
+    if (this.attached || this.clear) return;
+    const w = this.world, c = this.box.c, far = this.box.rad + 0.25;
+    if (this.crew.every((i) => Math.hypot(w.x[i] - c[0], w.y[i] - c[1], w.z[i] - c[2]) > far)) { this.clear = true; w.doCollide(VEHICLE_BODY, 1); }
+  }
+
   // whether the rider is still held by the seat; once the seat pin goes, every pin lets go
   checkAttached() {
     if (!this.attached) return false;

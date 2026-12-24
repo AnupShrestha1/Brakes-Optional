@@ -2,6 +2,7 @@
 // counter and pop-ups, results, the shop and stats.
 
 import { MILESTONES, career } from './milestones.js';
+import { INCIDENTS } from './incidents.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { thumb } from './thumbs.js';
 
@@ -259,7 +260,10 @@ export class UI {
         <div class="bar"><i style="width:${Math.round(got / to * 100)}%"></i></div><small>${full ? `${fmt(c[m.id])} ${m.text}` : `${fmt(c[m.id])} of ${fmt(to)} ${m.text}`}</small>${full ? '' : `<em>${COIN}${fmt(m.pays[k])}</em>`}</div>`;
     }).join('');
     this.set(`<div class="stats sheet gold"><div class="shead"><h2>Claims history</h2></div>${rows.map(([k, v]) => `<div class="srow"><span>${k}</span><b>${v}</b></div>`).join('')}
-      <div class="miles">${miles}</div><div class="btns"><button class="btn" data-a="back">Back</button></div></div>`, 'screen stats-screen');
+      <div class="miles">${miles}</div>
+      <div class="loghead"><h3>Incident log</h3><span>${save.log.length} of ${INCIDENTS.length}</span></div>
+      <div class="log">${INCIDENTS.map((q) => `<div class="goal ${save.log.includes(q.id) ? 'done' : ''}"><i class="tick ${save.log.includes(q.id) ? 'on' : ''}"></i>${esc(q.text)}</div>`).join('')}</div>
+      <div class="btns"><button class="btn" data-a="back">Back</button></div></div>`, 'screen stats-screen');
     this.bind({ back: () => this.showMenu() });
   }
 

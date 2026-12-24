@@ -2,6 +2,7 @@
 // Pick a map and a vehicle, place props and obstacles, set the launch power, and send Buckle down.
 // Every hit hurts; the more damage, the more coins; coins unlock maps, vehicles, props and upgrades.
 
+import { INCIDENTS, incidentOf, incidentsAfter } from './incidents.js';
 import { claimCard } from './card.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { World, rot } from './physics.js';
@@ -47,6 +48,7 @@ function loadSave() {
   s.stats = Object.assign({ runs: 0, damage: 0, bestHit: 0, bones: 0, coins: 0 }, s.stats || {});
   s.setups = s.setups || {};
   s.goals = s.goals && typeof s.goals === 'object' ? s.goals : {};
+  s.log = Array.isArray(s.log) ? s.log.filter((id) => INCIDENTS.some((q) => q.id === id)) : [];   // the incident log
   s.miles = s.miles && typeof s.miles === 'object' ? s.miles : {};   // milestone steps already paid
   s.daily = s.daily && typeof s.daily === 'object' ? s.daily : {};   // {day, streak} of the last one beaten
   s.map = mapById(s.map).id;
@@ -471,7 +473,7 @@ function launch() {
   } else for (const i of [...vehicle.ids, ...rider.ids]) world.setVel(i, vx, vy, 0);
   G.bailAt = -9; G.nick = false; G.snack = null; G.photo = G.say = false;
   for (const P of props) if (P.drive) { P.drive.z = P.drive.z0; P.drive.honk = -9; }   // every run meets the same traffic
-  G.state = 'run'; G.juice = STEER_TIME; G.air = 0; G.spin = 0; G.ang = null; G.tricks = []; G.maxAir = 0; G.maxFlips = 0; G.airSum = 0; G.flipSum = 0; G.top = 0; G.bump = null; G.bumpT = 0; G.gusts = 0; G.waited = 0; drag.x = drag.y = 0; G.eject = false; G.vPrev = null; REC.frames = []; G.t = 0; G.still = 0; G.idle = 0; G.hitAt = 0; G.slowAt = -9; G.hits = []; G.best = 0; G.slow = 0; G.timeScale = 1; G.camPos = null; G.camV = null;
+  G.state = 'run'; G.juice = STEER_TIME; G.air = 0; G.spin = 0; G.ang = null; G.tricks = []; G.maxAir = 0; G.maxFlips = 0; G.airSum = 0; G.flipSum = 0; G.top = 0; G.bump = null; G.bumpT = 0; G.gusts = 0; G.waited = 0; G.log = new Set(); drag.x = drag.y = 0; G.eject = false; G.vPrev = null; REC.frames = []; G.t = 0; G.still = 0; G.idle = 0; G.hitAt = 0; G.slowAt = -9; G.hits = []; G.best = 0; G.slow = 0; G.timeScale = 1; G.camPos = null; G.camV = null;
   ui.showRun();
   audio.whoosh();
   platform.gameplayStart();
@@ -496,6 +498,11 @@ function finishRun() {
   if (!D) (map.goals || []).forEach((g, k) => { if (!done[k] && got[g.t] >= g.n) { done[k] = true; newGoals.push({ text: goalText(g), pay: g.pay }); } });
   // the unfinished goal this run came closest to
   const near = D ? null : (map.goals || []).filter((g, k) => !done[k]).map((g) => ({ text: goalText(g), k: got[g.t] / g.n, got: g.t === 'air' ? got.air.toFixed(1) : Math.floor(got[g.t]).toLocaleString('en-US') })).sort((a, b) => b.k - a.k)[0] || null;
+  // anything new for the incident log
+  for (const id of [...G.log, ...incidentsAfter({ total, gusts: G.gusts, head: got.head, air: G.maxAir, flips: G.maxFlips, tnt: got.tnt })]) {
+    const q = INCIDENTS.find((x) => x.id === id);
+    if (q && !save.log.includes(id)) { save.log.push(id); newGoals.push({ text: `New incident: ${q.text.charAt(0).toLowerCase()}${q.text.slice(1)}`, pay: q.pay }); }
+  }
   const trickCoins = G.tricks.reduce((a, t) => a + t.coins, 0);
   let daily = null;
   if (D) {
@@ -659,7 +666,7 @@ function rideSound() {
 function processHits() {
   if (!G.frameHits.length) return;
   let sum = 0, top = null, broke = [];
-  for (const h of G.frameHits) { sum += h.dmg; if (!top || h.dmg > top.dmg) top = h; if (h.broke) broke.push(h.part.name); }
+  for (const h of G.frameHits) { const what = incidentOf(h, props, VEHICLE_BODY); if (what) G.log.add(what); sum += h.dmg; if (!top || h.dmg > top.dmg) top = h; if (h.broke) broke.push(h.part.name); }
   G.frameHits.length = 0;
   if (sum < 3) return;
   if (sum > 60 && sum >= G.best) G.say = true;   // say cheese
@@ -712,7 +719,7 @@ function simStep(step) {
   vehicle.drive(step);
   if (vehicle.hopped) { vehicle.hopped = false; G.vPrev = null; audio.boing(); }
   world.step(step);
-  vehicle.checkAttached();
+  vehicle.checkAttached(); vehicle.checkClear();
   fireBumper();
   zones(step);
   trackTricks(step);
@@ -735,7 +742,7 @@ function simStep(step) {
   const rp = riderPos(); for (const P of props) if (updateProp(P, world, step, rp) || G.pendingBoom === P) explode(P);
   G.t += step;
   if (G.snack) { const c = Math.round(50 * map.pay), q = G.snack.boxes[0].c; G.snack = null; G.tricks.push({ name: 'Exact change', coins: c }); ui.banner(`Exact change +${c}`, 'trick'); audio.coin(2); spray(q[0], q[1] + 0.5, q[2], 24, 6, ['#FFD21F', '#F7B955', '#3FA7E0', '#FFFFFF'], 0.1); }
-  if (G.nick) { G.nick = false; const c = Math.round(120 * map.pay); G.tricks.push({ name: 'Last-second bail', coins: c }); ui.banner(`Last-second bail +${c}`, 'trick'); audio.coin(2); }
+  if (G.nick) { G.nick = false; G.log.add('bail'); const c = Math.round(120 * map.pay); G.tricks.push({ name: 'Last-second bail', coins: c }); ui.banner(`Last-second bail +${c}`, 'trick'); audio.coin(2); }
   processHits();
   recordFrame();
 }
@@ -836,7 +843,7 @@ function zones(step) {
       const w = world.vel(rider.id.pelvis, [0, 0, 0]);
       for (const i of rider.ids) world.addVel(i, dv[0] - w[0], dv[1] - w[1] * 0.5, dv[2] - w[2]);
       const i = rider.id.chest, h = rider.hit(i, 19, G.t); if (h) G.frameHits.push({ ...h, i, kind: 'static', other: P.statics[0] });
-      audio.boing(); audio.thud(1); spray(p[0], p[1], p[2], 18, 6, ['#FFD21F', '#FFFFFF', '#D6202C'], 0.1); ui.banner('Knockout!', 'trick');
+      G.log.add('glove'); audio.boing(); audio.thud(1); spray(p[0], p[1], p[2], 18, 6, ['#FFD21F', '#FFFFFF', '#D6202C'], 0.1); ui.banner('Knockout!', 'trick');
       continue;
     }
     for (const i of rider.ids) world.addVel(i, dv[0], dv[1], dv[2]);
