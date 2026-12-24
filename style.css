@@ -166,6 +166,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .earn b { font: 400 32px/1.1 var(--poster); display: flex; align-items: center; } .earn small { font-weight: 500; font-size: 12.5px; }
 .sign { display: grid; width: 160px; } .sign b { font: 700 30px/1 var(--hand); color: var(--pen); border-bottom: 2px solid var(--ink); padding-left: 8px; }
 .sign b.x { font-size: 38px; line-height: .8; padding-left: 40px; }
+.earn u { text-decoration: none; font-variant-numeric: tabular-nums; }
 .btns { display: flex; gap: 9px; flex-wrap: wrap; align-items: center; }
 .near { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin: 0; font-size: 14px; } .near b { font-weight: 800; } .near i { margin-left: auto; font: 400 17px/1 var(--hand); color: var(--pen); }
 .foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; } .next { font-size: 14px; } .next b { font-weight: 800; }

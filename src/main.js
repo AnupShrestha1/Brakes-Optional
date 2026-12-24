@@ -533,11 +533,14 @@ function finishRun() {
   G.lastResult = { ...G.lastResult, goals: [] };
 }
 
-// the cheapest thing not yet owned, to point the player at
+// what to dangle in front of the player: the best map or ride they can afford now, or else the next one up.
+// Props only once there are no maps or rides left.
 function nextUnlock() {
-  const all = [...MAPS.map((x) => ['maps', x]), ...VEHICLES.map((x) => ['vehicles', x]), ...PROPS.filter((x) => !x.hidden).map((x) => ['props', x])]
-    .filter(([k, x]) => !save.own[k].includes(x.id)).sort((a, b) => a[1].price - b[1].price);
-  return all.length ? { name: all[0][1].name, price: all[0][1].price, kind: all[0][0] } : null;
+  const left = (list, k) => list.filter((x) => !x.hidden && !save.own[k].includes(x.id)).map((x) => ({ name: x.name, price: x.price, kind: k }));
+  let all = [...left(MAPS, 'maps'), ...left(VEHICLES, 'vehicles')];
+  if (!all.length) all = left(PROPS, 'props');
+  all.sort((a, b) => a.price - b.price);
+  return all.filter((x) => x.price <= save.coins).pop() || all[0] || null;
 }
 
 // over once Buckle lies still, or has only been sliding along unhurt for a while, or time is up, or he's off the map
@@ -548,7 +551,7 @@ function runOver(dt) {
   // lying in the road with something coming: wait for it
   if (G.still > 0.4 || G.idle > 1) { const p = rider.id.pelvis; for (const P of props) { const d = P.drive; if (!d) continue; const gap = (world.z[p] - d.z) * Math.sign(d.v); if (gap > 0 && gap < 32 && G.waited < 3 && Math.abs(world.x[p] - P.x) < P.def.h[2] + 0.35 && Math.abs(world.y[p] - P.y) < 2) { G.waited += dt; G.still = Math.min(G.still, 0.4); G.idle = Math.min(G.idle, 1); } } }
   // nothing much happened: a gust picks everyone up and sends them on, twice at most
-  if (G.t > 1.5 && G.t < 14 && G.gusts < 2 && rider.total < 400 && (G.still > 0.25 || G.idle > 0.6 || (G.t > 7 && m < 3 && vehicle.attached && !G.gusts))) {
+  if (G.t > 1.5 && G.t < 14 && G.gusts < 2 && rider.total < 800 && (G.still > 0.25 || G.idle > 0.6 || (G.t > 7 && m < 3 && vehicle.attached && !G.gusts))) {
     G.gusts++; G.still = G.idle = 0; G.vPrev = null;
     for (const i of vehicle.attached ? [...vehicle.ids, ...rider.ids] : rider.ids) world.addVel(i, 7, 5, 0);
     const p = riderPos(); audio.whoosh(); spray(p[0] - 1, p[1], p[2], 18, 5, ['#F7FAFC', '#D8ECF8'], 0.08); ui.banner('Helpful gust of wind', 'trick');
@@ -1027,7 +1030,7 @@ function shiftView() {
   const w = window.innerWidth, h = window.innerHeight;
   let x = 0, y = 0;
   if (G.state === 'setup') { const dock = document.querySelector('.dock'); y = dock ? Math.round(dock.offsetHeight / 2) : 0; }
-  else if (G.state === 'menu') { if (w > h) x = -Math.round(w * 0.2); else y = Math.round(h * 0.3); }
+  else if (G.state === 'menu') { if (w > h || w > 760) x = -Math.round(w * 0.2); else y = Math.round(h * 0.3); }
   const key = x || y ? [x, y, w, h].join() : '';
   if (key === shift) return;
   shift = key;
