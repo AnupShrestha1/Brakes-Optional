@@ -23,6 +23,7 @@ export const INCIDENTS = [
   { id: 'piano', text: 'Played the piano, badly', pay: 1500, how: "Go under a Grand Piano. The rope won't hold." },
   { id: 'ball', text: 'Met a wrecking ball', pay: 1500, how: "Hang a Wrecking Ball in your own way." },
   { id: 'loo', text: 'Blown up on the toilet', pay: 1500, how: "Stay sitting on the Portable Toilet until it crashes." },
+  { id: 'balloon', text: 'Let down by party balloons', pay: 1500, how: "Stay in the Garden Chair until the last balloon pops." },
   { id: 'mug', text: 'Hurt by crockery', pay: 2000, how: "There are mugs on the counter in the Giant Kitchen." },
   { id: 'floor', text: 'Went through the floor', pay: 3000, how: "No floor in the Condemned House holds for long." },
   { id: 'train', text: 'Lost by the airline', pay: 3000, how: "Get in the way of a baggage train at Baggage Claim." },

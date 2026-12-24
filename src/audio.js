@@ -131,6 +131,12 @@ export const audio = {
     tone(t, 55, 150, sec, 0.22, 'sawtooth');
     for (let k = 0; k < 6; k++) noise(t + k * sec / 6, 0.2, 1200, 0.2, 'bandpass', 500);
   },
+  // a balloon
+  pop() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    noise(t, 0.05, 1500, 0.7, 'highpass'); tone(t, 900, 140, 0.06, 0.35, 'square');
+  },
   whoosh() {
     if (!ctx) return;
     const t = ctx.currentTime;

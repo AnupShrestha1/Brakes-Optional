@@ -9,7 +9,7 @@ const bulk = (o) => { if (!o.geometry) return 0; o.geometry.computeBoundingBox()
 // a new ride: everything but its biggest piece can come off, up to about half of it
 export function fit(sc, vehicle) {
   scene = sc; list.length = 0; last = -9;
-  const inner = vehicle.group.children[0], own = inner.children.filter((o) => o !== vehicle.group.userData.flame);
+  const inner = vehicle.group.children[0], own = inner.children.filter((o) => o !== vehicle.group.userData.flame && o !== vehicle.balloons);
   const big = own.reduce((a, b) => (bulk(b) > bulk(a) ? b : a), own[0]);
   parts = vehicle.def.cannon ? [] : [...vehicle.wheelMeshes, ...own.filter((o) => o !== big)];
   parts.left = Math.min(10, Math.ceil(parts.length * 0.55));

@@ -790,11 +790,18 @@ function traffic(step) {
     if (gap > 0 && gap < 16 && Math.abs(world.x[p] - P.x) < 2.5 && Math.abs(world.y[p] - P.y) < 5 && G.t - d.honk > 3) { d.honk = G.t; audio.horn(P.def.id === 'bus'); }
   }
 }
+function popBalloon() {
+  const k = vehicle.pops.length - 1, p = vehicle.balloonAt(k, new THREE.Vector3());
+  vehicle.pops[k] = G.t; vehicle.showBalloons(G.t); audio.pop();
+  spray(p.x, p.y, p.z, 10, 3, [vehicle.balloons.children[k].userData.c], 0.08);
+  if (k === vehicle.def.balloons - 1 && vehicle.attached) { G.log.add('balloon'); ui.banner('That was the last one', 'trick'); }
+}
 function simStep(step) {
   snapshotPrev();
   traffic(step);
   steerRider(step);
   vehicle.drive(step);
+  if (vehicle.popped) { vehicle.popped = false; popBalloon(); }
   if (vehicle.hopped) { vehicle.hopped = false; G.vPrev = null; audio.boing(); }
   const held = vehicle.attached;
   world.step(step);
@@ -1124,6 +1131,7 @@ function replayFrame(dt) {
   for (const bx of world.boxes) world.frame(bx);
   scraps.replayTo(G.rt, vehicle);
   // the crates go off again on cue, and the piano hangs until it doesn't
+  if (vehicle.balloons) { const n = vehicle.showBalloons(G.rt); if (n > (G.popsShown || 0)) audio.pop(); G.popsShown = n; }
   if (G.gasAt !== undefined && !G.gasShown && G.rt >= G.gasAt) { G.gasShown = true; fireball(vehicle.box.c); }
   for (const P of props) {
     if (P.boomAt !== undefined) { if (G.rt >= P.boomAt && P.boxes[0].alive) fireball(P.boxes[0].c); unboom(P, G.rt < P.boomAt); }

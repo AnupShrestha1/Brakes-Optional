@@ -200,6 +200,28 @@ export const VEHICLES = [
       part(barrel, cyl(0.28, 0.02, 14), dark, 1.16, 0, 0, 0, 0, Math.PI / 2);
     },
   },
+  {
+    id: 'lawn', name: 'Garden Chair', price: 26000, blurb: 'Eight party balloons. It goes up. Then they start to pop.',
+    h: [0.3, 0.22, 0.3], mass: 12, lift: 0.27, seat: [-0.06, 0.2, 0], pose: 'wave', grips: false, pegs: false, balloons: 8, slide: true,
+    wheels: [],
+    mesh(g) {
+      const steel = M('#C9CED4'), green = M('#2E9C5A'), white = M('#F7FAFC');
+      for (const z of [-0.27, 0.27]) { part(g, box(0.05, 0.48, 0.04), steel, 0.24, -0.02, z, 0, 0, 0.25); part(g, box(0.05, 0.48, 0.04), steel, -0.2, -0.02, z, 0, 0, -0.25); part(g, box(0.5, 0.04, 0.06), white, 0.02, 0.4, z); part(g, box(0.04, 0.78, 0.04), steel, -0.36, 0.5, z, 0, 0, 0.18); }
+      for (let k = 0; k < 5; k++) part(g, box(0.095, 0.03, 0.54), k % 2 ? white : green, -0.2 + k * 0.105, 0.08, 0);
+      for (let k = 0; k < 6; k++) part(g, box(0.03, 0.095, 0.54), k % 2 ? white : green, -0.31 - k * 0.018, 0.2 + k * 0.115, 0, 0, 0, 0.18);
+      // the balloons hang from their own group, which stays upright whatever the chair does
+      const up = new THREE.Group(); up.position.set(-0.36, 0.7, 0); g.add(up); g.userData.balloons = up;
+      const cols = ['#D6202C', '#FFD21F', '#3FA7E0', '#E0387A', '#2E9C5A', '#F28A2E', '#8A5FD0', '#F7FAFC'], cord = M('#1B2333');
+      for (let k = 0; k < 8; k++) {
+        const a = k * 2.4, r = 0.16 + (k % 4) * 0.17, x = Math.cos(a) * r, z = Math.sin(a) * r, y = 1.5 + ((k * 3) % 8) * 0.14, b = new THREE.Group(), c = M(cols[k]);
+        const ball = part(b, new THREE.IcosahedronGeometry(0.27, 2), c, x, y, z); if (ball) ball.scale.set(1, 1.2, 1);
+        part(b, new THREE.ConeGeometry(0.05, 0.08, 6), c, x, y - 0.34, z);
+        const s = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 1, 4), cord), top = new THREE.Vector3(x, y - 0.36, z), l = top.length();
+        s.scale.y = l; s.position.copy(top).multiplyScalar(0.5); s.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), top.normalize()); b.add(s);
+        b.userData.at = [x, y, z]; b.userData.c = cols[k]; up.add(b);
+      }
+    },
+  },
 ];
 export const vehicleById = (id) => VEHICLES.find((v) => v.id === id) || VEHICLES[0];
 
@@ -258,6 +280,7 @@ export class Vehicle {
     const inner = new THREE.Group(); inner.position.set(-this.off[0], -this.off[1], -this.off[2]);
     def.mesh(inner); this.group.add(inner);
     this.group.userData.flame = inner.userData.flame;
+    this.balloons = inner.userData.balloons; this.pops = []; this.aloft = 0;
     const tyre = M('#26262E'), hub = M('#C9CED4');
     this.wheelMeshes = this.wheels.map((w) => {
       const g = new THREE.Group();
@@ -275,6 +298,7 @@ export class Vehicle {
     const d = this.def, w = this.world, R = this.box.R;
     let a = 0;
     this.steady(dt);
+    if (d.balloons) this.float(dt);
     // engines only push while someone is aboard and the right way up
     if (!this.attached || R[4] < 0.3) return;
     const down = this.bottom.some((i) => w.contact[i]);
@@ -292,6 +316,20 @@ export class Vehicle {
     if (!a) return;
     for (const i of this.ids) w.addVel(i, R[0] * a * dt, R[1] * a * dt, R[2] * a * dt);
   }
+
+  // balloons: up at a stately pace, then they pop one at a time; with three gone it is on its way down.
+  // Without Buckle in it the chair is off on its own
+  float(dt) {
+    const w = this.world, n = this.def.balloons - this.pops.length; this.aloft += dt;
+    if (!n) return;
+    if (this.aloft > 1.6 + this.pops.length * 0.3) { this.pops.push(-1); this.popped = true; }
+    const v = w.boxVel(this.box, this._v), k = n / this.def.balloons;
+    const up = (-w.g * 1.6 * k - (v[1] > 4 ? (v[1] - 4) * 3 : 0) + Math.max(0, -v[1]) * 0.5 * k) * dt, drag = -0.55 * k * dt;
+    for (const i of this.attached ? [...this.ids, ...this.crew] : this.ids) w.addVel(i, v[0] * drag, up, v[2] * drag);
+  }
+  // the balloons still up at time t; where the last one to go was
+  showBalloons(t) { let n = 0; if (this.balloons) this.balloons.children.forEach((b, k) => { b.visible = !(this.pops[k] <= t); if (!b.visible) n++; }); return n; }
+  balloonAt(k, out) { const b = this.balloons.children[k]; this.group.updateMatrixWorld(true); return this.balloons.localToWorld(out.set(...b.userData.at)); }
 
   // wings: the faster it goes, the more of Buckle's weight they carry, and the nose follows the way it's flying
   glide(dt) {
@@ -400,6 +438,7 @@ export class Vehicle {
     const fwd = new THREE.Vector3(R[0], R[1], R[2]);
     const flame = this.group.userData.flame;
     if (flame) { flame.visible = this.burn > 0; flame.scale.setScalar(0.8 + Math.random() * 0.5); }
+    if (this.balloons) this.balloons.quaternion.setFromRotationMatrix(this._m).invert();
     const v = this.vel || w.boxVel(B, this._v), sp = v[0] * fwd.x + v[1] * fwd.y + v[2] * fwd.z;
     this.wheels.forEach((wh, k) => {
       wh.spin -= sp / wh.r * dt;
