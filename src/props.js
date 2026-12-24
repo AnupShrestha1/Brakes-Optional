@@ -254,6 +254,17 @@ export function spawnProp(scene, world, def, x, y, z, yaw = 0, tilt = 0) {
       break;
     }
   }
+  // things in piles stand stock still until something is about to touch them: left to the physics,
+  // a stack trembles until it bursts, long before anybody arrives
+  if ((def.kind === 'stack' && !P.frozen) || def.kind === 'pins') {
+    const S = { w: [], own: new Set(), R: [...R], o: at(0, 0, 0), lo: [9, 9, 9], hi: [-9, -9, -9] };
+    for (const B of P.boxes) for (const i of B.ids) {
+      S.w.push([i, world.w[i]]); S.own.add(i); world.w[i] = 0;
+      const d = [world.x[i] - x, world.y[i] - y, world.z[i] - z];
+      for (let k = 0; k < 3; k++) { const l = d[0] * R[k * 3] + d[1] * R[k * 3 + 1] + d[2] * R[k * 3 + 2]; S.lo[k] = Math.min(S.lo[k], l); S.hi[k] = Math.max(S.hi[k], l); }
+    }
+    P.asleep = S;
+  }
   if (def.kind === 'tnt') { P.tnt = true; P.lastV = [0, 0, 0]; }
   return P;
 }
@@ -283,6 +294,17 @@ export function updateProp(P, world, dt, rider) {
   if (P.frozen && rider && dt > 0) {
     const dx = rider[0] - P.trigger[0], dz = rider[2] - P.trigger[2];
     if (Math.hypot(dx, dz) < 3.5) { for (const [i, w] of P.frozen) world.w[i] = w; P.frozen = null; }
+  }
+  if (P.asleep && rider && dt > 0) {
+    const S = P.asleep, { R, o, lo, hi } = S;
+    for (let i = 0; i < world.n; i++) {
+      if (!world.w[i] || S.own.has(i)) continue;
+      const dx = world.x[i] - o[0], dy = world.y[i] - o[1], dz = world.z[i] - o[2];
+      if (dx * dx + dy * dy + dz * dz > 16) continue;
+      const m = 0.12 + world.r[i] + Math.hypot(world.x[i] - world.px[i], world.y[i] - world.py[i], world.z[i] - world.pz[i]) / world.h * dt;
+      const a = dx * R[0] + dy * R[1] + dz * R[2], b = dx * R[3] + dy * R[4] + dz * R[5], c = dx * R[6] + dy * R[7] + dz * R[8];
+      if (a > lo[0] - m && a < hi[0] + m && b > lo[1] - m && b < hi[1] + m && c > lo[2] - m && c < hi[2] + m) { for (const [j, w] of S.w) world.w[j] = w; P.asleep = null; break; }
+    }
   }
   if (P.hung && rider && dt > 0) {
     // let go at the moment that lands it on the rider, with a bit of a swing to help

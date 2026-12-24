@@ -1001,6 +1001,7 @@ function explode(P) {
   P.boom = true; G.tnt = (G.tnt || 0) + 1;
   const B = P.boxes[0], c = B.c;
   B.alive = false; P.group.visible = false;
+  for (const q of props) if (q.asleep && Math.hypot(q.x - c[0], q.y - c[1], q.z - c[2]) < 6) { for (const [i, w] of q.asleep.w) world.w[i] = w; q.asleep = null; }
   world.blast(c[0], c[1], c[2], 6, 16);
   spray(c[0], c[1], c[2], 60, 12, ['#C8372B', '#8A5A2E', '#FFB030', '#333'], 0.14);
   const d = rider.blastHit(c[0], c[1], c[2], 4.5, 260);
@@ -1386,7 +1387,7 @@ function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 
 // local testing hooks (localhost only)
 if (TEST) {
-  window.__bc = {
+  window.__bc = { surfaceAt,
     G, save, orbit, renderer, scene, camera, debris, deb, blendTest(f) { blendIn(f); rider.update(); vehicle.update(0); updateCamera(1 / 60); blendOut(); }, get world() { return world; }, rider, get vehicle() { return vehicle; }, get props() { return props; }, ui, buildWorld, launch, finishRun,
     // run the simulation quickly without rendering: seconds of game time
     sim(sec) { const n = Math.round(sec * 60); for (let k = 0; k < n && G.state === 'run'; k++) { simStep(1 / 60); if (runOver(1 / 60)) finishRun(); } },
