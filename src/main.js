@@ -8,7 +8,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { World, rot } from './physics.js';
 import { Rider, RIDER_BODY, PARTS } from './rider.js';
 import { Vehicle, VEHICLES, vehicleById, VEHICLE_BODY } from './vehicles.js';
-import { PROPS, propById, spawnProp, updateProp, removeProp, zonePush, stretch } from './props.js';
+import { PROPS, propById, spawnProp, updateProp, removeProp, discard, zonePush, stretch } from './props.js';
 import { MAPS, mapById, goalText } from './maps.js';
 import { collect } from './milestones.js';
 import { pack, fromAddress } from './challenge.js';
@@ -99,6 +99,7 @@ function buildMapScene(map) {
   const built = buildMapGroup(map);
   mapGroup = built.group; placeMeshes = built.place; staticMeshes = built.statics;
   scene.add(mapGroup);
+  if (scene.background && scene.background.dispose) scene.background.dispose();
   scene.background = skyTexture(map.sky);
   scene.fog = new THREE.Fog(map.fog[0], map.fog[1], map.fog[2]);
 }
@@ -396,7 +397,7 @@ function buildWorld() {
   const st = setupFor(map.id);
   if (vehicle) vehicle.dispose(scene);
   for (const P of props) removeProp(scene, P);
-  for (const b of G.booms) scene.remove(b.fire, b.light);
+  for (const b of G.booms) { discard(scene, b.fire); scene.remove(b.light); }
   G.booms = []; G.pendingBoom = null; G.tnt = 0; clearDebris(); IP.ok = false;
   world = new World(); if (map.g) world.g = map.g;
   // the ground goes on far beyond the map, so nobody steers off the edge of the world
@@ -1016,7 +1017,7 @@ function updateBooms(dt) {
     b.t += dt; const k = b.t / 0.7;
     b.fire.scale.setScalar(1 + k * 4); b.fire.material.opacity = Math.max(0, 1 - k);
     b.light.intensity = Math.max(0, 60 * (1 - k));
-    if (k >= 1) { scene.remove(b.fire, b.light); b.done = true; }
+    if (k >= 1) { discard(scene, b.fire); scene.remove(b.light); b.done = true; }
   }
   G.booms = G.booms.filter((b) => !b.done);
 }

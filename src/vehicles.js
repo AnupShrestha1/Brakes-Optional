@@ -2,6 +2,7 @@
 // that hold the rider on until a crash throws them off. The Human Cannon holds nobody: it fires the rider.
 // Chassis coordinates: x forward, y up, z right, origin at the box centre.
 
+import { discard } from './props.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { IDENT } from './physics.js';
 
@@ -379,7 +380,7 @@ export class Vehicle {
       this.wheelMeshes[k].rotation.z = wh.spin;
     });
   }
-  dispose(scene) { scene.remove(this.group); }
+  dispose(scene) { discard(scene, this.group); }
 }
 
 function toLocal(world, B, p) {

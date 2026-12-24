@@ -300,9 +300,14 @@ export function zonePush(P, p, t, dt) {
   return out(def.push, 1);
 }
 
+// takes something out of the scene and hands its shapes' memory back to the graphics card.
+// Materials are left alone: dropping the last one of a kind would mean compiling its shader again next run.
+export function discard(scene, o) {
+  scene.remove(o); o.traverse((m) => { if (m.geometry) m.geometry.dispose(); });
+}
 export function removeProp(scene, P) {
-  scene.remove(P.group);
-  for (const m of P.extra || []) scene.remove(m);
+  discard(scene, P.group);
+  for (const m of P.extra || []) discard(scene, m);
 }
 
 const CAR_COLS = ['#D8402F', '#3F8FD8', '#F2C230', '#5FBF5A', '#E8E4DC', '#7A4AB8'];
