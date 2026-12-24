@@ -501,7 +501,7 @@ function launch() {
     for (const i of rider.ids) world.setVel(i, Math.cos(a) * v, Math.sin(a) * v, 0);
     G.shake = 0.8; audio.boom();
   } else for (const i of [...vehicle.ids, ...rider.ids]) world.setVel(i, vx, vy, 0);
-  G.bailAt = -9; G.fell = -9; G.nick = false; G.snack = null; G.photo = G.say = false;
+  G.bailAt = -9; G.fell = -9; G.zapAt = -9; G.nick = false; G.snack = null; G.photo = G.say = false;
   for (const P of props) if (P.drive) { P.drive.z = P.drive.z0; P.drive.honk = -9; }   // every run meets the same traffic
   G.gasAt = undefined; G.gasShown = false;
   G.state = 'run'; G.juice = STEER_TIME; G.air = 0; G.spin = 0; G.ang = null; G.tricks = []; G.maxAir = 0; G.maxFlips = 0; G.airSum = 0; G.flipSum = 0; G.top = 0; G.bump = null; G.bumpT = 0; G.gusts = 0; G.waited = 0; G.log = new Set(); drag.x = drag.y = 0; G.eject = false; G.vPrev = null; REC.frames = []; G.t = 0; G.still = 0; G.idle = 0; G.hitAt = 0; G.slowAt = -9; G.hits = []; G.best = 0; G.slow = 0; G.timeScale = 1; G.lift = 0; G.camPos = null; G.camV = null;
@@ -909,6 +909,7 @@ function zones(step) {
   for (const P of props) {
     if (!P.zone) continue;
     if (P.def.wash) { wash(P, p, step); continue; }
+    if (P.def.zap) { zap(P, p, step); continue; }
     const dv = zonePush(P, P.def.once ? q : p, G.t, step);
     if (!dv) continue;
     if (P.def.punch) {
@@ -928,6 +929,35 @@ function zones(step) {
 }
 // the washing machine: swallows Buckle, turns the lot over a few times, and spits it out of the back
 const TUMBLE = ['chest', 'knL', 'haR', 'head', 'ftR', 'elL', 'knR', 'haL'];
+// the electric fence: holds Buckle at the wires, twitching, then throws them over the other side
+function zap(P, p, step) {
+  const { R, o } = P.zone, v = [0, 0, 0], w = world;
+  if (P.on === undefined || P.on < 0) {
+    const d = [p[0] - o[0], p[1] - o[1], p[2] - o[2]], l = [0, 3, 6].map((k) => d[0] * R[k] + d[1] * R[k + 1] + d[2] * R[k + 2]);
+    if (Math.abs(l[0]) > 0.6 || Math.abs(l[2]) > 1.8 || l[1] < -0.1 || l[1] > 2.4 || (P.loads || 0) > 1 || G.t - P.zone.last < 1.5) return;
+    if (vehicle.attached) vehicle.eject();   // the ride goes straight through
+    P.on = G.t; P.turns = 0; P.loads = (P.loads || 0) + 1; P.spot = [...p]; G.log.add('zap'); audio.zap(P.def.zap); ui.banner('Zapped', 'trick');
+  }
+  const t = G.t - P.on, c = P.spot;
+  if (t > P.def.zap) {
+    const q = P.def.spit; P.on = -1; P.zone.last = G.t;
+    for (const i of rider.ids) { w.vel(i, v); w.addVel(i, ...[0, 1, 2].map((k) => R[k] * q[0] + R[3 + k] * q[1] + R[6 + k] * q[2] - v[k])); }
+    audio.whoosh(); spray(c[0], c[1], c[2], 24, 7, ['#FFD21F', '#FFFFFF', '#8FD8FF'], 0.09);
+    return;
+  }
+  const k = Math.min(1, 16 * step), beat = Math.floor(t * 24), off = [w.x[rider.id.pelvis] - c[0], w.y[rider.id.pelvis] - c[1], w.z[rider.id.pelvis] - c[2]];
+  G.zapAt = G.t; flash.position.set(c[0] - R[0], c[1] + 0.3, c[2] + 1);
+  rider.ids.forEach((i, n) => {
+    w.vel(i, v);
+    const j = (q) => Math.sin(n * 12.9 + beat * 78.2 + q * 37.7) * 7;   // the same twitches every time
+    w.addVel(i, (j(0) - 9 * off[0] - v[0]) * k, (j(1) - 9 * off[1] - v[1]) * k, (j(2) - 9 * off[2] - v[2]) * k);
+  });
+  if (t > (P.turns + 0.5) * 0.15) {
+    const i = rider.id[TUMBLE[P.turns++ % TUMBLE.length]], h = rider.hit(i, 10, G.t);
+    if (h) G.frameHits.push({ ...h, i, kind: 'zap', other: null });
+    spray(w.x[i], w.y[i], w.z[i], 8, 4, ['#FFD21F', '#FFFFFF', '#8FD8FF'], 0.07);
+  }
+}
 function wash(P, p, step) {
   const { R, o } = P.zone, c = [o[0], o[1] + 1.31, o[2]], v = [0, 0, 0], out = (q) => [0, 1, 2].map((k) => R[k] * q[0] + R[3 + k] * q[1] + R[6 + k] * q[2]);
   if (P.on === undefined || P.on < 0) {
@@ -1155,7 +1185,10 @@ function updateBooms(dt) {
     lit = Math.max(lit, 60 * (1 - k));
     if (k >= 1) { discard(scene, b.fire); b.done = true; }
   }
-  flash.intensity = lit;
+  // the fence's flicker, blue where an explosion is orange
+  const zapped = G.state === 'run' && G.t - (G.zapAt ?? -9) < 0.05;
+  flash.color.set(zapped && !lit ? '#8FD8FF' : '#FFA040');
+  flash.intensity = lit || (zapped ? 12 + Math.random() * 30 : 0);
   G.booms = G.booms.filter((b) => !b.done);
 }
 

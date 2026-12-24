@@ -182,8 +182,8 @@ export const VEHICLES = [
       part(g, box(1.16, 0.08, 1.12), white, 0, 0.98, 0); part(g, box(0.8, 0.1, 0.76), white, 0, 1.06, 0);
       part(g, cyl(0.05, 0.5, 8), deep, -0.38, 1.25, -0.36);                                                             // the vent
       part(g, box(0.5, 0.42, 0.9), white, -0.24, -0.62, 0); part(g, cyl(0.21, 0.05, 14), dark, -0.14, -0.4, 0);          // the throne
-      const door = new THREE.Group(); door.position.set(0.52, 0.05, 0.5); door.rotation.y = 0.8; g.add(door);              // swung wide open
-      part(door, box(0.05, 1.7, 0.9), blue, 0, 0, 0.45); part(door, box(0.07, 0.1, 0.22), red, 0, 0.1, 0.72); part(door, box(0.07, 0.3, 0.3), white, 0, 0.5, 0.45);
+      const door = new THREE.Group(); door.position.set(0.52, 0.05, -0.5); door.rotation.y = -0.9; g.add(door);              // swung wide open
+      part(door, box(0.05, 1.7, 0.9), blue, 0, 0, -0.45); part(door, box(0.07, 0.1, 0.22), red, 0, 0.1, -0.72); part(door, box(0.07, 0.3, 0.3), white, 0, 0.5, -0.45);
       part(g, cyl(0.08, 0.14, 10), white, 0.1, 0.05, -0.42, Math.PI / 2, 0, 0);                                            // spare roll
     },
   },

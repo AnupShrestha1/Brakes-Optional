@@ -47,6 +47,7 @@ export const PROPS = [
       for (let r = 0; r < 4; r++) for (let k = 0; k < 3; k++) put(0.05, 0.18, 0.12, cans[(r + k) % 4], -h[0] - 0.01, 0.65 - r * 0.29, -0.1 + k * 0.2);
       return g;
     } },
+  { id: 'fence', name: 'Electric Fence', price: 7500, kind: 'zone', size: [0.3, 2, 3.4], reach: 0, zap: 0.9, spit: [8, 8, 0], blurb: 'For cattle. Holds on tight, then lets go.' },
   { id: 'washer', name: 'Washing Machine', price: 10000, kind: 'zone', size: [1.9, 2.7, 2.6], reach: 0, wash: 1.7, spit: [15, 8, 0], blurb: 'Delicates only. Aim it with Turn.' },
   { id: 'magnet', name: 'Giant Magnet', price: 9000, kind: 'zone', size: [1, 1.8, 2], reach: 0, pull: 34, range: 7, solid: true, blurb: 'Buckle has a steel plate in his head. Several, now.' },
   { id: 'pins', name: 'Giant Pins', price: 2000, kind: 'pins', blurb: 'Bowling, but you are the ball.' },
@@ -204,6 +205,17 @@ export function spawnProp(scene, world, def, x, y, z, yaw = 0, tilt = 0) {
         add(new THREE.BoxGeometry(0.7, 0.7, 0.7), steel, -0.25, 0.1, 0); add(new THREE.BoxGeometry(0.9, 0.12, 2), steel, 0, -hgt / 2 + 0.06, 0); add(new THREE.BoxGeometry(0.2, 0.7, 0.2), steel, -0.2, -1.05, 0);
         const blades = new THREE.Group(); blades.position.set(0.2, 0.1, 0); g.add(blades); P.spin = blades;
         for (let k = 0; k < 4; k++) { const b = mesh(new THREE.BoxGeometry(0.06, 1.15, 0.42), M('#F7FAFC')); const h = new THREE.Group(); b.position.y = 0.62; b.rotation.y = 0.5; h.rotation.x = k * Math.PI / 2; h.add(b); blades.add(h); }
+      } else if (def.id === 'fence') {
+        const wood = M('#8A5A2E'), wire = M('#C6CED6'), yel = M('#FFD21F'), ink = M('#1B2333');
+        for (const s of [-1, 1]) {
+          add(new THREE.BoxGeometry(0.18, hgt, 0.18), wood, 0, 0, s * (d / 2 - 0.09)); add(new THREE.BoxGeometry(0.7, 0.08, 0.4), wood, 0, -hgt / 2 + 0.04, s * (d / 2 - 0.09));
+          for (let k = 0; k < 4; k++) add(new THREE.CylinderGeometry(0.07, 0.07, 0.12, 8), M('#F7FAFC'), 0, -0.6 + k * 0.45, s * (d / 2 - 0.25), Math.PI / 2);
+        }
+        for (let k = 0; k < 4; k++) add(new THREE.CylinderGeometry(0.018, 0.018, d - 0.3, 5), wire, 0, -0.6 + k * 0.45, 0, Math.PI / 2);
+        // the warning nobody reads
+        add(new THREE.BoxGeometry(0.04, 0.62, 0.62), yel, -0.05, 0.1, 0.75);
+        for (const [y, z, a] of [[0.23, 0.72, 0.5], [0.1, 0.75, -1], [-0.03, 0.78, 0.5]]) add(new THREE.BoxGeometry(0.05, 0.26, 0.08), ink, -0.06, y, z, a);
+        add(new THREE.BoxGeometry(0.4, 0.5, 0.4), M('#D6202C'), 0.05, -0.7, -d / 2 - 0.2);
       } else if (def.id === 'washer') {
         // a box open at both ends: in at the front, out at the back
         const white = M('#F1F4F6'), steel = M('#AEB8C2');

@@ -111,6 +111,11 @@ export const audio = {
     for (const f of [65, 98, 131, 185, 233, 311, 415, 494]) { const g = f * (0.99 + Math.random() * 0.02); tone(t + Math.random() * 0.03, g, g * 0.995, 1.6, 0.075, 'triangle'); }
   },
   // a drum full of Buckle: water, a motor winding up, and a rattle
+  zap(sec) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    for (let k = 0; k < 6; k++) { tone(t + k * sec / 6, 110, 95, sec / 8, 0.2, 'sawtooth'); noise(t + k * sec / 6, sec / 9, 5200, 0.25, 'highpass'); }
+  },
   wash(sec) {
     if (!ctx) return;
     const t = ctx.currentTime;
