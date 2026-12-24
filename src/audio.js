@@ -21,6 +21,8 @@ export const audio = {
     }
     if (ctx.state === 'suspended') ctx.resume();
   },
+  // on hold (menus and forms), or the band at full tilt (a run)
+  band(on) { if (on === live) return; live = on; if (line) phoneLine(); },
   pause(on) { if (ctx) { if (on) ctx.suspend(); else ctx.resume(); } },
   apply() {
     if (!ctx) return;
@@ -147,24 +149,53 @@ function noise(t, dur, freq, vol, type, freq2) {
 }
 
 // background: a bouncy bass line with a kick and hat, scheduled a bar ahead
+
+// The music is the insurer's hold music: a bossa nova down a phone line while you fill in the form, and the
+// same tune with the whole band, much faster, while Buckle is moving. One step is an eighth note, eight to a bar.
+const CHORD = { C: [48, 64, 67, 71], A: [45, 61, 64, 67], D: [50, 65, 69, 72], G: [43, 65, 71, 74], E: [52, 62, 67, 71], F: [53, 64, 69, 72], Fm: [53, 63, 68, 74] };
+const BARS = ['C', 'A', 'D', 'G', 'E', 'A', 'D', 'G', 'F', 'Fm', 'E', 'A', 'D', 'G', 'C', 'G'];
+const TUNE = [
+  79, 0, 0, 76, 0, 74, 0, 72, 73, 0, 76, 0, 79, 0, 0, 0, 77, 0, 0, 74, 0, 72, 0, 69, 71, 0, 74, 0, 77, 0, 0, 0,
+  76, 0, 79, 0, 78, 79, 0, 83, 81, 0, 0, 79, 0, 76, 0, 73, 74, 0, 77, 0, 81, 0, 79, 77, 74, 0, 71, 0, 67, 0, 0, 0,
+  81, 0, 0, 84, 0, 81, 0, 77, 80, 0, 0, 77, 0, 74, 0, 0, 79, 0, 76, 0, 71, 0, 74, 0, 76, 0, 73, 0, 69, 0, 0, 0,
+  77, 76, 77, 0, 81, 0, 0, 77, 79, 0, 77, 0, 74, 0, 71, 0, 72, 0, 0, 0, 76, 0, 79, 0, 72, 0, 0, 0, 0, 0, 0, 0,
+];
+const midi = (m) => 440 * Math.pow(2, (m - 69) / 12);
+let line = null, live = false;
+// one note: type, pitch, start, length, loudness
+function note(type, m, t, len, vol) {
+  const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.value = midi(m);
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0006, t + len);
+  o.connect(g); g.connect(line.hp); o.start(t); o.stop(t + len + 0.02);
+}
+function brush(t, len, vol, freq) {
+  const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noiseBuf; f.type = 'highpass'; f.frequency.value = freq;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0006, t + len); s.connect(f); f.connect(g); g.connect(line.hp); s.start(t, Math.random() * 0.5); s.stop(t + len + 0.02);
+}
+function phoneLine() {
+  const t = ctx.currentTime;
+  line.hp.frequency.setTargetAtTime(live ? 30 : 420, t, 0.05); line.lp.frequency.setTargetAtTime(live ? 12000 : 2500, t, 0.05); line.g.gain.setTargetAtTime(live ? 1 : 1.15, t, 0.05);
+}
 function startMusic() {
-  const bpm = 112, beat = 60 / bpm;
-  const bass = [45, 45, 52, 45, 48, 48, 50, 52, 43, 43, 50, 43, 47, 47, 48, 50];
+  line = { hp: ctx.createBiquadFilter(), lp: ctx.createBiquadFilter(), g: ctx.createGain() };
+  line.hp.type = 'highpass'; line.lp.type = 'lowpass'; line.hp.connect(line.lp); line.lp.connect(line.g); line.g.connect(music); phoneLine();
   let next = ctx.currentTime + 0.1, step = 0;
-  const midi = (m) => 440 * Math.pow(2, (m - 69) / 12);
   setInterval(() => {
-    while (next < ctx.currentTime + 0.6) {
-      const t = next;
-      if (step % 2 === 0) {
-        const o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter();
-        o.type = 'sawtooth'; o.frequency.value = midi(bass[(step / 2) % 16]);
-        f.type = 'lowpass'; f.frequency.value = 700;
-        g.gain.setValueAtTime(0.18, t); g.gain.exponentialRampToValueAtTime(0.001, t + beat * 0.9);
-        o.connect(f); f.connect(g); g.connect(music); o.start(t); o.stop(t + beat);
+    if (next < ctx.currentTime) next = ctx.currentTime + 0.05;   // after a long pause, carry on from now
+    while (next < ctx.currentTime + 0.3) {
+      const t = next, e = 60 / (live ? 176 : 118) / 2, k = step % 8, [root, ...ch] = CHORD[BARS[(step >> 3) % 16]], m = TUNE[step % 128];
+      // vibraphone on hold, brass with the band
+      if (m) { if (live) { note('square', m, t, e * 1.5, 0.075); note('sawtooth', m - 12, t, e * 1.4, 0.06); } else { note('sine', m, t, 0.9, 0.2); note('sine', m + 24, t, 0.25, 0.04); } }
+      if (live) {   // oom-pah, kick, snare and hats
+        if (k % 4 === 0) { note('triangle', k ? root - 5 : root, t, e * 1.8, 0.42); note('sine', 33, t, 0.12, 0.55); }
+        if (k % 4 === 2) { for (const c of ch) note('triangle', c, t, e * 0.9, 0.09); brush(t, 0.1, 0.2, 1800); }
+        brush(t, 0.03, k % 2 ? 0.05 : 0.09, 8000);
+      } else {      // the bossa: bass on one and the and-of-two, chords between
+        if (k === 0 || k === 3 || k === 4 || k === 7) note('triangle', (k === 3 || k === 4 ? root + 7 : root) + 12, t, e * 1.7, 0.2);
+        if ((step >> 3) % 2 ? k === 1 || k === 4 || k === 6 : k === 0 || k === 3 || k === 6) for (const c of ch) note('triangle', c, t, 0.35, 0.07);
+        brush(t, 0.04, k % 2 ? 0.05 : 0.1, 5000);
       }
-      if (step % 4 === 0) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.15); g.gain.setValueAtTime(0.5, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18); o.connect(g); g.connect(music); o.start(t); o.stop(t + 0.2); }
-      if (step % 4 === 2) { const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noiseBuf; f.type = 'highpass'; f.frequency.value = 7000; g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.05); s.connect(f); f.connect(g); g.connect(music); s.start(t); s.stop(t + 0.06); }
-      next += beat / 2; step++;
+      next += e; step++;
     }
-  }, 150);
+  }, 90);
 }

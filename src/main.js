@@ -611,6 +611,7 @@ function frame() {
   if (blend) blendOut();
   ui.frame(dt, camera);
   rideSound();
+  audio.band(G.state === 'run' || G.state === 'replay');
   if (G.state === 'run') ui.setControls(vehicle.attached, G.juice / STEER_TIME);
   renderer.render(scene, camera);
   if (G.say) takePhoto();
