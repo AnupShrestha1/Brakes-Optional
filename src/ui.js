@@ -185,7 +185,8 @@ export class UI {
     const sum = (l, k) => l.reduce((n, x) => n + x[k], 0), tr = sum(r.tricks, 'coins'), go = sum(r.goals, 'pay'), paid = r.coins + tr + go;
     const times = [r.mapPay > 1 ? `×${r.mapPay} map` : '', r.mult > 1 ? `×${r.mult} insurance` : ''].filter(Boolean).join(', ');
     const split = [`${fmt(r.coins)} damage${times ? ` (${times})` : ''}`, tr ? `${fmt(tr)} tricks` : '', go ? `${fmt(go)} goals` : ''].filter(Boolean).join(' + ');
-    r.cause = r.ride === 'Human Cannon' ? `Was fired out of a cannon at ${r.map}` : `Took ${/^[aeiou]/i.test(r.ride) ? 'an' : 'a'} ${r.ride.toLowerCase()} to ${r.map} at ${r.kmh} km/h`;
+    const where = (/^(Rush|Quarry|Baggage)/.test(r.map) ? '' : 'the ') + r.map;
+    r.cause = r.ride === 'Human Cannon' ? `Was fired out of a cannon at ${where}` : `Took ${/^[aeiou]/i.test(r.ride) ? 'an' : 'a'} ${r.ride.toLowerCase()} to ${where} at ${r.kmh} km/h`;
     this.set(`
       <div class="results sheet pink">
         <div class="half"><div class="shead"><h2>Damage claim</h2><span class="stamp ${/Barely|Needs|Dead/.test(stamp) ? 'blue' : ''}">${esc(stamp)}</span></div>

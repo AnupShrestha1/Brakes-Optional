@@ -348,6 +348,26 @@ function decorate(map, g) {
       for (const [px, pz] of [[9, 0], [-1, 2], [-1, -2]]) bit(0.6, 2.4, 0.6, '#5A6470', px, 1.2, pz);
       for (const pz of [-7, 7]) bit(3.4, 1.4, 1.4, '#5A6470', 1, 2.2, pz);
     }
+  } else if (map.decor === 'bowl') {
+    const bx = (x, y, z, w, h, d, c, glow) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), glow ? new THREE.MeshBasicMaterial({ color: c }) : lam(c)); m.position.set(x, y, z); g.add(m); return m; };
+    const end = map.props[0].x - 3, top = map.props[0].y;
+    // the lanes next door, their pins still standing
+    const pinShape = new THREE.LatheGeometry([[0.02, 0], [0.42, 0], [0.72, 0.9], [0.7, 1.4], [0.36, 2.45], [0.3, 2.8], [0.46, 3.3], [0.36, 3.65], [0.02, 3.8]].map((q) => new THREE.Vector2(...q)), 8), white = lam('#F7FAFC');
+    for (const z of [-46, -30, 30]) {
+      bx(end - 22, top - 0.4, z, 68, 0.8, 9, '#D29A58'); bx(end - 22, top / 2 - 0.4, z, 68, top - 0.8, 8, '#214A55');
+      for (const s of [-1, 1]) bx(end - 22, top + 0.1, z + s * 5.2, 68, 0.5, 1, '#1B2333');
+      for (let r = 0; r < 4; r++) for (let k = 0; k <= r; k++) { const m = new THREE.Mesh(pinShape, white); m.position.set(end + 3 + r * 2, top, z + (k - r / 2) * 2.3); g.add(m); }
+      const ball = new THREE.Mesh(new THREE.IcosahedronGeometry(2, 2), lam(z < -40 ? '#1F3FB5' : z < 0 ? '#D6202C' : '#2E9C5A')); ball.position.set(end - (z < -40 ? 12 : z < 0 ? 26 : 34), top + 2, z); g.add(ball);
+    }
+    // the back wall, with stripes and stars, and the score up on a screen
+    bx(end + 40, 24, 0, 1, 48, 150, '#17404B'); for (let k = 0; k < 5; k++) bx(end + 39.3, 22 + k * 3, 0, 0.4, 1.2, 150, ['#E0387A', '#F7B955', '#3FA7E0', '#F7B955', '#E0387A'][k]);
+    bx(end + 14, 26, 0, 1, 10, 15, '#1B2333'); bx(end + 13.4, 26, 0, 0.2, 8.6, 13.4, '#0F2A33');
+    for (let k = 0; k < 5; k++) { bx(end + 13.2, 27.6, -5 + k * 2.5, 0.1, 2, 2, '#FFD21F', true); bx(end + 13.1, 27.6, -5 + k * 2.5, 0.1, 1.5, 1.5, '#0F2A33'); bx(end + 13.2, 24, -5 + k * 2.5, 0.1, 0.4, 1.6, '#3FA7E0', true); }
+    // the pit: a padded floor, and stripes on the curtain at the back, so whoever lands in it can be seen
+    bx(end + 18.7, 0.02, 0, 13.4, 0.04, 13, '#8FB9C4'); for (let k = 0; k < 4; k++) bx(end + 25.46, 2.2 + k * 4.4, 0, 0.1, 2.2, 13, '#D6202C');
+    // arrows on the lane, lamps overhead
+    for (const [d, z] of [[0, 0], [-1.2, 1.5], [-1.2, -1.5], [-2.4, 3], [-2.4, -3]]) for (const s of [-1, 1]) bx(end - 12 + d, top + 0.02, z + s * 0.22, 1, 0.03, 0.2, '#D6202C').rotation.y = s * 0.45;
+    for (let k = 0; k < 6; k++) for (const z of [-38, -14, 14]) { bx(-10 + k * 14, 44, z, 6, 0.4, 1.2, '#FFE8B0', true); bx(-10 + k * 14, 47, z, 0.15, 6, 0.15, '#1B2333'); }
   } else if (map.decor === 'house') {
     const bx = (x, y, z, w, h, d, c) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lam(c)); m.position.set(x, y, z); g.add(m); };
     // the back half of the roof, a chimney, windows, the neighbours, and a garden nobody has kept up
@@ -461,6 +481,7 @@ function onHit(i, sp, kind, other) {
       spray(world.x[i], world.y[i], world.z[i], 10, 3, ['#C8ECFC', '#A8DCF4', '#FFFFFF'], 0.08);
     }
   }
+  if (sp > 3 && kind === 'box' && other.data && other.data.def.id === 'bigpin' && !other.data.tipped && world.body[i] < 100) G.tip.push([other.data, i]);
   if (world.body[i] === RIDER_BODY) {
     if (kind === 'box' && other.data && other.data.tnt && sp > 3.5 && G.state === 'run') G.pendingBoom = other.data;
     // light things hurt less: scale by how heavy the other object is next to this body part
@@ -468,6 +489,8 @@ function onHit(i, sp, kind, other) {
     if (wo > 0) { const mo = 1 / wo, mi = 1 / world.w[i]; sp *= mo / (mo + mi); }
     if (kind === 'static' && other.sharp) sp = 4 + Math.max(0, sp - 4) * Math.pow(other.sharp, 2 / 3);   // spikes: damage goes by speed^1.5
     sp = Math.min(sp, 34);   // a safety cap: nothing in the game should hit harder than this
+    // a bowling pin gets one go at Buckle, or ten of them turn into a juggling act down the lane
+    if (kind === 'box' && other.data && other.data.def.id === 'bigpin') { const P = other.data; P.struck ??= G.t; if (G.t - P.struck > 0.12) { world.noCollide(other.body, 1); return; } sp *= 0.7; }
     const h = rider.hit(i, sp, G.t);
     if (h) { G.frameHits.push({ ...h, i, kind, other }); if (h.dmg > 45 && vehicle.attached && !vehicle.padded) G.eject = true; }
     return;
@@ -501,7 +524,7 @@ function launch() {
     for (const i of rider.ids) world.setVel(i, Math.cos(a) * v, Math.sin(a) * v, 0);
     G.shake = 0.8; audio.boom();
   } else for (const i of [...vehicle.ids, ...rider.ids]) world.setVel(i, vx, vy, 0);
-  G.bailAt = -9; G.fell = -9; G.zapAt = -9; G.nick = false; G.snack = null; G.photo = G.say = false;
+  G.pins = 0; G.tip = []; G.bailAt = -9; G.fell = -9; G.zapAt = -9; G.nick = false; G.snack = null; G.photo = G.say = false;
   for (const P of props) if (P.drive) { P.drive.z = P.drive.z0; P.drive.honk = -9; }   // every run meets the same traffic
   G.gasAt = undefined; G.gasShown = false;
   G.state = 'run'; G.juice = STEER_TIME; G.air = 0; G.spin = 0; G.ang = null; G.tricks = []; G.maxAir = 0; G.maxFlips = 0; G.airSum = 0; G.flipSum = 0; G.top = 0; G.bump = null; G.bumpT = 0; G.gusts = 0; G.waited = 0; G.log = new Set(); drag.x = drag.y = 0; G.eject = false; G.vPrev = null; REC.frames = []; G.t = 0; G.still = 0; G.idle = 0; G.hitAt = 0; G.slowAt = -9; G.hits = []; G.best = 0; G.slow = 0; G.timeScale = 1; G.lift = 0; G.camPos = null; G.camV = null;
@@ -514,6 +537,7 @@ function launch() {
 function finishRun() {
   if (G.state !== 'run') return;
   landTrick(); audio.hush(); G.verdictAt = -9;
+  if (G.pins && G.pins < 10) G.tricks.push({ name: G.pins > 1 ? `${G.pins} pins` : 'One pin', coins: Math.round(12 * G.pins * map.pay) });
   G.state = 'results';
   platform.gameplayStop();
   const total = Math.round(rider.total);
@@ -524,7 +548,7 @@ function finishRun() {
   const prevBest = save.best[map.id] || 0;
   // goals: each pays once
   const D = G.daily, done = D ? [] : save.goals[map.id] || (save.goals[map.id] = []);
-  const got = { dmg: total, bones, hit: Math.round(G.best), head: Math.round(rider.dmg.head), tnt: G.tnt || 0, air: G.maxAir, flip: G.maxFlips, top: G.top };
+  const got = { dmg: total, bones, hit: Math.round(G.best), head: Math.round(rider.dmg.head), tnt: G.tnt || 0, air: G.maxAir, flip: G.maxFlips, top: G.top, pins: G.pins || 0 };
   const newGoals = [];
   if (!D) (map.goals || []).forEach((g, k) => { if (!done[k] && got[g.t] >= g.n) { done[k] = true; newGoals.push({ text: goalText(g), pay: g.pay }); } });
   // the unfinished goal this run came closest to
@@ -801,6 +825,7 @@ function simStep(step) {
   const rp = riderPos(); for (const P of props) if (updateProp(P, world, step, rp) || G.pendingBoom === P) explode(P);
   for (const P of props) { if (P.snap) { P.snap = false; P.snapAt = G.t; audio.whoosh(); } if (P.chord) { P.chord = false; if (G.t - (P.rang || -9) > 0.35) { P.rang = G.t; audio.piano(); } } }
   G.t += step;
+  countPins();
   if (G.snack) { const c = Math.round(50 * map.pay), q = G.snack.boxes[0].c; G.snack = null; G.tricks.push({ name: 'Exact change', coins: c }); ui.banner(`Exact change +${c}`, 'trick'); audio.coin(2); spray(q[0], q[1] + 0.5, q[2], 24, 6, ['#FFD21F', '#F7B955', '#3FA7E0', '#FFFFFF'], 0.1); }
   if (G.nick) { G.nick = false; G.log.add('bail'); const c = Math.round(120 * map.pay); G.tricks.push({ name: 'Last-second bail', coins: c }); ui.banner(`Last-second bail +${c}`, 'trick'); audio.coin(2); }
   processHits();
@@ -889,6 +914,21 @@ function landingStyle(part) {
   if (part.startsWith('leg')) return up > 0.6 ? 'Feet first' : null;
   if (part.startsWith('arm')) return up < -0.3 ? 'Failed handstand' : null;
   return face < -0.6 ? 'Belly flop' : face > 0.6 ? 'Flat on the back' : up > 0.6 ? 'Bottom first' : null;
+}
+// at the Bowling Alley: how many of the ten are down
+function countPins() {
+  if (map.id !== 'bowl' || G.pins === 10) return;
+  // a pin that's been hit goes over: the top gets a shove, or a good flat knock slides it along standing up
+  for (const [P, i] of G.tip) if (!P.tipped) {
+    P.tipped = true; const B = P.boxes[0], v = world.vel(i, [0, 0, 0]), dx = B.c[0] - world.x[i], dz = B.c[2] - world.z[i], l = Math.hypot(dx, dz) || 1, k = Math.min(5, 2.5 + Math.hypot(v[0], v[2]) * 0.15) / l;
+    for (const j of B.ids) if (world.y[j] > B.c[1]) world.addVel(j, dx * k, 0, dz * k);
+  }
+  G.tip.length = 0;
+  let n = 0;
+  for (const P of props) if (P.def.id === 'bigpin' && !P.asleep && (P.boxes[0].R[4] < 0.6 || P.boxes[0].c[1] < P.y + 1)) n++;
+  if (n <= (G.pins || 0)) return;
+  G.pins = n;
+  if (n === 10) { const c = Math.round(200 * map.pay); G.tricks.push({ name: 'Strike', coins: c }); ui.banner(`Strike! +${c}`, 'trick'); audio.coin(3); }
 }
 function landTrick() {
   if (G.air >= 0.6 && !vehicle.attached) G.fell = G.t;

@@ -71,6 +71,13 @@ export const PROPS = [
     mesh(h) { const g = new THREE.Group(); const put = (a, b, c, x, y, z, col) => { const m = mesh(new THREE.BoxGeometry(a, b, c), M(col)); m.position.set(x, y, z); g.add(m); }; put(h[0] * 2, h[1] * 2, h[2] * 2, 0, 0, 0, '#F1F4F6'); put(0.04, 0.5, 0.66, -h[0], -0.08, 0, '#1B2333'); for (const x of [-0.18, 0.18]) for (const z of [-0.2, 0.2]) put(0.24, 0.03, 0.24, x, h[1] + 0.01, z, '#1B2333'); return g; } },
   { id: 'girder', name: 'Girder', price: 0, hidden: true, kind: 'box', h: [1.6, 0.12, 0.12], mass: 120, blurb: '',
     mesh(h) { const g = new THREE.Group(); for (const y of [-1, 1]) { const f = mesh(new THREE.BoxGeometry(h[0] * 2, 0.05, h[2] * 2), M('#C8452F')); f.position.y = y * (h[1] - 0.025); g.add(f); } g.add(mesh(new THREE.BoxGeometry(h[0] * 2, h[1] * 2, 0.04), M('#B03A26'))); return g; } },
+  { id: 'bigpin', name: 'Bowling Pin', price: 0, hidden: true, kind: 'box', h: [0.55, 1.9, 0.55], mass: 60, blurb: '',
+    mesh() {
+      const g = new THREE.Group(), pts = [[0.02, -1.9], [0.42, -1.9], [0.72, -1], [0.7, -0.5], [0.36, 0.55], [0.3, 0.9], [0.46, 1.4], [0.36, 1.75], [0.02, 1.9]].map((q) => new THREE.Vector2(...q));
+      g.add(mesh(new THREE.LatheGeometry(pts, 12), M('#F7FAFC')));
+      for (const y of [0.62, 0.86]) { const b = mesh(new THREE.CylinderGeometry(0.37, 0.4, 0.12, 12), M('#D6202C')); b.position.y = y; g.add(b); }
+      return g;
+    } },
   { id: 'mug', name: 'Mug', price: 0, hidden: true, kind: 'box', h: [0.9, 1, 0.9], mass: 260, blurb: '',
     mesh() { const g = new THREE.Group(), c = M('#3F6FD8'); g.add(mesh(new THREE.CylinderGeometry(0.95, 0.85, 2, 12), c)); const t = mesh(new THREE.CylinderGeometry(0.8, 0.8, 0.06, 12), M('#5A3A22')); t.position.y = 0.98; g.add(t); const s = mesh(new THREE.TorusGeometry(0.5, 0.14, 6, 10), c); s.position.set(-1.1, 0, 0); g.add(s); return g; } },
   { id: 'can', name: 'Soup Can', price: 0, hidden: true, kind: 'box', h: [0.75, 1.1, 0.75], mass: 160, blurb: '',

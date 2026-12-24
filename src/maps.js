@@ -53,6 +53,11 @@ function stairs(x0, top, n, run, rise, w, c, c2) {
 // the condemned house: each storey's floor height and wallpaper, from the ground up
 const HOUSE = [[0, '#F0E2C0'], [6, '#A8C4B4'], [12, '#E8B8B0'], [18, '#B8C8E0'], [24, '#C8A880']];
 
+// the bowling alley: a ball-return ramp down onto a lane with somewhere to fall at the end of it
+const LANE = path(0, 27, 0, [[3, -42], [16, 0], [12, 42], [26, 0]], 9, '#E0AC68', { t: 0.6, fr: 0.03, place: true }), FOUL = LANE.end;
+// the ten pins, front one first
+const RACK = [0, 1, 2, 3].flatMap((r) => Array.from({ length: r + 1 }, (_, k) => ({ id: 'bigpin', x: +(FOUL[0] + 3 + r * 2.15).toFixed(2), z: (k - r / 2) * 2.4, y: FOUL[1] })));
+
 // the pinball table: a playfield sloping down along +x from (0, PT.y) at PT.a degrees; pin() puts a box on it,
 // u metres down the slope, z across, turned by yaw, standing hgt tall
 const PT = { y: 26, a: -15 };
@@ -186,6 +191,24 @@ export const MAPS = [
     ],
     decor: 'street', dust: ['#7A7A80', '#5A5A60', '#A0A0A8'],
     goals: [{ t: 'dmg', n: 5000, pay: 700 }, { t: 'hit', n: 2000, pay: 800 }, { t: 'head', n: 1500, pay: 700 }, { t: 'top', n: 85, pay: 900 }, { t: 'flip', n: 1, pay: 1000 }, { t: 'dmg', n: 10000, pay: 1500 }],
+  },
+  {
+    id: 'bowl', name: 'Bowling Alley', price: 9500, pay: 2, blurb: 'One lane, ten pins, no ball. Guess who.',
+    sky: ['#16323E', '#2F7F8C'], fog: ['#1F4E5A', 70, 220], ground: '#3A2A4A',
+    start: [-6, 27, 0], tilt: 0, focus: [38, 12, 0], view: [26, 30, 50],
+    statics: [
+      S([-6.5, 13.5, 0], [13, 27, 9], '#2A5A66', { place: true }),
+      ...LANE, ...LANE.flatMap((s) => [-1, 1].map((k) => { const a = s.r[2] * Math.PI / 180; return S([s.p[0] - Math.sin(a) * 0.5, s.p[1] + Math.cos(a) * 0.5, k * 4.85], [s.s[0], 1, 0.7], '#E0387A', { r: s.r, fr: 0.03, bounce: 0.4 }); })),   // bumpers up: beginners' night
+      S([FOUL[0] + 6, FOUL[1] - 0.8, 0], [12, 1.6, 11], '#C98F4E', { place: true, fr: 0.2 }),                          // the pin deck
+      S([FOUL[0] + 6, FOUL[1] / 2 - 0.8, 0], [12, FOUL[1] - 1.6, 11], '#2A5A66'),
+      S([FOUL[0] - 14, FOUL[1] / 2 - 0.4, 0], [28, FOUL[1] - 0.9, 8], '#2A5A66'),
+      S([FOUL[0] + 13, 9, -7], [26, 18, 1], '#3B8896'), S([FOUL[0] + 13, 1.5, 7], [26, 3, 1], '#3B8896'),                                       // the machine the pins live in
+      S([FOUL[0] + 26, 9, 0], [1, 18, 15], '#F7B955', { bounce: 0.4 }),                                                 // and the back of it
+      S([50, -0.5, 0], [260, 1, 140], '#3A2A4A', { place: true }),
+    ],
+    props: [...RACK, { id: 'tnt', x: +(FOUL[0] + 17).toFixed(2), z: -2, y: 0 }, { id: 'tnt', x: +(FOUL[0] + 20).toFixed(2), z: 1.5, y: 0 }, { id: 'tyres', x: +(FOUL[0] + 22).toFixed(2), z: -3, y: 0 }, { id: 'boost', x: +(FOUL[0] - 18).toFixed(2), z: 0 }],
+    decor: 'bowl', dust: ['#F7FAFC', '#E0AC68', '#E0387A'],
+    goals: [{ t: 'dmg', n: 5000, pay: 800 }, { t: 'pins', n: 7, pay: 800 }, { t: 'hit', n: 1500, pay: 900 }, { t: 'tnt', n: 1, pay: 900 }, { t: 'pins', n: 10, pay: 1500 }, { t: 'dmg', n: 11000, pay: 1800 }],
   },
   {
     id: 'site', name: 'Construction Site', price: 12000, pay: 2.5, blurb: 'Hard hats required. Not provided.',
@@ -391,6 +414,6 @@ export function goalText(g) {
   const n = g.n.toLocaleString('en-US');
   return { dmg: `Deal ${n} damage in one run`, bones: g.n >= 4 ? 'Break every bone' : `Break ${n} bones in one run`, hit: `Land a single hit of ${n}`,
     head: `${n} damage to the head`, tnt: g.n > 1 ? `Set off ${n} TNT crates in one run` : 'Set off a TNT crate',
-    air: `Stay in the air for ${n} seconds`, flip: g.n > 1 ? `Flip ${n} times in one jump` : 'Do a flip', top: `Reach ${n} km/h` }[g.t];
+    air: `Stay in the air for ${n} seconds`, flip: g.n > 1 ? `Flip ${n} times in one jump` : 'Do a flip', top: `Reach ${n} km/h`, pins: g.n > 9 ? 'Bowl a strike' : `Knock down ${n} pins` }[g.t];
 }
 export const mapById = (id) => MAPS.find((m) => m.id === id) || MAPS[0];

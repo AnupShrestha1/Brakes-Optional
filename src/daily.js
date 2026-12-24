@@ -10,6 +10,7 @@ const PASSIVE = {
   megaramp: { cart: 3218, bin: 4327, bike: 4427, chair: 3710, hopper: 3034, kart: 4011, sofa: 3629, tub: 2460, ejector: 3476, glider: 9631, rocket: 9195, dodgem: 3785, loo: 4672, cannon: 6792 },
   quarry: { cart: 4563, bin: 4939, bike: 4853, chair: 5215, hopper: 6882, kart: 4312, sofa: 2800, tub: 3991, ejector: 5344, glider: 12643, rocket: 9395, dodgem: 3730, loo: 2615, cannon: 6127 },
   rush: { cart: 3050, bin: 5468, bike: 7156, chair: 5308, hopper: 3629, kart: 6439, sofa: 6899, tub: 8221, ejector: 4900, glider: 6718, rocket: 9248, dodgem: 5505, loo: 8879, cannon: 5740 },
+  bowl: { cart: 5852, bin: 6647, bike: 4559, chair: 5367, hopper: 3193, kart: 4377, sofa: 4069, tub: 9153, ejector: 6713, glider: 4238, rocket: 9648, dodgem: 7325, loo: 8025, cannon: 7372 },
   site: { cart: 4084, bin: 4927, bike: 10680, chair: 1790, hopper: 7891, kart: 13272, sofa: 4142, tub: 3857, ejector: 4826, glider: 7065, rocket: 6386, dodgem: 5284, loo: 7659, cannon: 2855 },
   pinball: { cart: 4193, bin: 8542, bike: 11486, chair: 8709, hopper: 5560, kart: 7304, sofa: 7474, tub: 11227, ejector: 11821, glider: 5399, rocket: 12821, dodgem: 8272, loo: 13122, cannon: 7768 },
   kitchen: { cart: 5034, bin: 5926, bike: 5242, chair: 3076, hopper: 4239, kart: 5002, sofa: 5880, tub: 5545, ejector: 5652, glider: 12087, rocket: 15220, dodgem: 5745, loo: 2963, cannon: 3077 },
