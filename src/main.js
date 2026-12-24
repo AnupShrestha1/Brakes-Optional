@@ -501,7 +501,7 @@ function launch() {
     for (const i of rider.ids) world.setVel(i, Math.cos(a) * v, Math.sin(a) * v, 0);
     G.shake = 0.8; audio.boom();
   } else for (const i of [...vehicle.ids, ...rider.ids]) world.setVel(i, vx, vy, 0);
-  G.bailAt = -9; G.nick = false; G.snack = null; G.photo = G.say = false;
+  G.bailAt = -9; G.fell = -9; G.nick = false; G.snack = null; G.photo = G.say = false;
   for (const P of props) if (P.drive) { P.drive.z = P.drive.z0; P.drive.honk = -9; }   // every run meets the same traffic
   G.gasAt = undefined; G.gasShown = false;
   G.state = 'run'; G.juice = STEER_TIME; G.air = 0; G.spin = 0; G.ang = null; G.tricks = []; G.maxAir = 0; G.maxFlips = 0; G.airSum = 0; G.flipSum = 0; G.top = 0; G.bump = null; G.bumpT = 0; G.gusts = 0; G.waited = 0; G.log = new Set(); drag.x = drag.y = 0; G.eject = false; G.vPrev = null; REC.frames = []; G.t = 0; G.still = 0; G.idle = 0; G.hitAt = 0; G.slowAt = -9; G.hits = []; G.best = 0; G.slow = 0; G.timeScale = 1; G.lift = 0; G.camPos = null; G.camV = null;
@@ -723,6 +723,12 @@ function processHits() {
   spray(world.x[i], world.y[i], world.z[i], Math.min(24, 3 + sum / 12), 2 + Math.min(6, sum / 40), map.dust || ['#B8A88A', '#9A8C72', '#D8CCB0']);
   ui.setDamage(rider.total); ui.setBody(rider.dmg, rider.broken);
   audio.thud(Math.min(1, sum / 300));
+  // the first proper hit after a fall gets a name, each kind once a run
+  if (sum > 150 && G.t - (G.fell ?? -9) < 0.12) {
+    G.fell = -9;
+    const name = landingStyle(top.part.id), c = Math.round(40 * map.pay);
+    if (name && !G.tricks.some((t) => t.name === name)) { G.tricks.push({ name, coins: c }); ui.banner(`${name} +${c}`, 'trick'); audio.coin(1); }
+  }
   if (broke.length) { audio.crack(); for (const b of broke) ui.banner(`${b} broken!`); }
   if (sum > 150) audio.oof(Math.min(1, sum / 900));
   if (sum > 900 && G.t - (G.verdictAt ?? -9) > 1.6) { G.verdictAt = G.t; ui.verdict(sum, top.part.id); audio.stamp(); }
@@ -873,7 +879,19 @@ function trackTricks(step) {
   if (G.ang !== null) { let d = ang - G.ang; if (d > Math.PI) d -= 2 * Math.PI; else if (d < -Math.PI) d += 2 * Math.PI; G.spin += d; }
   G.ang = ang;
 }
+// what a landing gets called: by the part that took it and which way up Buckle was
+function landingStyle(part) {
+  const w = world, { pelvis: a, chest: b, shL, shR } = rider.id;
+  const u = [w.x[b] - w.x[a], w.y[b] - w.y[a], w.z[b] - w.z[a]], s = [w.x[shR] - w.x[shL], w.y[shR] - w.y[shL], w.z[shR] - w.z[shL]];
+  const f = [u[1] * s[2] - u[2] * s[1], u[2] * s[0] - u[0] * s[2], u[0] * s[1] - u[1] * s[0]];   // the way Buckle's facing
+  const up = u[1] / (Math.hypot(...u) || 1), face = f[1] / (Math.hypot(...f) || 1);
+  if (part === 'head') return face < -0.3 ? 'Faceplant' : 'Head first';
+  if (part.startsWith('leg')) return up > 0.6 ? 'Feet first' : null;
+  if (part.startsWith('arm')) return up < -0.3 ? 'Failed handstand' : null;
+  return face < -0.6 ? 'Belly flop' : face > 0.6 ? 'Flat on the back' : up > 0.6 ? 'Bottom first' : null;
+}
 function landTrick() {
+  if (G.air >= 0.6 && !vehicle.attached) G.fell = G.t;
   const flips = Math.floor((Math.abs(G.spin) + 0.5) / (2 * Math.PI));   // a hair short still counts
   const add = (name, coins) => { G.tricks.push({ name, coins: Math.round(coins * map.pay) }); ui.banner(`${name} +${Math.round(coins * map.pay)}`, 'trick'); audio.coin(1); };
   if (G.air > 0.4) { G.airSum += G.air; G.flipSum += flips; }
@@ -1493,7 +1511,7 @@ function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 
 // local testing hooks (localhost only)
 if (TEST) {
-  window.__bc = { surfaceAt,
+  window.__bc = { surfaceAt, landingStyle,
     G, save, orbit, renderer, scene, camera, debris, deb, blendTest(f) { readSpeeds(); blendIn(f); rider.update(); vehicle.update(0); updateCamera(1 / 60); blendOut(); }, get world() { return world; }, rider, get vehicle() { return vehicle; }, get props() { return props; }, ui, buildWorld, launch, finishRun,
     // run the simulation quickly without rendering: seconds of game time
     sim(sec) { const n = Math.round(sec * 60); for (let k = 0; k < n && G.state === 'run'; k++) { simStep(1 / 60); if (runOver(1 / 60)) finishRun(); } },
