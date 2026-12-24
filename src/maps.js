@@ -141,7 +141,7 @@ export const MAPS = [
       S([100, 3, 0], [3, 7, 20], '#7A4A30'),                                              // a barn wall to end it
     ],
     props: [{ id: 'wall', x: 60, z: 0 }, { id: 'tyres', x: 57, z: 2.5 }, { id: 'car', x: 84, z: -1, yaw: 90 }, { id: 'van', x: 90, z: 1.5, yaw: 90 }],
-    decor: 'desert', dust: ['#D8B880', '#C09A60', '#E8D0A0'],
+    trail: [[5, 1.3], [18, -1.3]], decor: 'desert', dust: ['#D8B880', '#C09A60', '#E8D0A0'],
     goals: [{ t: 'dmg', n: 2500, pay: 400 }, { t: 'head', n: 500, pay: 400 }, { t: 'bones', n: 3, pay: 500 }, { t: 'air', n: 3, pay: 600 }, { t: 'hit', n: 2000, pay: 700 }, { t: 'dmg', n: 7000, pay: 900 }],
   },
   {
@@ -209,7 +209,7 @@ export const MAPS = [
       S([50, -0.5, 0], [260, 1, 140], '#3A2A4A', { place: true }),
     ],
     props: [...RACK, { id: 'tnt', x: +(FOUL[0] + 17).toFixed(2), z: -2, y: 0 }, { id: 'tnt', x: +(FOUL[0] + 20).toFixed(2), z: 1.5, y: 0 }, { id: 'tyres', x: +(FOUL[0] + 22).toFixed(2), z: -3, y: 0 }, { id: 'boost', x: +(FOUL[0] - 18).toFixed(2), z: 0 }],
-    decor: 'bowl', dust: ['#F7FAFC', '#E0AC68', '#E0387A'],
+    trail: [[4, 1.8], [22, -1.8]], decor: 'bowl', dust: ['#F7FAFC', '#E0AC68', '#E0387A'],
     goals: [{ t: 'dmg', n: 5000, pay: 800 }, { t: 'pins', n: 7, pay: 800 }, { t: 'hit', n: 1500, pay: 900 }, { t: 'tnt', n: 1, pay: 900 }, { t: 'pins', n: 10, pay: 1500 }, { t: 'dmg', n: 11000, pay: 1800 }],
   },
   {
@@ -254,7 +254,7 @@ export const MAPS = [
       { id: 'barrel', x: 104, z: -2 }, { id: 'barrel', x: 104, z: 1 }, { id: 'tyres', x: 122, z: 0 },
       { id: 'wall', x: 138, z: 0 }, { id: 'car', x: 150, z: -2, yaw: 90 }, { id: 'barrel', x: 157, z: 3 }, { id: 'van', x: 158, z: -6, yaw: 0 },
     ],
-    decor: 'snow', dust: ['#FFFFFF', '#E4ECF4', '#CAD6E2'],
+    trail: [[6, 1.3], [20, -1.3], [34, 1.3]], decor: 'snow', dust: ['#FFFFFF', '#E4ECF4', '#CAD6E2'],
     goals: [{ t: 'dmg', n: 8000, pay: 1200 }, { t: 'hit', n: 1000, pay: 1000 }, { t: 'head', n: 1500, pay: 1000 }, { t: 'top', n: 125, pay: 1600 }, { t: 'air', n: 3, pay: 1600 }, { t: 'dmg', n: 13000, pay: 2500 }],
   },
   {
@@ -299,7 +299,7 @@ export const MAPS = [
       { id: 'boost', x: 57.5, z: 0 }, { id: 'mug', x: 60, z: 4 }, { id: 'can', x: 76, z: -1.5 }, { id: 'can', x: 76, z: 1.5 }, { id: 'can', x: 80, z: 0 }, { id: 'can', x: 80, z: -3.5 }, { id: 'can', x: 80, z: 3.5 },
       { id: 'glass', x: 86, z: 0 }, { id: 'mug', x: 97, z: 2 }, { id: 'mug', x: 97, z: -2 },
     ],
-    decor: 'kitchen', dust: ['#FFFFFF', '#FFE98A', '#D6203C'],
+    trail: [[5, 2], [17, -2]], decor: 'kitchen', dust: ['#FFFFFF', '#FFE98A', '#D6203C'],
     goals: [{ t: 'dmg', n: 9000, pay: 2500 }, { t: 'head', n: 2500, pay: 2000 }, { t: 'bones', n: 4, pay: 2000 }, { t: 'air', n: 3.5, pay: 2800 }, { t: 'top', n: 95, pay: 2800 }, { t: 'dmg', n: 15000, pay: 4500 }],
   },
   {
@@ -339,7 +339,7 @@ export const MAPS = [
       { id: 'boost', x: 45, z: 0 }, { id: 'tnt', x: 141, z: 0 }, { id: 'tnt', x: 144, z: -1.4 }, { id: 'tnt', x: 144, z: 1.4 }, { id: 'pins', x: 158, z: 0 },
       { id: 'cactus', x: 163, z: -2.5 }, { id: 'cactus', x: 163, z: 2.5 }, { id: 'glass', x: 153, z: 0 },
     ],
-    decor: 'fair', dust: ['#FFD21F', '#E0387A', '#3FA7E0'],
+    trail: [[6, 1.6], [22, -1.6]], decor: 'fair', dust: ['#FFD21F', '#E0387A', '#3FA7E0'],
     goals: [{ t: 'dmg', n: 9000, pay: 3000 }, { t: 'air', n: 3, pay: 2500 }, { t: 'tnt', n: 1, pay: 2500 }, { t: 'top', n: 120, pay: 3200 }, { t: 'flip', n: 2, pay: 3500 }, { t: 'dmg', n: 16000, pay: 5500 }],
   },
   {
@@ -386,7 +386,7 @@ export const MAPS = [
       { id: 'boost', x: 46, z: 0 }, { id: 'boost', x: 53, z: 0 }, { id: 'glass', x: 110, z: 0 }, { id: 'tnt', x: 113, z: 0 }, { id: 'tnt', x: 113, z: 2 }, { id: 'tnt', x: 113, z: -2 },
       { id: 'tnt', x: 133, z: -2 }, { id: 'tnt', x: 133, z: 2 }, { id: 'barrel', x: 131, z: 0 }, { id: 'spring', x: 126, z: 0 },
     ],
-    decor: 'moon', dust: ['#C6CCD8', '#A4A8B6', '#FFFFFF'],
+    trail: [[6, 1.5], [21, -1.5]], decor: 'moon', dust: ['#C6CCD8', '#A4A8B6', '#FFFFFF'],
     goals: [{ t: 'dmg', n: 8000, pay: 3500 }, { t: 'air', n: 6, pay: 3000 }, { t: 'tnt', n: 2, pay: 3500 }, { t: 'flip', n: 3, pay: 4000 }, { t: 'hit', n: 3000, pay: 4000 }, { t: 'dmg', n: 16000, pay: 7000 }],
   },
   {

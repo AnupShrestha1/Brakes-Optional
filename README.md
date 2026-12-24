@@ -56,6 +56,7 @@ Then open http://localhost:8080/. On localhost, `?test` switches to a separate t
 | `src/card.js` | Draws the damage claim as a picture to save or send. |
 | `src/daily.js` | The daily challenge: which map, ride and target each date gets, and streaks. |
 | `src/bees.js` | The swarm from a knocked-over Beehive. |
+| `src/trail.js` | The coins on the long approaches. |
 | `src/outfits.js` | What Buckle can wear (looks only). |
 | `src/main.js` | The game loop, camera, placing props, scoring, saves and the shop logic. |
 | `src/ui.js` | The screens. |

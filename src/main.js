@@ -16,6 +16,7 @@ import { pack, fromAddress } from './challenge.js';
 import { dailyFor, dailyPay, dayKey, streak } from './daily.js';
 import { sceneThumb, thumb } from './thumbs.js';
 import { swarm, sting, drawBees, BEES_FOR } from './bees.js';
+import { lay, pickUp, taken, drawTrail } from './trail.js';
 import { audio } from './audio.js';
 import { OUTFITS, outfitById } from './outfits.js';
 import { UI } from './ui.js';
@@ -464,6 +465,7 @@ function buildWorld() {
   const tilt = (map.tilt || 0) * Math.PI / 180;
   vehicle = new Vehicle(scene, world, vehicleById(st.vehicle), map.start, tilt, rider); scraps.fit(scene, vehicle); G.rideV = null;
   world.onHit = onHit;
+  lay(scene, map, surfaceAt);
   rider.update(); vehicle.update(0); for (const P of props) updateProp(P, world, 0);
   renderer.compile(scene, camera);   // everything, seen yet or not: otherwise it stalls the run on first sight
 }
@@ -547,6 +549,8 @@ function finishRun() {
   if (G.state !== 'run') return;
   landTrick(); audio.hush(); G.verdictAt = -9;
   if (G.pins && G.pins < 10) G.tricks.push({ name: G.pins > 1 ? `${G.pins} pins` : 'One pin', coins: Math.round(12 * G.pins * map.pay) });
+  const found = map.trail ? taken()[0] : 0;
+  if (found) G.tricks.push({ name: found > 1 ? `${found} coins on the way` : 'One coin on the way', coins: Math.round(5 * found * map.pay) });
   if (G.cones) G.tricks.push({ name: G.cones > 1 ? `${G.cones} cones` : 'One cone', coins: 10 * G.cones });
   G.state = 'results';
   platform.gameplayStop();
@@ -686,6 +690,7 @@ function frame() {
   for (const P of props) if (P.drum) P.drum.rotation.x += dt * (P.on >= 0 ? 11 : 0.8);
   for (const P of props) if (P.punches) stretch(P, G.state === 'replay' ? G.rt : G.state === 'run' || G.state === 'results' ? G.t : -1);
   updateBooms(dt);
+  drawTrail(G.state === 'replay' ? G.rt : G.state === 'run' || G.state === 'results' ? G.t : 0, performance.now() / 1000);
   { const c = rider.id.chest; drawBees(scene, G.bees, G.state === 'replay' ? G.rt : G.t, [world.x[c], world.y[c], world.z[c]], performance.now() / 1000); }
   updateDebris(G.state === 'run' ? dt * G.timeScale : G.state === 'replay' ? dt * 0.5 : dt);
   if (G.state !== 'menu') scraps.updateScraps(G.state === 'run' ? dt * G.timeScale : G.state === 'replay' ? dt * 0.5 : dt, world);
@@ -848,6 +853,7 @@ function simStep(step) {
   for (const P of props) { if (P.snap) { P.snap = false; P.snapAt = G.t; audio.whoosh(); } if (P.chord) { P.chord = false; if (G.t - (P.rang || -9) > 0.35) { P.rang = G.t; audio.piano(); } } }
   G.t += step;
   countPins();
+  if (map.trail && pickUp(vehicle.attached ? vehicle.box.c : riderPos(), G.t)) { audio.coin(1); const [n, all] = taken(); if (n === all) ui.banner('Every coin', 'trick'); }
   for (const s of G.bees) if (sting(s, G.t)) stung(s);
   if (G.snack) { const c = Math.round(50 * map.pay), q = G.snack.boxes[0].c; G.snack = null; G.tricks.push({ name: 'Exact change', coins: c }); ui.banner(`Exact change +${c}`, 'trick'); audio.coin(2); spray(q[0], q[1] + 0.5, q[2], 24, 6, ['#FFD21F', '#F7B955', '#3FA7E0', '#FFFFFF'], 0.1); }
   if (G.nick) { G.nick = false; G.log.add('bail'); const c = Math.round(120 * map.pay); G.tricks.push({ name: 'Last-second bail', coins: c }); ui.banner(`Last-second bail +${c}`, 'trick'); audio.coin(2); }
