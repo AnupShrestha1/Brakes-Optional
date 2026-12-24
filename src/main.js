@@ -431,6 +431,7 @@ function buildWorld() {
   vehicle = new Vehicle(scene, world, vehicleById(st.vehicle), map.start, tilt, rider); scraps.fit(scene, vehicle); G.rideV = null;
   world.onHit = onHit;
   rider.update(); vehicle.update(0); for (const P of props) updateProp(P, world, 0);
+  renderer.compile(scene, camera);   // everything, seen yet or not: otherwise it stalls the run on first sight
 }
 
 // every contact at speed: rider parts take damage, other things make noise
@@ -549,7 +550,7 @@ function finishRun() {
     map: map.name, ride: vehicle.def.name, kmh: Math.round(launchKmh()),
     total, coins, bones, best: Math.round(G.best), record: !D && total > prevBest, prevBest, daily, tricks: G.tricks,
     parts: PARTS.map((p) => ({ id: p.id, name: p.name, dmg: Math.round(rider.dmg[p.id]), broken: !!rider.broken[p.id] })),
-    mult: upg('cash'), mapPay: rate, wallet: save.coins, goals: newGoals, near, next: nextUnlock(), photo: G.photo ? photo.toDataURL('image/jpeg', 0.86) : null, replay: REC.frames.length > 30,
+    mult: upg('cash'), mapPay: rate, wallet: save.coins, goals: newGoals, near, next: nextUnlock(), photo: G.photo ? photo : null, replay: REC.frames.length > 30,
   };
   ui.showResults(G.lastResult);
   setTimeout(() => { if (G.state === 'results') audio.stamp(); }, 560);   // as the stamp comes down
@@ -645,7 +646,8 @@ function frame() {
   audio.band(G.state === 'run' || G.state === 'replay');
   if (G.state === 'run') ui.setControls(vehicle.attached, G.juice / STEER_TIME);
   renderer.render(scene, camera);
-  if (G.say) takePhoto();
+  // a blink after the hit, once the dust has left his face
+  if (G.say && (G.t > G.say + 0.07 || G.state !== 'run')) takePhoto();
 }
 
 // evidence for the claim: at the worst hit a second camera, down at Buckle's level, takes one picture
@@ -653,19 +655,26 @@ const photo = document.createElement('canvas'), press = new THREE.PerspectiveCam
 function takePhoto() {
   G.say = false;
   const p = rider.id.chest, at = new THREE.Vector3(world.x[p], world.y[p], world.z[p]), d = new THREE.Vector3(), things = [...staticMeshes, vehicle.group];
-  let best = null, room = 0;
+  let best = null, room = -1;
   // the first angle with a clear view, or failing that the clearest
   for (const [x, y, z] of [[-1, 0.7, 3.4], [2, 0.8, 3], [-1, 0.7, -3.4], [2, 0.8, -3], [3.4, 1, 0], [-3.4, 1.2, 0], [0.6, 3, 2]]) {
     d.set(x, y, z).normalize(); ray.set(at, d); ray.far = 4.2;
-    const hit = ray.intersectObjects(things, true)[0], r = hit ? hit.distance : 4.2;
+    let r = ray.intersectObjects(things, true)[0]?.distance ?? 4.2;
+    // rays can't see a surface from behind, so also check with the map's solid boxes
+    for (let k = Math.max(1.2, Math.min(4, r - 0.25)); r > 0.3 && blocked(at.x + d.x * k, at.y + d.y * k, at.z + d.z * k, at); k -= 0.7) r = Math.max(0.2, k - 0.45);
     if (r > room) { room = r; best = d.clone(); }
-    if (!hit) break;
+    if (r >= 4.2) break;
   }
   ray.far = Infinity;
   press.position.copy(at).addScaledVector(best, Math.max(1.2, Math.min(4, room - 0.25))); press.lookAt(at.x, at.y - 0.1, at.z);
   const W = window.innerWidth, H = window.innerHeight, h = Math.min(H, W / 1.5), w = h * 1.5, k = canvas.height / H;
   renderer.shadowMap.autoUpdate = false;
+  // the glow of an explosion, but not the ball of fire in front of him, and a third of the dust
+  for (const b of G.booms) b.fire.visible = false;
+  const dust = debris.count; debris.count = Math.ceil(dust / 3);
   renderer.setViewport(0, 0, w, h); renderer.render(scene, press);
+  for (const b of G.booms) b.fire.visible = true;
+  debris.count = dust;
   photo.getContext('2d').drawImage(canvas, 0, canvas.height - h * k, w * k, h * k, 0, 0, photo.width, photo.height);
   renderer.setViewport(0, 0, W, H); renderer.render(scene, camera);
   renderer.shadowMap.autoUpdate = true;
@@ -694,7 +703,7 @@ function processHits() {
   for (const h of G.frameHits) { const what = incidentOf(h, props, VEHICLE_BODY); if (what) G.log.add(what); sum += h.dmg; if (!top || h.dmg > top.dmg) top = h; if (h.broke) broke.push(h.part.name); }
   G.frameHits.length = 0;
   if (sum < 3) return;
-  if (sum > 60 && sum >= G.best) G.say = true;   // say cheese
+  if (sum > 60 && sum >= G.best) G.say = G.t;   // say cheese
   G.best = Math.max(G.best, sum);
   const i = top.i;
   ui.popDamage(sum, new THREE.Vector3(world.x[i], world.y[i], world.z[i]), top.part.name);
@@ -1043,20 +1052,22 @@ function explode(P) {
   for (const q of props) if (q.asleep && Math.hypot(q.x - c[0], q.y - c[1], q.z - c[2]) < 6) wake(q, world);
   world.blast(c[0], c[1], c[2], 6, 16);
   const d = rider.blastHit(c[0], c[1], c[2], 4.5, 260);
-  if (d > 1) { ui.popDamage(d, new THREE.Vector3(...c), 'Blast'); ui.setDamage(rider.total); G.best = Math.max(G.best, d); }
+  if (d > 1) { ui.popDamage(d, new THREE.Vector3(...c), 'Blast'); ui.setDamage(rider.total); if (d >= G.best) { G.best = d; G.say = G.t; } }
   vehicle.eject();
   fireball(c); G.slow = 0.6;
 }
 // one lamp for every explosion, always in the scene: adding lights as they go off makes the graphics card
 // rebuild every material, a stutter right at the bang
 const flash = new THREE.PointLight('#FFA040', 0, 18); scene.add(flash);
+// one speck drawn with the fireball's kind of paint from the start, or the first explosion stalls while it's mixed
+const speck = new THREE.Mesh(new THREE.OctahedronGeometry(0.001), new THREE.MeshBasicMaterial({ color: '#FFB030', transparent: true, opacity: 0.01 })); speck.frustumCulled = false; scene.add(speck);
 // the Portable Toilet's tank: from underneath, so whoever is on the seat goes up
 function gasBlast() {
   const c = vehicle.box.c; G.gasAt = G.t;
   for (const q of props) if (q.asleep && Math.hypot(q.x - c[0], q.y - c[1], q.z - c[2]) < 5) wake(q, world);
   world.blast(c[0], c[1] - 0.9, c[2], 5, 18);
   const d = rider.blastHit(c[0], c[1] - 0.6, c[2], 4, 450);
-  if (d > 1) { G.log.add('loo'); ui.popDamage(d, new THREE.Vector3(...c), 'Blast'); ui.setDamage(rider.total); G.best = Math.max(G.best, d); }
+  if (d > 1) { G.log.add('loo'); ui.popDamage(d, new THREE.Vector3(...c), 'Blast'); ui.setDamage(rider.total); if (d >= G.best) { G.best = d; G.say = G.t; } }
   spray(c[0], c[1], c[2], 30, 9, ['#3FA7E0', '#2F7FC4', '#F7FAFC'], 0.12);
   scraps.knock(vehicle, 5, G.t, G.rideV, true);
   fireball(c); G.slow = 0.6;
