@@ -506,10 +506,11 @@ function onHit(i, sp, kind, other) {
   // at once, not at the end of the step: otherwise the straps bring the rider to a gentle stop with the vehicle
   if ((world.body[i] === VEHICLE_BODY || (kind === 'box' && other.body === VEHICLE_BODY)) && sp > (kind === 'static' && other.track && vehicle.box.R[4] > 0.55 ? 13 : 8.5) && G.t > 0.25 && vehicle.attached && !vehicle.padded && !(kind === 'box' && other.data && other.data.def.soft) && !(world.body[i] >= 100 && props.some((q) => q.def.soft && q.boxes[0].body === world.body[i]))) { vehicle.eject(); audio.whoosh(); }
   const now = performance.now();
-  if (sp > 6 && now - lastSound > 60) {
+  const pin = map.id === 'bowl' && (world.body[i] >= 100 || (kind === 'box' && other.data && other.data.def.id === 'bigpin'));
+  if (sp > (pin ? 3 : 6) && now - lastSound > (pin ? 35 : 60)) {
     lastSound = now;
     const k = Math.min(1, sp / 25);
-    if (world.body[i] === VEHICLE_BODY) audio.clang(k); else if (kind === 'static' && other && other.bounce > 1) audio.boing(); else audio.wood(k);
+    if (pin) audio.pin(k); else if (world.body[i] === VEHICLE_BODY) audio.clang(k); else if (kind === 'static' && other && other.bounce > 1) audio.boing(); else audio.wood(k);
   }
 }
 

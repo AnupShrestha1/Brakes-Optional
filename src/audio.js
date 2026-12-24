@@ -86,6 +86,14 @@ export const audio = {
     noise(t, 0.07, 1800, 0.3 + k * 0.4, 'bandpass');
     tone(t, 180 + Math.random() * 60, 120, 0.08, 0.2 + k * 0.3, 'triangle');
   },
+  // a bowling pin: hollow hard maple, high and short, each a little different
+  pin(k) {
+    if (!ctx) return;
+    const t = ctx.currentTime, f = 620 + Math.random() * 380;
+    noise(t, 0.035, 3200, 0.2 + k * 0.4, 'bandpass');
+    tone(t, f, f * 0.86, 0.09, 0.22 + k * 0.3, 'triangle');
+    tone(t, f * 2.32, f * 2.1, 0.05, 0.08 + k * 0.12, 'sine');
+  },
   glass() {
     if (!ctx) return;
     const t = ctx.currentTime;

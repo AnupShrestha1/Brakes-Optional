@@ -276,7 +276,7 @@ export const MAPS = [
     goals: [{ t: 'dmg', n: 8000, pay: 2000 }, { t: 'tnt', n: 2, pay: 1500 }, { t: 'bones', n: 4, pay: 1500 }, { t: 'head', n: 2500, pay: 2200 }, { t: 'top', n: 100, pay: 2200 }, { t: 'dmg', n: 14000, pay: 3500 }],
   },
   {
-    id: 'kitchen', name: 'Giant Kitchen', price: 40000, pay: 5.5, blurb: 'Buckle is the size of a teaspoon. The floor is a long way down.',
+    id: 'kitchen', name: 'Giant Kitchen', price: 34000, pay: 5.5, blurb: 'Buckle is the size of a teaspoon. The floor is a long way down.',
     sky: ['#F6E3B4', '#FFF6DC'], fog: ['#FBEBC4', 90, 280], ground: '#E9DFC8',
     cam: 1.3, start: [-6, 34, 0], tilt: 0, focus: [42, 14, 0], view: [36, 46, 74],
     statics: [
@@ -301,7 +301,7 @@ export const MAPS = [
     goals: [{ t: 'dmg', n: 9000, pay: 2500 }, { t: 'head', n: 2500, pay: 2000 }, { t: 'bones', n: 4, pay: 2000 }, { t: 'air', n: 3.5, pay: 2800 }, { t: 'top', n: 95, pay: 2800 }, { t: 'dmg', n: 15000, pay: 4500 }],
   },
   {
-    id: 'house', name: 'Condemned House', price: 48000, pay: 6.25, blurb: 'Four floors. None of them load-bearing.',
+    id: 'house', name: 'Condemned House', price: 70000, pay: 6.25, blurb: 'Four floors. None of them load-bearing.',
     sky: ['#8E9CC8', '#F6D9C0'], fog: ['#E8D4C8', 60, 200], ground: '#7C9A58',
     from: [-2.2, 0.8, 9.5], start: [-7, 32, 0], tilt: 0, focus: [11, 15, 0], view: [2, 27, 48],
     statics: [
@@ -322,7 +322,7 @@ export const MAPS = [
     goals: [{ t: 'dmg', n: 5000, pay: 2200 }, { t: 'bones', n: 4, pay: 2500 }, { t: 'tnt', n: 1, pay: 2500 }, { t: 'hit', n: 2000, pay: 3000 }, { t: 'flip', n: 2, pay: 3500 }, { t: 'dmg', n: 12000, pay: 6000 }],
   },
   {
-    id: 'coaster', name: 'Broken Coaster', price: 55000, pay: 7, blurb: 'The middle bit is being repaired. Keep your arms inside.',
+    id: 'coaster', name: 'Broken Coaster', price: 100000, pay: 7, blurb: 'The middle bit is being repaired. Keep your arms inside.',
     sky: ['#4B8FD6', '#FCE3D2'], fog: ['#F6DCD0', 100, 300], ground: '#7DBB5E',
     cam: 1.3, start: [-6, 40, 0], tilt: 0, focus: [58, 16, 0], view: [54, 42, 88],
     statics: [
@@ -341,7 +341,7 @@ export const MAPS = [
     goals: [{ t: 'dmg', n: 9000, pay: 3000 }, { t: 'air', n: 3, pay: 2500 }, { t: 'tnt', n: 1, pay: 2500 }, { t: 'top', n: 120, pay: 3200 }, { t: 'flip', n: 2, pay: 3500 }, { t: 'dmg', n: 16000, pay: 5500 }],
   },
   {
-    id: 'airport', name: 'Baggage Claim', price: 65000, pay: 8, blurb: 'Fragile. This way up. Neither applies.',
+    id: 'airport', name: 'Baggage Claim', price: 140000, pay: 8, blurb: 'Fragile. This way up. Neither applies.',
     sky: ['#6FB4E8', '#E4F1FA'], fog: ['#D8E8F2', 60, 190], ground: '#7FA85A',
     start: [-7, 36, 0], tilt: 0, focus: [40, 13, 0], view: [36, 38, 70],
     statics: [
@@ -367,7 +367,7 @@ export const MAPS = [
     goals: [{ t: 'dmg', n: 6000, pay: 3000 }, { t: 'air', n: 4, pay: 3500 }, { t: 'hit', n: 2500, pay: 4000 }, { t: 'tnt', n: 1, pay: 4000 }, { t: 'top', n: 110, pay: 5000 }, { t: 'dmg', n: 14000, pay: 8000 }],
   },
   {
-    id: 'moon', name: 'Moon Base', price: 75000, pay: 9, blurb: 'Half the gravity. All of the momentum.',
+    id: 'moon', name: 'Moon Base', price: 190000, pay: 9, blurb: 'Half the gravity. All of the momentum.',
     sky: ['#0B1026', '#2B3358'], fog: ['#2B3358', 120, 380], ground: '#A4A8B6', g: -4.6,
     cam: 1.5, start: [-6, 24, 0], tilt: 0, focus: [62, 12, 0], view: [58, 40, 86],
     statics: [
@@ -388,7 +388,7 @@ export const MAPS = [
     goals: [{ t: 'dmg', n: 8000, pay: 3500 }, { t: 'air', n: 6, pay: 3000 }, { t: 'tnt', n: 2, pay: 3500 }, { t: 'flip', n: 3, pay: 4000 }, { t: 'hit', n: 3000, pay: 4000 }, { t: 'dmg', n: 16000, pay: 7000 }],
   },
   {
-    id: 'tower', name: 'Skyscraper', price: 100000, pay: 10, blurb: 'Ninety metres, straight down, with plenty to hit on the way.',
+    id: 'tower', name: 'Skyscraper', price: 250000, pay: 10, blurb: 'Ninety metres, straight down, with plenty to hit on the way.',
     sky: ['#3E7CC4', '#FBD9B0'], fog: ['#F0D4B8', 130, 380], ground: '#4A4A52',
     cam: 1.15, from: [-1.2, 2.6, 6.6], lane: { below: 90.5, x: [3, ALLEY - 3], z: 11 }, start: [-10, 90, 0], tilt: 0, focus: [9, 50, 0], view: [-40, 82, 92],
     statics: [
