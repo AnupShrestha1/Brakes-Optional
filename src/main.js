@@ -438,7 +438,7 @@ function mulberry(a) { return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = 
 // ---------- a run: world, props, vehicle, rider ----------
 const rider = new Rider(scene); rider.setOutfit(outfitById(save.outfit));
 let world = null, vehicle = null, props = [], map = null;
-const G = { state: 'menu', t: 0, slow: 0, timeScale: 1, still: 0, hits: [], frameHits: [], best: 0, shake: 0, booms: [], runs: 0, tip: [], pins: 0, bees: [] };
+const G = { state: 'menu', t: 0, slow: 0, timeScale: 1, still: 0, hits: [], frameHits: [], best: 0, shake: 0, booms: [], runs: 0, tip: [], pins: 0, cones: 0, bees: [] };
 
 function buildWorld() {
   map = mapById(mapNow());
@@ -499,6 +499,8 @@ function onHit(i, sp, kind, other) {
   // knock a TNT crate hard enough and it goes off (after this substep)
   if (kind === 'box' && other.data && other.data.tnt && sp > 3.5 && G.state === 'run') G.pendingBoom = other.data;
   if (world.body[i] >= 100 && sp > 5 && G.state === 'run') { const P = props.find((q) => q.tnt && q.boxes[0].ids.includes(i)); if (P) G.pendingBoom = P; }
+  // cones are there to be hit
+  if (sp > 1.5 && kind === 'box' && other.data && other.data.def.id === 'cone' && world.body[i] < 100 && !other.data.down && G.state === 'run') { other.data.down = true; G.cones++; audio.coin(1); }
   // a beehive only needs a nudge
   if (sp > 3 && G.state === 'run') {
     const P = kind === 'box' && other.data && other.data.def.bees ? other.data : world.body[i] >= 100 ? props.find((q) => q.def.bees && q.boxes[0].ids.includes(i)) : null;
@@ -510,7 +512,7 @@ function onHit(i, sp, kind, other) {
   if (sp > 7 && G.state === 'run' && G.t > G.bailAt && G.t - G.bailAt < 0.5 && (world.body[i] === VEHICLE_BODY || (kind === 'box' && other.body === VEHICLE_BODY))) { G.bailAt = -9; G.nick = true; }
   // the vehicle slamming into something throws the rider off
   // at once, not at the end of the step: otherwise the straps bring the rider to a gentle stop with the vehicle
-  if ((world.body[i] === VEHICLE_BODY || (kind === 'box' && other.body === VEHICLE_BODY)) && sp > (kind === 'static' && other.track && vehicle.box.R[4] > 0.55 ? 13 : 8.5) && G.t > 0.25 && vehicle.attached && !vehicle.padded && !(kind === 'box' && other.data && other.data.def.soft) && !(world.body[i] >= 100 && props.some((q) => q.def.soft && q.boxes[0].body === world.body[i]))) { vehicle.eject(); audio.whoosh(); }
+  if ((world.body[i] === VEHICLE_BODY || (kind === 'box' && other.body === VEHICLE_BODY)) && sp > (kind === 'static' && other.track && vehicle.box.R[4] > 0.55 ? 13 : 8.5) && G.t > 0.25 && vehicle.attached && !vehicle.padded && !(kind === 'box' && other.data && flimsy(other.data.def)) && !(world.body[i] >= 100 && props.some((q) => flimsy(q.def) && q.boxes[0] && q.boxes[0].body === world.body[i]))) { vehicle.eject(); audio.whoosh(); }
   const now = performance.now();
   const pin = map.id === 'bowl' && (world.body[i] >= 100 || (kind === 'box' && other.data && other.data.def.id === 'bigpin'));
   if (sp > (pin ? 3 : 6) && now - lastSound > (pin ? 35 : 60)) {
@@ -531,7 +533,7 @@ function launch() {
     for (const i of rider.ids) world.setVel(i, Math.cos(a) * v, Math.sin(a) * v, 0);
     G.shake = 0.8; audio.boom();
   } else for (const i of [...vehicle.ids, ...rider.ids]) world.setVel(i, vx, vy, 0);
-  G.pins = 0; G.tip = []; G.bees = []; G.bailAt = -9; G.fell = -9; G.zapAt = -9; G.nick = false; G.snack = null; G.photo = G.say = false;
+  G.pins = 0; G.cones = 0; G.tip = []; G.bees = []; G.bailAt = -9; G.fell = -9; G.zapAt = -9; G.nick = false; G.snack = null; G.photo = G.say = false;
   for (const P of props) if (P.drive) { P.drive.z = P.drive.z0; P.drive.honk = -9; }   // every run meets the same traffic
   G.gasAt = undefined; G.gasShown = false;
   G.state = 'run'; G.juice = STEER_TIME; G.air = 0; G.spin = 0; G.ang = null; G.tricks = []; G.maxAir = 0; G.maxFlips = 0; G.airSum = 0; G.flipSum = 0; G.top = 0; G.bump = null; G.bumpT = 0; G.gusts = 0; G.waited = 0; G.log = new Set(); drag.x = drag.y = 0; G.eject = false; G.vPrev = null; REC.frames = []; G.t = 0; G.still = 0; G.idle = 0; G.hitAt = 0; G.slowAt = -9; G.hits = []; G.best = 0; G.slow = 0; G.timeScale = 1; G.lift = 0; G.camPos = null; G.camV = null;
@@ -545,6 +547,7 @@ function finishRun() {
   if (G.state !== 'run') return;
   landTrick(); audio.hush(); G.verdictAt = -9;
   if (G.pins && G.pins < 10) G.tricks.push({ name: G.pins > 1 ? `${G.pins} pins` : 'One pin', coins: Math.round(12 * G.pins * map.pay) });
+  if (G.cones) G.tricks.push({ name: G.cones > 1 ? `${G.cones} cones` : 'One cone', coins: 10 * G.cones });
   G.state = 'results';
   platform.gameplayStop();
   const total = Math.round(rider.total);
@@ -555,7 +558,7 @@ function finishRun() {
   const prevBest = save.best[map.id] || 0;
   // goals: each pays once
   const D = G.daily, done = D ? [] : save.goals[map.id] || (save.goals[map.id] = []);
-  const got = { dmg: total, bones, hit: Math.round(G.best), head: Math.round(rider.dmg.head), tnt: G.tnt || 0, air: G.maxAir, flip: G.maxFlips, top: G.top, pins: G.pins || 0 };
+  const got = { dmg: total, bones, hit: Math.round(G.best), head: Math.round(rider.dmg.head), tnt: G.tnt || 0, air: G.maxAir, flip: G.maxFlips, top: G.top, pins: G.pins || 0, cones: G.cones };
   const newGoals = [];
   if (!D) (map.goals || []).forEach((g, k) => { if (!done[k] && got[g.t] >= g.n) { done[k] = true; newGoals.push({ text: goalText(g), pay: g.pay }); } });
   // the unfinished goal this run came closest to
@@ -799,6 +802,8 @@ function traffic(step) {
     if (gap > 0 && gap < 16 && Math.abs(world.x[p] - P.x) < 2.5 && Math.abs(world.y[p] - P.y) < 5 && G.t - d.honk > 3) { d.honk = G.t; audio.horn(P.def.id === 'bus'); }
   }
 }
+// too soft or too light to stop a ride: a cone just goes flying
+const flimsy = (def) => def.soft || def.mass < 5;
 function popBalloon() {
   const k = vehicle.pops.length - 1, p = vehicle.balloonAt(k, new THREE.Vector3());
   vehicle.pops[k] = G.t; vehicle.showBalloons(G.t); audio.pop();

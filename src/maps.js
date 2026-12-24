@@ -188,9 +188,11 @@ export const MAPS = [
       { id: 'car', x: 58, z: 4.6 }, { id: 'bus', x: 82.8, z: -20, y: 7.84, drive: 13, loop: [-40, 40] }, { id: 'car', x: 82.8, z: 7, y: 7.84, drive: 13, loop: [-40, 40] }, { id: 'van', x: 82.8, z: 34, y: 7.84, drive: 13, loop: [-40, 40] },
       { id: 'van', x: 89.2, z: 12, y: 7.84, drive: -14, loop: [-40, 40] }, { id: 'car', x: 89.2, z: -15, y: 7.84, drive: -14, loop: [-40, 40] }, { id: 'bus', x: 89.2, z: 38, y: 7.84, drive: -14, loop: [-40, 40] },
       { id: 'glass', x: 95.5, z: 0 }, { id: 'boost', x: 73, z: 0 },
+      // roadworks on the way down: clear if you go straight, and ten coins for every cone you don't
+      ...[[8, 1.4], [30, -1.4], [52, 1.4]].flatMap(([x, z]) => [0, 1, 2, 3, 4].map((k) => ({ id: 'cone', x: x + k * 2.2, z }))),
     ],
     decor: 'street', dust: ['#7A7A80', '#5A5A60', '#A0A0A8'],
-    goals: [{ t: 'dmg', n: 5000, pay: 700 }, { t: 'hit', n: 2000, pay: 800 }, { t: 'head', n: 1500, pay: 700 }, { t: 'top', n: 85, pay: 900 }, { t: 'flip', n: 1, pay: 1000 }, { t: 'dmg', n: 10000, pay: 1500 }],
+    goals: [{ t: 'dmg', n: 5000, pay: 700 }, { t: 'hit', n: 2000, pay: 800 }, { t: 'head', n: 1500, pay: 700 }, { t: 'top', n: 85, pay: 900 }, { t: 'flip', n: 1, pay: 1000 }, { t: 'dmg', n: 10000, pay: 1500 }, { t: 'cones', n: 5, pay: 900 }],
   },
   {
     id: 'bowl', name: 'Bowling Alley', price: 9500, pay: 2, blurb: 'One lane, ten pins, no ball. Guess who.',
@@ -414,6 +416,6 @@ export function goalText(g) {
   const n = g.n.toLocaleString('en-US');
   return { dmg: `Deal ${n} damage in one run`, bones: g.n >= 4 ? 'Break every bone' : `Break ${n} bones in one run`, hit: `Land a single hit of ${n}`,
     head: `${n} damage to the head`, tnt: g.n > 1 ? `Set off ${n} TNT crates in one run` : 'Set off a TNT crate',
-    air: `Stay in the air for ${n} seconds`, flip: g.n > 1 ? `Flip ${n} times in one jump` : 'Do a flip', top: `Reach ${n} km/h`, pins: g.n > 9 ? 'Bowl a strike' : `Knock down ${n} pins` }[g.t];
+    air: `Stay in the air for ${n} seconds`, flip: g.n > 1 ? `Flip ${n} times in one jump` : 'Do a flip', top: `Reach ${n} km/h`, cones: `Hit ${n} cones in one run`, pins: g.n > 9 ? 'Bowl a strike' : `Knock down ${n} pins` }[g.t];
 }
 export const mapById = (id) => MAPS.find((m) => m.id === id) || MAPS[0];
