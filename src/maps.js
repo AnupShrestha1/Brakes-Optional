@@ -235,7 +235,7 @@ export const MAPS = [
   {
     id: 'pinball', name: 'Pinball Table', price: 28000, pay: 3.75, blurb: 'You are the ball. Steer for the bumpers.',
     sky: ['#1B1238', '#6A2C78'], fog: ['#4A2460', 70, 240], ground: '#2A1C44',
-    cam: 1.9, start: [-6, 26, 0], tilt: 0, focus: [30, 12, 0], view: [22, 46, 50],
+    cam: 1.4, from: [-3.6, 5, 3.8], start: [-6, 26, 0], tilt: 0, focus: [30, 12, 0], view: [22, 46, 50],
     statics: [
       S([-6, 13, 0], [12, 26, 16], '#3A2A5E', { place: true }),                            // the plunger lane
       ...path(0, 26, PT.a, [[60, 0]], 16, '#2F6FB8', { t: 1.5, fr: 0.04, place: true }),

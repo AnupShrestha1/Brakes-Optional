@@ -488,7 +488,7 @@ function launch() {
   } else for (const i of [...vehicle.ids, ...rider.ids]) world.setVel(i, vx, vy, 0);
   G.bailAt = -9; G.nick = false; G.snack = null; G.photo = G.say = false;
   for (const P of props) if (P.drive) { P.drive.z = P.drive.z0; P.drive.honk = -9; }   // every run meets the same traffic
-  G.state = 'run'; G.juice = STEER_TIME; G.air = 0; G.spin = 0; G.ang = null; G.tricks = []; G.maxAir = 0; G.maxFlips = 0; G.airSum = 0; G.flipSum = 0; G.top = 0; G.bump = null; G.bumpT = 0; G.gusts = 0; G.waited = 0; G.log = new Set(); drag.x = drag.y = 0; G.eject = false; G.vPrev = null; REC.frames = []; G.t = 0; G.still = 0; G.idle = 0; G.hitAt = 0; G.slowAt = -9; G.hits = []; G.best = 0; G.slow = 0; G.timeScale = 1; G.camPos = null; G.camV = null;
+  G.state = 'run'; G.juice = STEER_TIME; G.air = 0; G.spin = 0; G.ang = null; G.tricks = []; G.maxAir = 0; G.maxFlips = 0; G.airSum = 0; G.flipSum = 0; G.top = 0; G.bump = null; G.bumpT = 0; G.gusts = 0; G.waited = 0; G.log = new Set(); drag.x = drag.y = 0; G.eject = false; G.vPrev = null; REC.frames = []; G.t = 0; G.still = 0; G.idle = 0; G.hitAt = 0; G.slowAt = -9; G.hits = []; G.best = 0; G.slow = 0; G.timeScale = 1; G.lift = 0; G.camPos = null; G.camV = null;
   ui.showRun();
   audio.whoosh();
   platform.gameplayStart();
@@ -981,7 +981,7 @@ function startReplay() {
   const F = REC.frames, hits = [], big = [], bar = Math.max(150, rider.total * 0.08);
   for (let k = 1; k < F.length; k++) { const d = F[k].dmg - F[k - 1].dmg; if (d > 40) hits.push(F[k].t); if (d > bar) big.push(F[k].t); }
   REC.big = big; REC.end = hits.length ? Math.min(F[F.length - 1].t, hits[hits.length - 1] + 0.8) : F[F.length - 1].t; REC.rate = 1;
-  G.state = 'replay'; G.rt = hits.length ? Math.max(0, hits[0] - 1.6) : 0; G.camPos = null; G.look = null; G.shake = 0; G.rdmg = 0; clearDebris(); G.snap = true; G.camV = null;
+  G.state = 'replay'; G.rt = hits.length ? Math.max(0, hits[0] - 1.6) : 0; G.lift = 0; G.camPos = null; G.look = null; G.shake = 0; G.rdmg = 0; clearDebris(); G.snap = true; G.camV = null;
   ui.showReplay();
 }
 function replayFrame(dt) {
@@ -1120,6 +1120,25 @@ const vCam = [0, 0, 0];
 const vRide = [0, 0, 0];
 // where the run camera sits, seen from Buckle (a map can have its own)
 const FROM = [-4.2, 3.4, 4.8];
+// is there anything solid in the map between this spot and Buckle? (poles and joists don't count)
+function blocked(cx, cy, cz, p) {
+  const dx = p.x - cx, dy = p.y - cy, dz = p.z - cz;
+  for (const S of world.statics) {
+    const { c, h, R } = S;
+    if ((h[0] < 0.25) + (h[1] < 0.25) + (h[2] < 0.25) > 1) continue;
+    const ox = cx - c[0], oy = cy - c[1], oz = cz - c[2];
+    let a = 0, b = 0.95;
+    for (let k = 0; k < 9 && a <= b; k += 3) {
+      const o = ox * R[k] + oy * R[k + 1] + oz * R[k + 2], d = dx * R[k] + dy * R[k + 1] + dz * R[k + 2], hk = h[k / 3];
+      if (Math.abs(d) < 1e-9) { if (Math.abs(o) > hk) b = -1; continue; }
+      const t1 = (-hk - o) / d, t2 = (hk - o) / d;
+      a = Math.max(a, Math.min(t1, t2)); b = Math.min(b, Math.max(t1, t2));
+    }
+    if (a <= b) return true;
+  }
+  return false;
+}
+const LIFTS = [0, 3, 6, 10];
 function updateCamera(dt) {
   shiftView();
   if (G.state === 'run' || G.state === 'results' || G.state === 'replay') {
@@ -1134,6 +1153,10 @@ function updateCamera(dt) {
     const want = tmp2.set(p.x + from[0] * far, p.y + from[1] * far, p.z + from[2] * far).addScaledVector(G.camV, 0.33);
     // between two towers the camera stays out in the open, not inside a wall
     if (map.lane && p.y < map.lane.below) { want.x = clamp(want.x, map.lane.x[0], map.lane.x[1]); want.z = Math.max(want.z, map.lane.z); }
+    // behind a wall: look over it, if there's a clear view from higher up
+    const up = LIFTS.find((u) => !blocked(want.x, want.y + u, want.z, p)) ?? 0;
+    G.lift = (G.lift || 0) + (up - (G.lift || 0)) * (1 - Math.exp(-dt * (up > (G.lift || 0) ? 5 : 1.5)));
+    want.y += G.lift;
     if (!G.camPos) { G.camPos = G.snap ? want.clone() : camera.position.clone(); G.snap = false; }
     G.camPos.lerp(want, 1 - Math.exp(-dt * (3 + (live ? 7 * Math.max(0, 1 - G.t) : 0))));   // quick off the mark, then loose
     camera.position.copy(G.camPos);
