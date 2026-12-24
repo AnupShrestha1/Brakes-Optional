@@ -103,6 +103,14 @@ export const audio = {
     const t = ctx.currentTime;
     tone(t, 180, 520, 0.25, 0.4, 'sine');
   },
+  // a drum full of Buckle: water, a motor winding up, and a rattle
+  wash(sec) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    noise(t, sec, 500, 0.4, 'lowpass');
+    tone(t, 55, 150, sec, 0.22, 'sawtooth');
+    for (let k = 0; k < 6; k++) noise(t + k * sec / 6, 0.2, 1200, 0.2, 'bandpass', 500);
+  },
   whoosh() {
     if (!ctx) return;
     const t = ctx.currentTime;

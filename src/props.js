@@ -47,6 +47,7 @@ export const PROPS = [
       for (let r = 0; r < 4; r++) for (let k = 0; k < 3; k++) put(0.05, 0.18, 0.12, cans[(r + k) % 4], -h[0] - 0.01, 0.65 - r * 0.29, -0.1 + k * 0.2);
       return g;
     } },
+  { id: 'washer', name: 'Washing Machine', price: 10000, kind: 'zone', size: [1.9, 2.7, 2.6], reach: 0, wash: 1.7, spit: [15, 8, 0], blurb: 'Delicates only. Aim it with Turn.' },
   { id: 'magnet', name: 'Giant Magnet', price: 9000, kind: 'zone', size: [1, 1.8, 2], reach: 0, pull: 34, range: 7, solid: true, blurb: 'Buckle has a steel plate in his head. Several, now.' },
   { id: 'pins', name: 'Giant Pins', price: 2000, kind: 'pins', blurb: 'Bowling, but you are the ball.' },
   { id: 'tnt', name: 'TNT Crate', price: 3000, kind: 'tnt', h: [0.32, 0.32, 0.32], mass: 20, blurb: 'Handle with... no, just hit it.' },
@@ -187,6 +188,22 @@ export function spawnProp(scene, world, def, x, y, z, yaw = 0, tilt = 0) {
         add(new THREE.BoxGeometry(0.7, 0.7, 0.7), steel, -0.25, 0.1, 0); add(new THREE.BoxGeometry(0.9, 0.12, 2), steel, 0, -hgt / 2 + 0.06, 0); add(new THREE.BoxGeometry(0.2, 0.7, 0.2), steel, -0.2, -1.05, 0);
         const blades = new THREE.Group(); blades.position.set(0.2, 0.1, 0); g.add(blades); P.spin = blades;
         for (let k = 0; k < 4; k++) { const b = mesh(new THREE.BoxGeometry(0.06, 1.15, 0.42), M('#F7FAFC')); const h = new THREE.Group(); b.position.y = 0.62; b.rotation.y = 0.5; h.rotation.x = k * Math.PI / 2; h.add(b); blades.add(h); }
+      } else if (def.id === 'washer') {
+        // a box open at both ends: in at the front, out at the back
+        const white = M('#F1F4F6'), steel = M('#AEB8C2');
+        for (const [p, s] of [[[0, 0.08, 0], [w, 0.16, d]], [[0, hgt - 0.12, 0], [w, 0.24, d]], [[0, hgt / 2, -d / 2 + 0.08], [w, hgt, 0.16]], [[0, hgt / 2, d / 2 - 0.08], [w, hgt, 0.16]]]) {
+          P.statics.push(world.addStatic(at(...p), s.map((v) => v / 2), [...R], { fr: 0.4 }));
+          add(new THREE.BoxGeometry(...s), white, p[0], p[1] - hgt / 2, p[2]);
+        }
+        const face = new THREE.Shape([[-d / 2, -hgt / 2], [d / 2, -hgt / 2], [d / 2, hgt / 2], [-d / 2, hgt / 2]].map((q) => new THREE.Vector2(...q))), hole = new THREE.Path(); hole.absarc(0, -0.04, 1.03, 0, Math.PI * 2, true); face.holes.push(hole);
+        for (const s of [-1, 1]) {
+          add(new THREE.ExtrudeGeometry(face, { depth: 0.06, bevelEnabled: false, curveSegments: 12 }), white, s * w / 2 - 0.03, 0, 0).rotation.set(0, Math.PI / 2, 0);
+          add(new THREE.TorusGeometry(1.03, 0.09, 6, 22), steel, s * (w / 2 + 0.04), -0.04, 0).rotation.set(0, Math.PI / 2, 0);
+        }
+        const x = -w / 2 - 0.04; add(new THREE.BoxGeometry(0.06, 0.2, 0.7), M('#1F3FB5'), x, hgt / 2 - 0.15, -0.8); add(new THREE.CylinderGeometry(0.09, 0.09, 0.1, 10), M('#D6202C'), x, hgt / 2 - 0.15, 1, 0, Math.PI / 2);
+        const drum = new THREE.Group(); drum.position.y = -0.04; g.add(drum); P.drum = drum;
+        const tub = new THREE.Mesh(new THREE.CylinderGeometry(1.08, 1.08, w - 0.1, 16, 1, true), new THREE.MeshLambertMaterial({ color: '#8E99A5', side: THREE.DoubleSide, flatShading: true })); tub.rotation.z = Math.PI / 2; drum.add(tub);
+        for (let k = 0; k < 3; k++) { const f = new THREE.Group(), b = mesh(new THREE.BoxGeometry(w - 0.3, 0.2, 0.09), steel); b.position.y = 0.98; f.rotation.x = k * Math.PI * 2 / 3; f.add(b); drum.add(f); }
       } else if (def.id === 'glove') {
         const steel = M('#5A6470'), red = M('#D6202C');
         add(new THREE.BoxGeometry(0.8, 0.9, 1), M('#1F3FB5'), 0.1, 0.45, 0); add(new THREE.BoxGeometry(0.06, 0.95, 1.05), M('#FFD21F'), -0.3, 0.45, 0);

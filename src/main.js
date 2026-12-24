@@ -614,6 +614,7 @@ function frame() {
   if (blend) blendIn(Math.min(1, acc * 60));
   rider.update(); vehicle.update(G.state === 'run' ? dt * G.timeScale : G.state === 'replay' ? dt * 0.5 : 0);
   for (const P of props) updateProp(P, world, 0);
+  for (const P of props) if (P.drum) P.drum.rotation.x += dt * (P.on >= 0 ? 11 : 0.8);
   for (const P of props) if (P.punches) stretch(P, G.state === 'replay' ? G.rt : G.state === 'run' || G.state === 'results' ? G.t : -1);
   if (G.state === 'replay') for (const P of props) if (P.boom) P.group.visible = false;
   updateBooms(dt);
@@ -837,6 +838,7 @@ function zones(step) {
   const q = vehicle.attached ? [vehicle.box.c[0], vehicle.box.c[1] - vehicle.box.h[1] + 0.1, vehicle.box.c[2]] : p;
   for (const P of props) {
     if (!P.zone) continue;
+    if (P.def.wash) { wash(P, p, step); continue; }
     const dv = zonePush(P, P.def.once ? q : p, G.t, step);
     if (!dv) continue;
     if (P.def.punch) {
@@ -853,6 +855,40 @@ function zones(step) {
   }
   const v = world.vel(rider.id.pelvis, vTop);
   G.top = Math.max(G.top, Math.hypot(v[0], v[1], v[2]) * 3.6);
+}
+// the washing machine: swallows Buckle, turns the lot over a few times, and spits it out of the back
+const TUMBLE = ['chest', 'knL', 'haR', 'head', 'ftR', 'elL', 'knR', 'haL'];
+function wash(P, p, step) {
+  const { R, o } = P.zone, c = [o[0], o[1] + 1.31, o[2]], v = [0, 0, 0], out = (q) => [0, 1, 2].map((k) => R[k] * q[0] + R[3 + k] * q[1] + R[6 + k] * q[2]);
+  if (P.on === undefined || P.on < 0) {
+    const d = [p[0] - o[0], p[1] - o[1], p[2] - o[2]], l = [0, 3, 6].map((k) => d[0] * R[k] + d[1] * R[k + 1] + d[2] * R[k + 2]);
+    if (l[0] < -1.35 || l[0] > 1 || Math.abs(l[2]) > 1.15 || l[1] < 0 || l[1] > 2.5 || (P.loads || 0) > 1 || G.t - P.zone.last < 2) return;
+    // the ride stays outside
+    if (vehicle.attached) { vehicle.eject(); const b = out([-6, 6, 0]); for (const i of vehicle.ids) world.setVel(i, ...b); }
+    P.on = G.t; P.turns = 0; P.loads = (P.loads || 0) + 1; G.log.add('wash'); audio.wash(P.def.wash); ui.banner('Spin cycle', 'trick');
+  }
+  const t = G.t - P.on;
+  if (t > P.def.wash) {
+    const s = out(P.def.spit); P.on = -1; P.zone.last = G.t;
+    for (const i of rider.ids) { world.vel(i, v); world.addVel(i, s[0] - v[0] * 0.7, s[1] - v[1] * 0.7, s[2] - v[2] * 0.7); }
+    audio.whoosh(); spray(c[0], c[1], c[2], 30, 7, ['#FFFFFF', '#BFE4F7', '#F9BFCB'], 0.12);
+    return;
+  }
+  const spin = 11 * Math.min(1, t * 3), k = Math.min(1, 14 * step);
+  // hold the middle of Buckle at the middle of the drum
+  const m = [0, 0, 0]; for (const i of rider.ids) { m[0] += world.x[i] - c[0]; m[1] += world.y[i] - c[1]; m[2] += world.z[i] - c[2]; }
+  const [mx, my, mz] = m.map((q) => q / rider.ids.length);
+  for (const i of rider.ids) {
+    const r = [world.x[i] - c[0] - mx, world.y[i] - c[1] - my, world.z[i] - c[2] - mz], along = r[0] * R[0] + r[1] * R[1] + r[2] * R[2];
+    world.vel(i, v);
+    // round the drum's axis, and back towards the middle of it
+    world.addVel(i, (spin * (R[1] * r[2] - R[2] * r[1]) - 5 * along * R[0] - 9 * mx - v[0]) * k, (spin * (R[2] * r[0] - R[0] * r[2]) - 5 * along * R[1] - 9 * my - v[1]) * k, (spin * (R[0] * r[1] - R[1] * r[0]) - 5 * along * R[2] - 9 * mz - v[2]) * k);
+  }
+  if (t > (P.turns + 1) * 0.2) {
+    const i = rider.id[TUMBLE[P.turns++ % TUMBLE.length]], h = rider.hit(i, 11, G.t);
+    if (h) G.frameHits.push({ ...h, i, kind: 'static', other: P.statics[0] });
+    audio.thud(0.5); spray(c[0] - R[0], c[1] - R[1], c[2] - R[2], 5, 2.5, ['#FFFFFF', '#BFE4F7'], 0.1);
+  }
 }
 // a bumper punches Buckle straight away from it at a fixed speed, off his ride if need be
 function fireBumper() {
