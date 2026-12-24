@@ -43,7 +43,7 @@ export function thumb(kind, def) {
   const rad = Math.max(size.x, size.y, size.z) * 0.62 + 0.05;
   cam.position.set(c.x + rad * 1.5, c.y + rad * 1.1, c.z + rad * 2.1);
   cam.lookAt(c);
-  if (kind === 'outfit') { cam.position.set(1.9, 1.05, 1.36); cam.lookAt(0.03, 0.62, 0); }   // a portrait: head and chest
+  if (kind === 'outfit') { cam.position.set(1.3, 0.92, 0.95); cam.lookAt(0, 0.66, 0); }   // a portrait: head and chest
   r.render(scene, cam);
   const url = r.domElement.toDataURL('image/png');
   scene.remove(holder);

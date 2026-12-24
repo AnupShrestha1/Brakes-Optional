@@ -30,6 +30,14 @@ export const OUTFITS = [
       put(h, cone(0.05, 0.13, 5), lam('#F2A02E'), 0.2, -0.02, 0, -Math.PI / 2); put(h, new THREE.IcosahedronGeometry(0.035, 0), red, 0.15, -0.11, 0);
       for (const [y, r] of [[-0.12, 0.5], [-0.05, 0.9], [-0.19, 0.2]]) put(b, cone(0.07, 0.3, 4), w, -0.25, y, 0, Math.PI / 2 - r);
     } },
+  { id: 'santa', name: 'Santa', price: 3000, blurb: 'Knows a quicker way down than the chimney.', suit: '#D6202C', legs: '#D6202C', head: '#E8B48C', dark: '#1E1E26',
+    wear(h, b, lam) {
+      const r = lam('#D6202C'), w = lam('#F7FAFC'), k = lam('#1E1E26');
+      put(h, cyl(0.165, 0.165, 0.06, 12), w, -0.01, 0.08, 0); put(h, cone(0.145, 0.24, 10), r, -0.04, 0.21, 0, 0.35); put(h, new THREE.IcosahedronGeometry(0.045, 1), w, -0.1, 0.32, 0);
+      put(h, new THREE.IcosahedronGeometry(0.11, 1), w, 0.08, -0.1, 0); put(h, box(0.05, 0.035, 0.16), w, 0.145, -0.03, 0); put(h, new THREE.IcosahedronGeometry(0.03, 0), r, 0.165, 0.005, 0);
+      put(b, box(0.03, 0.44, 0.07), w, 0.165, 0, 0); put(b, box(0.3, 0.06, 0.36), k, 0.01, -0.16, 0); put(b, box(0.03, 0.08, 0.1), lam('#FFD21F'), 0.175, -0.16, 0);
+      put(b, new THREE.IcosahedronGeometry(0.19, 1), lam('#8A5A2E'), -0.26, 0.06, 0); put(b, cyl(0.05, 0.08, 0.1, 8), lam('#8A5A2E'), -0.24, 0.27, 0);
+    } },
   { id: 'banana', name: 'Banana', price: 4000, blurb: 'Slips on himself.', suit: '#FFD93B', head: '#FFD93B', dark: '#6B4A2A',
     wear(h, b, lam) {
       const y = lam('#FFD93B');
@@ -42,11 +50,27 @@ export const OUTFITS = [
       for (const [y, t] of [[0.14, 0.2], [0.05, -0.16], [-0.04, 0.14], [-0.13, -0.2]]) put(b, box(0.03, 0.035, 0.31), t > 0 ? w : d, 0.165, y, 0, 0, t);
       put(h, box(0.02, 0.2, 0.05), w, -0.17, -0.1, 0.04, -0.35); put(h, box(0.02, 0.14, 0.04), d, -0.16, -0.07, -0.05, -0.5);
     } },
+  { id: 'clown', name: 'Clown', price: 6500, blurb: 'The car, the pie and the ambulance are all part of the act.', suit: '#FFD21F', limbs: '#3FA7E0', legs: '#E0387A', head: '#F7FAFC', dark: '#D6202C',
+    wear(h, b, lam) {
+      const r = lam('#D6202C'), o = lam('#F28A2E');
+      for (const z of [-0.15, 0.15]) { put(h, new THREE.IcosahedronGeometry(0.095, 1), o, -0.03, 0.06, z); put(h, new THREE.IcosahedronGeometry(0.07, 1), o, -0.07, -0.03, z); }
+      put(h, new THREE.IcosahedronGeometry(0.045, 1), r, 0.165, -0.01, 0); put(h, box(0.02, 0.03, 0.13), r, 0.135, -0.08, 0);
+      put(h, cyl(0.1, 0.1, 0.015, 10), lam('#2E9C5A'), 0, 0.15, 0.02); put(h, cyl(0.055, 0.06, 0.09, 10), lam('#2E9C5A'), 0, 0.2, 0.02);
+      put(b, cyl(0.2, 0.24, 0.05, 12), lam('#F7FAFC'), 0.01, 0.23, 0);
+      for (const [y, c] of [[0.1, '#D6202C'], [-0.02, '#2E9C5A'], [-0.14, '#D6202C']]) put(b, new THREE.IcosahedronGeometry(0.04, 1), lam(c), 0.17, y, 0);
+    } },
   { id: 'skeleton', name: 'Skeleton', price: 7500, blurb: 'Saves the X-ray department some time.', suit: '#23232B', limbs: '#F4F1EA', head: '#F4F1EA', dark: '#23232B',
     wear(h, b, lam) {
       const w = lam('#F4F1EA');
       for (const [y, z] of [[0.12, 0.26], [0.05, 0.24], [-0.02, 0.2], [-0.09, 0.15]]) put(b, box(0.03, 0.035, z), w, 0.165, y, 0);
       put(b, box(0.035, 0.32, 0.035), w, 0.17, -0.03, 0); put(h, box(0.06, 0.06, 0.14), w, 0.1, -0.13, 0);
+    } },
+  { id: 'pin', name: 'Number Ten Pin', price: 8500, blurb: 'Always the last one standing. Not for long.', suit: '#F7FAFC', head: '#F7FAFC', dark: '#D6202C',
+    wear(h, b, lam) {
+      const w = lam('#F7FAFC'), r = lam('#D6202C');
+      put(h, cyl(0.1, 0.17, 0.2, 12), w, -0.02, 0.12, 0); put(h, new THREE.IcosahedronGeometry(0.105, 1), w, -0.02, 0.23, 0);
+      put(b, cyl(0.17, 0.17, 0.035, 12), r, 0, 0.21, 0); put(b, cyl(0.185, 0.185, 0.035, 12), r, 0, 0.14, 0);
+      put(b, cyl(0.2, 0.27, 0.2, 12), w, 0, 0.0, 0); put(b, cyl(0.27, 0.23, 0.16, 12), w, 0, -0.18, 0);
     } },
   { id: 'shark', name: 'Loan Shark', price: 9500, blurb: 'Swims in debt. Falls in everything else.', suit: '#5F7F96', head: '#5F7F96', dark: '#2B3A48',
     wear(h, b, lam) {
