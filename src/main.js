@@ -10,6 +10,7 @@ import { Rider, RIDER_BODY, PARTS } from './rider.js';
 import { Vehicle, VEHICLES, vehicleById, VEHICLE_BODY } from './vehicles.js';
 import { PROPS, propById, spawnProp, updateProp, removeProp, wake, discard, zonePush, stretch } from './props.js';
 import { MAPS, mapById, goalText } from './maps.js';
+import * as scraps from './scraps.js';
 import { collect } from './milestones.js';
 import { pack, fromAddress } from './challenge.js';
 import { dailyFor, dailyPay, dayKey, streak } from './daily.js';
@@ -408,7 +409,7 @@ const G = { state: 'menu', t: 0, slow: 0, timeScale: 1, still: 0, hits: [], fram
 function buildWorld() {
   map = mapById(mapNow());
   const st = setupFor(map.id);
-  if (vehicle) vehicle.dispose(scene);
+  if (vehicle) { scraps.restore(); vehicle.dispose(scene); }
   for (const P of props) removeProp(scene, P);
   for (const b of G.booms) discard(scene, b.fire);
   G.booms = []; G.pendingBoom = null; G.tnt = 0; clearDebris(); IP.ok = false;
@@ -427,7 +428,7 @@ function buildWorld() {
   });
   props = [...fixed, ...st.props.map((p) => spawnProp(scene, world, propById(p.id), p.x, p.y, p.z, p.yaw, p.tilt || 0))];
   const tilt = (map.tilt || 0) * Math.PI / 180;
-  vehicle = new Vehicle(scene, world, vehicleById(st.vehicle), map.start, tilt, rider);
+  vehicle = new Vehicle(scene, world, vehicleById(st.vehicle), map.start, tilt, rider); scraps.fit(scene, vehicle); G.rideV = null;
   world.onHit = onHit;
   rider.update(); vehicle.update(0); for (const P of props) updateProp(P, world, 0);
 }
@@ -636,6 +637,7 @@ function frame() {
   for (const P of props) if (P.punches) stretch(P, G.state === 'replay' ? G.rt : G.state === 'run' || G.state === 'results' ? G.t : -1);
   updateBooms(dt);
   updateDebris(G.state === 'run' ? dt * G.timeScale : G.state === 'replay' ? dt * 0.5 : dt);
+  if (G.state !== 'menu') scraps.updateScraps(G.state === 'run' ? dt * G.timeScale : G.state === 'replay' ? dt * 0.5 : dt, world);
   updateCamera(dt);
   if (blend) blendOut();
   ui.frame(dt, camera);
@@ -763,6 +765,10 @@ function simStep(step) {
     G.vPrev = [...vNow];
   }
   if (G.eject || (vehicle.attached && !vehicle.padded && vehicle.box.R[4] < -0.1)) { G.eject = false; if (vehicle.attached) { vehicle.eject(); audio.whoosh(); } }
+  // once Buckle is off it, hard knocks take bits off the ride
+  const rv = world.boxVel(vehicle.box, [0, 0, 0]);
+  if (G.rideV && !vehicle.attached) { const dv = Math.hypot(rv[0] - G.rideV[0], rv[1] - G.rideV[1], rv[2] - G.rideV[2]); if (dv > 5) scraps.knock(vehicle, Math.min(4, Math.floor(dv / 4)), G.t, G.rideV); }
+  G.rideV = rv;
   if (vehicle.lit(step, held && !vehicle.attached)) gasBlast();
   const rp = riderPos(); for (const P of props) if (updateProp(P, world, step, rp) || G.pendingBoom === P) explode(P);
   for (const P of props) { if (P.snap) { P.snap = false; P.snapAt = G.t; audio.whoosh(); } if (P.chord) { P.chord = false; if (G.t - (P.rang || -9) > 0.35) { P.rang = G.t; audio.piano(); } } }
@@ -984,7 +990,7 @@ function startReplay() {
   const F = REC.frames, hits = [], big = [], bar = Math.max(150, rider.total * 0.08);
   for (let k = 1; k < F.length; k++) { const d = F[k].dmg - F[k - 1].dmg; if (d > 40) hits.push(F[k].t); if (d > bar) big.push(F[k].t); }
   REC.big = big; REC.end = hits.length ? Math.min(F[F.length - 1].t, hits[hits.length - 1] + 0.8) : F[F.length - 1].t; REC.rate = 1;
-  G.gasShown = false;
+  G.gasShown = false; scraps.restore();
   G.state = 'replay'; G.rt = hits.length ? Math.max(0, hits[0] - 1.6) : 0; G.lift = 0; G.camPos = null; G.look = null; G.shake = 0; G.rdmg = 0; clearDebris(); G.snap = true; G.camV = null;
   ui.showReplay();
 }
@@ -1005,6 +1011,7 @@ function replayFrame(dt) {
     world.z[i] = world.pz[i] = A.a[j + 2] + (B.a[j + 2] - A.a[j + 2]) * f;
   }
   for (const bx of world.boxes) world.frame(bx);
+  scraps.replayTo(G.rt, vehicle);
   // the crates go off again on cue, and the piano hangs until it doesn't
   if (G.gasAt !== undefined && !G.gasShown && G.rt >= G.gasAt) { G.gasShown = true; fireball(vehicle.box.c); }
   for (const P of props) {
@@ -1051,6 +1058,7 @@ function gasBlast() {
   const d = rider.blastHit(c[0], c[1] - 0.6, c[2], 4, 450);
   if (d > 1) { G.log.add('loo'); ui.popDamage(d, new THREE.Vector3(...c), 'Blast'); ui.setDamage(rider.total); G.best = Math.max(G.best, d); }
   spray(c[0], c[1], c[2], 30, 9, ['#3FA7E0', '#2F7FC4', '#F7FAFC'], 0.12);
+  scraps.knock(vehicle, 5, G.t, G.rideV, true);
   fireball(c); G.slow = 0.6;
 }
 function fireball(c) {

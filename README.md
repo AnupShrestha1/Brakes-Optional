@@ -51,6 +51,7 @@ Then open http://localhost:8080/. On localhost, `?test` switches to a separate t
 | `src/maps.js` | Map geometry and colours. |
 | `src/milestones.js` | Career milestones: what they count, their steps and what they pay. |
 | `src/incidents.js` | The incident log: what counts, and what it pays. |
+| `src/scraps.js` | Wheels and panels that come off the ride in a crash. |
 | `src/challenge.js` | Packs a course and score into a link, and checks what comes back. |
 | `src/card.js` | Draws the damage claim as a picture to save or send. |
 | `src/daily.js` | The daily challenge: which map, ride and target each date gets, and streaks. |

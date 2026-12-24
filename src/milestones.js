@@ -12,7 +12,7 @@ export const MILESTONES = [
   { id: 'flips', name: 'Head over heels', text: 'flips', steps: [5, 50, 200], pays: [300, 2000, 8000] },
   { id: 'rides', name: 'Any vehicle, any driver', text: 'rides owned', steps: [4, 8, 12, 14], pays: [500, 2500, 8000, 10000] },
   { id: 'maps', name: 'Banned from', text: 'maps owned', steps: [3, 6, 10, 13], pays: [500, 3000, 10000, 15000] },
-  { id: 'goals', name: 'Small print', text: 'map goals done', steps: [10, 30, 60], pays: [800, 5000, 20000] },
+  { id: 'goals', name: 'Small print', text: 'map goals done', steps: [10, 30, 60, 78], pays: [800, 5000, 20000, 30000] },
 ];
 // how far along each one is
 export function career(save) {
