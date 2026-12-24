@@ -397,7 +397,7 @@ function buildWorld() {
   const st = setupFor(map.id);
   if (vehicle) vehicle.dispose(scene);
   for (const P of props) removeProp(scene, P);
-  for (const b of G.booms) { discard(scene, b.fire); scene.remove(b.light); }
+  for (const b of G.booms) discard(scene, b.fire);
   G.booms = []; G.pendingBoom = null; G.tnt = 0; clearDebris(); IP.ok = false;
   world = new World(); if (map.g) world.g = map.g;
   // the ground goes on far beyond the map, so nobody steers off the edge of the world
@@ -617,7 +617,6 @@ function frame() {
   for (const P of props) updateProp(P, world, 0);
   for (const P of props) if (P.drum) P.drum.rotation.x += dt * (P.on >= 0 ? 11 : 0.8);
   for (const P of props) if (P.punches) stretch(P, G.state === 'replay' ? G.rt : G.state === 'run' || G.state === 'results' ? G.t : -1);
-  if (G.state === 'replay') for (const P of props) if (P.boom) P.group.visible = false;
   updateBooms(dt);
   updateDebris(G.state === 'run' ? dt * G.timeScale : G.state === 'replay' ? dt * 0.5 : dt);
   updateCamera(dt);
@@ -743,7 +742,7 @@ function simStep(step) {
   }
   if (G.eject || (vehicle.attached && !vehicle.padded && vehicle.box.R[4] < -0.1)) { G.eject = false; if (vehicle.attached) { vehicle.eject(); audio.whoosh(); } }
   const rp = riderPos(); for (const P of props) if (updateProp(P, world, step, rp) || G.pendingBoom === P) explode(P);
-  for (const P of props) { if (P.snap) { P.snap = false; audio.whoosh(); } if (P.chord) { P.chord = false; if (G.t - (P.rang || -9) > 0.35) { P.rang = G.t; audio.piano(); } } }
+  for (const P of props) { if (P.snap) { P.snap = false; P.snapAt = G.t; audio.whoosh(); } if (P.chord) { P.chord = false; if (G.t - (P.rang || -9) > 0.35) { P.rang = G.t; audio.piano(); } } }
   G.t += step;
   if (G.snack) { const c = Math.round(50 * map.pay), q = G.snack.boxes[0].c; G.snack = null; G.tricks.push({ name: 'Exact change', coins: c }); ui.banner(`Exact change +${c}`, 'trick'); audio.coin(2); spray(q[0], q[1] + 0.5, q[2], 24, 6, ['#FFD21F', '#F7B955', '#3FA7E0', '#FFFFFF'], 0.1); }
   if (G.nick) { G.nick = false; G.log.add('bail'); const c = Math.round(120 * map.pay); G.tricks.push({ name: 'Last-second bail', coins: c }); ui.banner(`Last-second bail +${c}`, 'trick'); audio.coin(2); }
@@ -955,6 +954,7 @@ function recordFrame() {
   for (let i = 0; i < n; i++) { a[i * 3] = world.x[i]; a[i * 3 + 1] = world.y[i]; a[i * 3 + 2] = world.z[i]; }
   REC.frames.push({ t: G.t, a, dmg: rider.total });
 }
+function unboom(P, whole) { P.boxes[0].alive = P.group.visible = whole; for (const it of P.items) it.m.visible = whole; }
 function startReplay() {
   if (REC.frames.length < 2) return;
   // the crash, not the commute: starts just before the first proper hit, slows down for the big ones
@@ -981,6 +981,11 @@ function replayFrame(dt) {
     world.z[i] = world.pz[i] = A.a[j + 2] + (B.a[j + 2] - A.a[j + 2]) * f;
   }
   for (const bx of world.boxes) world.frame(bx);
+  // the crates go off again on cue, and the piano hangs until it doesn't
+  for (const P of props) {
+    if (P.boomAt !== undefined) { if (G.rt >= P.boomAt && P.boxes[0].alive) fireball(P.boxes[0].c); unboom(P, G.rt < P.boomAt); }
+    if (P.rope) P.rope.visible = G.rt < (P.snapAt ?? 1e9);
+  }
   const d = A.dmg + (B.dmg - A.dmg) * f;
   ui.setDamage(d, true);
   // the replay re-kicks up dust wherever the damage jumps
@@ -992,6 +997,7 @@ function endReplay() {
   const F = REC.frames;
   // leave everything where the run ended
   if (F.length) { G.rt = 1e9; const last = F[F.length - 1].a; for (let i = 0; i < Math.min(world.n, last.length / 3); i++) { world.x[i] = world.px[i] = last[i * 3]; world.y[i] = world.py[i] = last[i * 3 + 1]; world.z[i] = world.pz[i] = last[i * 3 + 2]; } for (const bx of world.boxes) world.frame(bx); }
+  for (const P of props) { if (P.boomAt !== undefined) unboom(P, false); if (P.rope) P.rope.visible = P.snapAt === undefined; }
   G.state = 'results';
   ui.showResults(G.lastResult);
 }
@@ -999,20 +1005,25 @@ const riderPos = () => { const i = rider.id.pelvis; return [world.x[i], world.y[
 function explode(P) {
   if (G.pendingBoom === P) G.pendingBoom = null;
   if (P.boom) return;
-  P.boom = true; G.tnt = (G.tnt || 0) + 1;
+  P.boom = true; P.boomAt = G.t; G.tnt = (G.tnt || 0) + 1;
   const B = P.boxes[0], c = B.c;
   B.alive = false; P.group.visible = false;
   for (const q of props) if (q.asleep && Math.hypot(q.x - c[0], q.y - c[1], q.z - c[2]) < 6) wake(q, world);
   world.blast(c[0], c[1], c[2], 6, 16);
-  spray(c[0], c[1], c[2], 60, 12, ['#C8372B', '#8A5A2E', '#FFB030', '#333'], 0.14);
   const d = rider.blastHit(c[0], c[1], c[2], 4.5, 260);
   if (d > 1) { ui.popDamage(d, new THREE.Vector3(...c), 'Blast'); ui.setDamage(rider.total); G.best = Math.max(G.best, d); }
   vehicle.eject();
-  audio.boom(); G.shake = 1; G.slow = 0.6;
+  fireball(c); G.slow = 0.6;
+}
+// one lamp for every explosion, always in the scene: adding lights as they go off makes the graphics card
+// rebuild every material, a stutter right at the bang
+const flash = new THREE.PointLight('#FFA040', 0, 18); scene.add(flash);
+function fireball(c) {
+  spray(c[0], c[1], c[2], 60, 12, ['#C8372B', '#8A5A2E', '#FFB030', '#333'], 0.14);
+  audio.boom(); G.shake = 1; flash.position.set(...c);
   const fire = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#FFB030', transparent: true }));
   fire.position.set(...c); scene.add(fire);
-  const light = new THREE.PointLight('#FFA040', 60, 18); light.position.set(...c); scene.add(light);
-  G.booms.push({ fire, light, t: 0 });
+  G.booms.push({ fire, t: 0 });
 }
 // ---------- debris: one instanced mesh of little flat chunks, pooled ----------
 const DEB_N = 240;
@@ -1052,12 +1063,14 @@ function updateDebris(dt) {
 function clearDebris() { deb.life.fill(0); debM.makeScale(0, 0, 0); for (let k = 0; k < DEB_N; k++) debris.setMatrixAt(k, debM); debris.instanceMatrix.needsUpdate = true; }
 
 function updateBooms(dt) {
+  let lit = 0;
   for (const b of G.booms) {
     b.t += dt; const k = b.t / 0.7;
     b.fire.scale.setScalar(1 + k * 4); b.fire.material.opacity = Math.max(0, 1 - k);
-    b.light.intensity = Math.max(0, 60 * (1 - k));
-    if (k >= 1) { discard(scene, b.fire); scene.remove(b.light); b.done = true; }
+    lit = Math.max(lit, 60 * (1 - k));
+    if (k >= 1) { discard(scene, b.fire); b.done = true; }
   }
+  flash.intensity = lit;
   G.booms = G.booms.filter((b) => !b.done);
 }
 
