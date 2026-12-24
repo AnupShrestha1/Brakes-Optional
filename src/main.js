@@ -14,7 +14,7 @@ import * as scraps from './scraps.js';
 import { collect } from './milestones.js';
 import { pack, fromAddress } from './challenge.js';
 import { dailyFor, dailyPay, dayKey, streak } from './daily.js';
-import { sceneThumb } from './thumbs.js';
+import { sceneThumb, thumb } from './thumbs.js';
 import { audio } from './audio.js';
 import { OUTFITS, outfitById } from './outfits.js';
 import { UI } from './ui.js';
@@ -133,6 +133,19 @@ function buildMapGroup(map) {
   return { group, place, statics };
 }
 // a picture of a map from its own setup view, for the shop
+// the shop and setup pictures, drawn one at a time while nothing's moving, what's owned first; drawn all at
+// once they'd hold up the first screen that shows them for half a second
+function drawAhead() {
+  const own = (k) => (a, b) => save.own[k].includes(b.id) - save.own[k].includes(a.id);
+  const jobs = [...[...VEHICLES].sort(own('vehicles')).map((v) => () => thumb('vehicle', v)), ...PROPS.filter((p) => !p.hidden).sort(own('props')).map((p) => () => thumb('prop', p)),
+    ...MAPS.map((m) => () => mapThumb(m)), ...OUTFITS.map((o) => () => thumb('outfit', o))];
+  const next = () => {
+    if (!jobs.length) return;
+    if (G.state !== 'run' && G.state !== 'replay' && !document.hidden) jobs.shift()();
+    setTimeout(next, 90);
+  };
+  setTimeout(next, 700);
+}
 const mapThumbs = new Map();
 function mapThumb(map) {
   if (mapThumbs.has(map.id)) return mapThumbs.get(map.id);
@@ -1475,6 +1488,7 @@ function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   platform.loadingStop();
   const boot = document.getElementById('boot'); if (boot) { boot.classList.add('gone'); setTimeout(() => boot.remove(), 600); }
   frame();
+  drawAhead();
 })();
 
 // local testing hooks (localhost only)
