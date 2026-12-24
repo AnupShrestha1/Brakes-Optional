@@ -262,7 +262,8 @@ export class UI {
     this.set(`<div class="stats sheet gold"><div class="shead"><h2>Claims history</h2></div>${rows.map(([k, v]) => `<div class="srow"><span>${k}</span><b>${v}</b></div>`).join('')}
       <div class="miles">${miles}</div>
       <div class="loghead"><h3>Incident log</h3><span>${save.log.length} of ${INCIDENTS.length}</span></div>
-      <div class="log">${INCIDENTS.map((q) => `<div class="goal ${save.log.includes(q.id) ? 'done' : ''}"><i class="tick ${save.log.includes(q.id) ? 'on' : ''}"></i>${esc(q.text)}</div>`).join('')}</div>
+      <div class="log">${INCIDENTS.map((q) => save.log.includes(q.id) ? `<div class="goal done"><i class="tick on"></i>${esc(q.text)}</div>`
+        : `<details name="incident"${q === INCIDENTS.find((x) => !save.log.includes(x.id)) ? ' open' : ''}><summary class="goal"><i class="tick"></i>${esc(q.text)}<b>${COIN}${fmt(q.pay)}</b></summary><p>${esc(q.how)}</p></details>`).join('')}</div>
       <div class="btns"><button class="btn" data-a="back">Back</button></div></div>`, 'screen stats-screen');
     this.bind({ back: () => this.showMenu() });
   }

@@ -193,6 +193,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .mile em { display: inline-flex; align-items: center; font-style: normal; font-weight: 800; }
 .loghead { display: flex; align-items: baseline; justify-content: space-between; border-top: 2px solid var(--ink); padding-top: 10px; } .loghead h3 { margin: 0; font: 400 21px/1 var(--poster); } .loghead span { font: 700 18px/1 var(--hand); color: var(--pen); }
 .log { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 26px; font-size: 13.5px; } .log .goal { white-space: normal; }
+.log { align-items: start; } .log summary { display: flex; cursor: pointer; list-style: none; padding: 2px 0; } .log summary::-webkit-details-marker { display: none; } .log summary b { margin-left: auto; padding-left: 8px; } .log summary:hover { text-decoration: underline; } .log > .goal { padding: 2px 0; }
+.log details p { margin: 1px 0 5px 22px; font: 700 16px/1.2 var(--hand); color: var(--pen); }
 @media (max-width: 560px) { .log { grid-template-columns: 1fr; } }
 @media (max-width: 560px) { .miles { grid-template-columns: 1fr; gap: 9px; } }
 .srow { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1.5px solid var(--rule); padding: 5px 0; } .srow b { font: 700 23px/1.1 var(--hand); color: var(--pen); }
