@@ -385,6 +385,7 @@ export const MAPS = [
     props: [
       { id: 'boost', x: 46, z: 0 }, { id: 'boost', x: 53, z: 0 }, { id: 'glass', x: 110, z: 0 }, { id: 'tnt', x: 113, z: 0 }, { id: 'tnt', x: 113, z: 2 }, { id: 'tnt', x: 113, z: -2 },
       { id: 'tnt', x: 133, z: -2 }, { id: 'tnt', x: 133, z: 2 }, { id: 'barrel', x: 131, z: 0 }, { id: 'spring', x: 126, z: 0 },
+      { id: 'tnt', x: 78.5, z: -0.6 }, { id: 'tnt', x: 78.5, z: 0.6 },   // where the first pod throws people back to
     ],
     trail: [[6, 1.5], [21, -1.5]], decor: 'moon', dust: ['#C6CCD8', '#A4A8B6', '#FFFFFF'],
     goals: [{ t: 'dmg', n: 8000, pay: 3500 }, { t: 'air', n: 6, pay: 3000 }, { t: 'tnt', n: 2, pay: 3500 }, { t: 'flip', n: 3, pay: 4000 }, { t: 'hit', n: 3000, pay: 4000 }, { t: 'dmg', n: 16000, pay: 7000 }],
