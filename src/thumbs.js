@@ -11,7 +11,7 @@ const cache = new Map();
 
 function setup() {
   r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-  r.setSize(160, 120, false);
+  r.setSize(320, 240, false);
   scene = new THREE.Scene();
   scene.add(new THREE.HemisphereLight('#FFFFFF', '#6A5A48', 2));
   const d = new THREE.DirectionalLight('#FFFFFF', 2); d.position.set(3, 5, 4); scene.add(d);

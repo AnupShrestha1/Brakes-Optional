@@ -36,11 +36,48 @@ function bodySvg(dmg, broken) {
     <circle cx="70" cy="27" r="21" fill="${hurt(dmg.head)}" stroke="#1B2333" stroke-width="2.5"/>
     <g transform="translate(60.4 11) scale(.8)">${MARK}</g><path d="M57 37h26" stroke="#1B2333" stroke-width="5" stroke-linecap="round"/></svg>`;
 }
-const LOGO = `<h1 class="logo" aria-label="Brakes Optional"><span>Brakes<i class="tick"></i></span><span><svg viewBox="0 0 24 24" aria-hidden="true">${MARK}</svg>ptional</span><em>no thanks</em></h1>`;
+// pictures for the upgrades, which have no model to photograph
+const upArt = (k, v, crate) => k === 'power' ? `<div class="face">${dialSvg(v)}</div>` : k === 'slots' ? `<img class="c1" alt="" src="${crate}"><img class="c2" alt="" src="${crate}"><img class="c3" alt="" src="${crate}">` : `<b class="times">${COIN}×${v}</b>`;
+const LOGO = `<h1 class="logo" aria-label="Brakes Optional"><i class="screw"></i><i class="screw"></i><i class="screw"></i><i class="screw"></i><span>Brakes<i class="tick"></i></span><span><svg viewBox="0 0 24 24" aria-hidden="true">${MARK}</svg>ptional</span><em>no thanks</em></h1>`;
+
+const icon = (d) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const IC = {
+  shop: icon('<path d="M2 4h3l3 11h10l3-8H7"/><circle cx="9.5" cy="19.5" r="1.8"/><circle cx="17" cy="19.5" r="1.8"/>'),
+  stats: icon('<path d="M6 4h12v17H6z"/><path d="M9 2.5h6v3H9zM9 11h6M9 15.5h4"/>'),
+  back: icon('<path d="M14.5 5l-7 7 7 7"/>'), next: icon('<path d="M9.5 5l7 7-7 7"/>'),
+  again: icon('<path d="M19 12a7 7 0 1 1-2.4-5.3M17.5 2.5v4.8h-4.8"/>'),
+  replay: icon('<path d="M3 6h18v12H3zM10 9.2v5.6l5-2.8z"/>'),
+  setup: icon('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'),
+  dare: icon('<path d="M5 21V4h13l-3 4.5 3 4.5H5"/>'),
+  sound: icon('<path d="M4 9.5v5h4l5 4v-13l-5 4zM16.5 9a4 4 0 0 1 0 6"/>'), music: icon('<path d="M9 18V5l10-2v13"/><circle cx="6.8" cy="18" r="2.2"/><circle cx="16.8" cy="16" r="2.2"/>'),
+  erase: icon('<path d="M6 6l12 12M18 6L6 18"/>'), undo: icon('<path d="M4.5 9.5H15a4.5 4.5 0 0 1 0 9H9M8.5 5l-4.5 4.5L8.5 14"/>'), clear: icon('<path d="M5 7h14M9 7V4h6v3M7 7l1 14h8l1-14"/>'),
+};
+// the speedometer: 0 to 160 across 260 degrees; the hatched part is what the launcher can't do yet
+const TOP = 160, turnOf = (kmh) => -130 + Math.min(1, kmh / TOP) * 260;
+const onDial = (kmh, rad) => { const a = (turnOf(kmh) - 90) * Math.PI / 180; return `${(100 + rad * Math.cos(a)).toFixed(1)} ${(100 + rad * Math.sin(a)).toFixed(1)}`; };
+const arc = (a, b, rad) => `M${onDial(a, rad)}A${rad} ${rad} 0 ${turnOf(b) - turnOf(a) > 180 ? 1 : 0} 1 ${onDial(b, rad)}`;
+function dialSvg(max) {
+  let ticks = '';
+  for (let k = 0; k <= TOP; k += 10) ticks += `<path d="M${onDial(k, 88)}L${onDial(k, k % 20 ? 81 : 76)}" stroke-width="${k % 20 ? 2 : 4}"/>`;
+  let nums = '';
+  for (let k = 0; k <= TOP; k += 40) { const [x, y] = onDial(k, 61).split(' '); nums += `<text x="${x}" y="${+y + 5}">${k}</text>`; }
+  return `<svg viewBox="0 0 200 200" aria-hidden="true"><defs><pattern id="locked" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0h3.5v7H0z" fill="#D6202C"/></pattern></defs>
+    ${max < TOP ? `<path class="lockarc" d="${arc(max, TOP, 82)}"/>` : ''}<g class="ticks">${ticks}</g><g class="nums">${nums}</g>
+    <g class="needle"><path d="M96 112L98.6 26h2.8L104 112z"/><g transform="translate(87 87) scale(1.083)">${MARK}</g></g></svg>`;
+}
+// wheels of digits that roll; the damage counter and the career totals
+const wheels = (n, len) => { const t = String(Math.round(n)).padStart(len, '0'), lead = t.length - String(Math.round(n)).length; return [...t].map((c, i) => `<i class="${i < lead ? 'dim' : ''}"><u style="transform:translateY(${-c * 10}%)">0123456789</u></i>`).join(''); };
+const odometer = (n, len = 5) => `<div class="odo" role="img" aria-label="${fmt(n)}">${wheels(n, len)}</div>`;
+function roll(el, n) {
+  const t = String(Math.round(n)).padStart(5, '0');
+  if (el.children.length !== t.length) { el.innerHTML = wheels(n, 5); return; }
+  const lead = t.length - String(Math.round(n)).length;
+  for (let i = 0; i < t.length; i++) { const w = el.children[i], y = `translateY(${-t[i] * 10}%)`; if (w.firstChild.style.transform !== y) w.firstChild.style.transform = y; w.classList.toggle('dim', i < lead); }
+}
 
 // three goals at a time: what's still to do first, topped up with finished ones
 const showGoals = (gs) => [...gs.filter((g) => !g.done), ...gs.filter((g) => g.done).reverse()].slice(0, 3);
-const goalCount = (gs) => gs.length > 3 ? `<span class="goalcount">${gs.filter((g) => g.done).length} of ${gs.length} done</span>` : '';
+const goalCount = (gs) => gs.length > 3 ? `<span class="goalcount">${gs.filter((g) => g.done).length} of ${gs.length} goals done</span>` : '';
 export class UI {
   constructor(cbs) {
     this.cbs = cbs;
@@ -58,10 +95,10 @@ export class UI {
       <div class="title">
         ${LOGO}
         <div class="menu">
-          <button class="btn big go" data-a="play">Play</button>
-          <button class="note ${d.done ? 'done' : ''}" data-a="daily"><b>Daily challenge</b><span>${d.done ? `Done! ${d.streak} day${d.streak === 1 ? '' : 's'} in a row` : `${esc(d.vehicleName)} on ${esc(d.mapName)}`}</span>${d.done ? '' : `<small>Pays ${COIN}${fmt(d.pay)}</small>`}</button>
-          <div class="pair"><button class="btn" data-a="shop">Shop</button><button class="btn" data-a="stats">Stats</button></div>
-          <div class="pair foot">${this.wallet()}<button class="tog ${s.sound ? 'on' : ''}" data-a="snd"><i class="tick"></i>Sound</button><button class="tog ${s.music ? 'on' : ''}" data-a="mus"><i class="tick"></i>Music</button></div>
+          <div class="pedals"><button class="pedal" data-a="play"><b>Play</b></button><div class="nobrake"><i class="screw"></i><i class="screw"></i><span>brake was here</span></div></div>
+          <button class="ticket ${d.done ? 'done' : ''}" data-a="daily"><img alt="" src="${thumb('vehicle', this.cbs.VEHICLES.find((v) => v.name === d.vehicleName) || this.cbs.VEHICLES[0])}"><span><b>Daily challenge</b><em>${d.done ? `Done! ${d.streak} day${d.streak === 1 ? '' : 's'} in a row` : `${esc(d.vehicleName)}, ${esc(d.mapName)}`}</em>${d.done ? '' : `<small>Pays ${COIN}${fmt(d.pay)}</small>`}</span></button>
+          <div class="pair"><button class="btn" data-a="shop">${IC.shop}Shop</button><button class="btn" data-a="stats">${IC.stats}Stats</button></div>
+          <div class="pair foot">${this.wallet()}<button class="tog ${s.sound ? 'on' : ''}" data-a="snd" aria-label="Sound" title="Sound">${IC.sound}</button><button class="tog ${s.music ? 'on' : ''}" data-a="mus" aria-label="Music" title="Music">${IC.music}</button></div>
         </div>
       </div>`, 'screen menu-screen');
     this.bind({ play: () => this.cbs.play(), daily: () => this.cbs.playDaily(), shop: () => this.showShop('maps', 'menu'), stats: () => this.showStats(),
@@ -76,33 +113,48 @@ export class UI {
     const ownedV = VEHICLES.filter((v) => (daily ? v.id === daily.vehicle : save.own.vehicles.includes(v.id)));
     const ownedP = PROPS.filter((p) => !p.hidden && save.own.props.includes(p.id));
     const ownedM = daily ? [map] : MAPS.filter((m) => save.own.maps.includes(m.id));
-    const best = save.best[map.id] || 0;
+    const best = save.best[map.id] || 0, fixedRun = !!(daily && daily.friend);
     this.set(`
       <div class="top">
-        <button class="btn sm" data-a="back">Menu</button>
-        <div class="mapsel">${ownedM.length > 1 ? '<button class="arrow" data-a="prevmap" aria-label="Previous map">‹</button>' : ''}<div><b>${esc(map.name)}</b><small>${daily ? (daily.friend ? 'Challenge from a friend' : 'Daily challenge') : best ? `Best ${fmt(best)}` : 'No crashes yet'}</small></div>${ownedM.length > 1 ? '<button class="arrow" data-a="nextmap" aria-label="Next map">›</button>' : ''}</div>
+        <button class="btn sq" data-a="back" aria-label="Menu" title="Menu">${IC.back}</button>
+        <div class="mapsel">${ownedM.length > 1 ? `<button class="arrow" data-a="prevmap" aria-label="Previous map">${IC.back}</button>` : ''}<div class="plate"><b>${esc(map.name)}</b><small>${daily ? (daily.friend ? 'Challenge from a friend' : 'Daily challenge') : best ? `Best ${fmt(best)}` : 'No crashes yet'}</small></div>${ownedM.length > 1 ? `<button class="arrow" data-a="nextmap" aria-label="Next map">${IC.next}</button>` : ''}</div>
         ${this.wallet()}
-        <button class="btn sm" data-a="shop">Shop</button>
+        <button class="btn sm" data-a="shop">${IC.shop}<span>Shop</span></button>
       </div>
+      <div class="goals">${showGoals(this.cbs.goals()).map((g) => `<span class="goal ${g.done ? 'done' : ''}"><i class="lamp"></i><span>${esc(g.text)}</span>${g.done || !g.pay ? '' : `<b>${COIN}${fmt(g.pay)}</b>`}</span>`).join('')}${goalCount(this.cbs.goals())}</div>
       <div class="dock">
-        <div class="goals">${showGoals(this.cbs.goals()).map((g) => `<span class="goal ${g.done ? 'done' : ''}"><i class="tick"></i>${esc(g.text)}${g.done || !g.pay ? '' : ` <b>${COIN}${fmt(g.pay)}</b>`}</span>`).join('')}${goalCount(this.cbs.goals())}</div>
-        <div class="row"><span class="lbl">Riding</span><div class="items">${ownedV.map((v) => `<button class="item ${st.vehicle === v.id ? 'sel' : ''}" data-v="${v.id}" title="${esc(v.name)}"><img alt="" src="${thumb('vehicle', v)}"><span>${esc(v.name)}</span></button>`).join('')}</div></div>
-        ${daily && daily.friend ? '' : `<div class="row"><span class="lbl">Hitting <b class="slots">${st.props.length}/${this.cbs.upg('slots')}</b></span><div class="items">
-          <button class="item tool ${tool.id === 'erase' ? 'sel' : ''}" data-p="erase"><i>✕</i><span>Remove</span></button>
-          <button class="item tool" data-a="rotate"><i style="transform:rotate(${-tool.yaw}deg)">➜</i><span>Turn ${tool.yaw}°</span></button>
-          <button class="item tool" data-a="undo" ${this.cbs.canUndo() ? '' : 'disabled'}><i>⟲</i><span>Undo</span></button>
-          ${st.props.length ? '<button class="item tool" data-a="clear"><i>∅</i><span>Clear all</span></button>' : ''}
-          ${ownedP.map((p) => `<button class="item ${tool.id === p.id ? 'sel' : ''}" data-p="${p.id}" title="${esc(p.name)}"><img alt="" src="${thumb('prop', p)}"><span>${esc(p.name)}</span></button>`).join('')}</div></div>`}
-        <div class="launchrow">${save.stats.runs ? '' : '<p class="scribble">Just press Launch. It only hurts Buckle.</p>'}
-          <label class="power" ${daily && daily.friend ? 'hidden' : ''}><span>Speed <b class="pv"></b></span><input type="range" min="0" max="1" step="0.01" value="${st.power}" aria-label="Launch speed"></label>
-          <button class="btn big go launch" data-a="launch">Launch</button>
+        <div class="trays">
+        <div class="row"><span class="lbl">Ride</span><div class="items">${ownedV.map((v) => `<button class="item ${st.vehicle === v.id ? 'sel' : ''}" data-v="${v.id}" title="${esc(v.name)}"><img alt="" src="${thumb('vehicle', v)}"><span>${esc(v.name)}</span></button>`).join('')}</div></div>
+        ${fixedRun ? '' : `<div class="row"><span class="lbl">Props <b class="slots">${st.props.length}/${this.cbs.upg('slots')}</b></span><div class="tools">
+          <button class="tool ${tool.id === 'erase' ? 'sel' : ''}" data-p="erase" title="Remove a prop">${IC.erase}<span>Remove</span></button>
+          <button class="tool" data-a="undo" title="Undo" ${this.cbs.canUndo() ? '' : 'disabled'}>${IC.undo}<span>Undo</span></button>
+          <button class="tool" data-a="rotate" title="Turn the next prop"><svg class="ic" viewBox="0 0 24 24" style="transform:rotate(${-tool.yaw}deg)" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg><span>${tool.yaw}°</span></button>
+          <button class="tool" data-a="clear" title="Clear all props" ${st.props.length ? '' : 'disabled'}>${IC.clear}<span>Clear</span></button></div>
+          <div class="items">${ownedP.map((p) => `<button class="item ${tool.id === p.id ? 'sel' : ''}" data-p="${p.id}" title="${esc(p.name)}"><img alt="" src="${thumb('prop', p)}"><span>${esc(p.name)}</span></button>`).join('')}</div></div>`}
+        <p class="hint">${daily && daily.friend ? 'Same course, same ride, same speed. Steer better and jump off at the right moment.' : st.props.length ? 'Drag a prop to move it, tap it to turn it.' : 'Tap the map to place a prop. Drag to look around.'}</p>
         </div>
-        <p class="hint">${daily && daily.friend ? `Same course, same ride, ${daily.kmh} km/h. Steer better and jump off at the right moment.` : st.props.length ? 'Drag a prop to move it, tap it to turn it.' : 'Tap the map to place a prop. Drag to look around.'}</p>
+        <div class="cluster">
+          ${save.stats.runs ? '' : '<p class="scribble first">Just press Launch. It only hurts Buckle.</p>'}
+          <label class="dial ${fixedRun ? 'fixed' : ''}"><input type="range" min="0" max="1" step="0.01" value="${st.power}" aria-label="Launch speed" ${fixedRun ? 'disabled' : ''}>${dialSvg(fixedRun ? TOP : this.cbs.upg('power'))}<span class="read"><b class="pv"></b>km/h</span></label>
+          <button class="ignition" data-a="launch"><span>Launch</span></button>
+        </div>
       </div>`, 'screen setup-screen');
-    const pv = $('.pv', this.el), range = $('.power input', this.el);
-    const showP = () => { pv.textContent = `${Math.round(this.cbs.upg('power') * (0.35 + 0.65 * +range.value))} km/h`; };
+    const pv = $('.pv', this.el), dial = $('.dial', this.el), range = $('input', dial), needle = $('.needle', dial), most = this.cbs.upg('power');
+    const showP = () => { const k = fixedRun ? daily.kmh : most * (0.35 + 0.65 * +range.value); pv.textContent = Math.round(k); needle.style.transform = `rotate(${turnOf(k)}deg)`; };
     showP();
     range.oninput = () => { showP(); this.cbs.setPower(+range.value); };
+    // take hold of the needle, or point anywhere on the dial
+    const point = (e) => {
+      const b = dial.getBoundingClientRect(), a = Math.atan2(e.clientX - b.left - b.width / 2, b.top + b.height / 2 - e.clientY) * 180 / Math.PI;
+      const k = (Math.max(-130, Math.min(130, a)) + 130) / 260 * TOP;
+      range.value = Math.max(0, Math.min(1, (k / most - 0.35) / 0.65)); range.oninput();
+    };
+    if (!fixedRun) {
+      dial.onpointerdown = (e) => { dial.setPointerCapture(e.pointerId); dial.classList.add('held'); point(e); };
+      dial.onpointermove = (e) => { if (dial.classList.contains('held')) point(e); };
+      dial.onpointerup = dial.onpointercancel = () => dial.classList.remove('held');
+      dial.onclick = (e) => { if (e.target !== range) e.preventDefault(); };
+    }
     this.el.querySelectorAll('[data-v]').forEach((b) => (b.onclick = () => { this.cbs.audio.click(); this.cbs.pickVehicle(b.dataset.v); this.showSetup(); }));
     this.el.querySelectorAll('[data-p]').forEach((b) => (b.onclick = () => { this.cbs.audio.click(); tool.id = b.dataset.p; this.showSetup(); }));
     const cycle = (d) => { const i = ownedM.findIndex((m) => m.id === map.id); this.cbs.pickMap(ownedM[(i + d + ownedM.length) % ownedM.length].id); this.showSetup(); };
@@ -114,10 +166,10 @@ export class UI {
   refreshSetup() { if (this.el.classList.contains('setup-screen')) this.showSetup(); }
 
   showRun() {
-    this.set(`<div class="dmg"><small>Damage</small><b>0</b></div><div class="hurt">${bodySvg({ head: 0, torso: 0, armL: 0, armR: 0, legL: 0, legR: 0 }, {})}</div><div class="runbtns"><button class="btn sm" data-a="retry">Again</button><button class="btn sm" data-a="skip">Skip</button></div><div class="banners"></div>
-      <button class="btn big go bail" data-a="bail">Bail! <kbd>Space</kbd></button>${this.cbs.save.stats.runs < 3 ? `<p class="scribble tip">${matchMedia('(pointer: coarse)').matches ? 'Drag' : 'Arrow keys'} to turn. Jump off just before it hits!</p>` : ''}
+    this.set(`<div class="dmg"><small>Damage</small>${odometer(0)}</div><div class="hurt">${bodySvg({ head: 0, torso: 0, armL: 0, armR: 0, legL: 0, legR: 0 }, {})}</div><div class="runbtns"><button class="btn sm" data-a="retry">${IC.again}Again</button><button class="btn sm" data-a="skip">Skip</button></div><div class="banners"></div>
+      <button class="bail" data-a="bail"><b>Bail!</b><kbd>Space</kbd></button>${this.cbs.save.stats.runs < 3 ? `<p class="scribble tip">${matchMedia('(pointer: coarse)').matches ? 'Drag' : 'Arrow keys'} to turn. Jump off just before it hits!</p>` : ''}
       <div class="steer" hidden><span>${matchMedia('(pointer: coarse)').matches ? 'Drag to steer' : 'Steer: arrow keys or drag'}</span><div class="bar"><i></i></div></div>`, 'screen run-screen');
-    this.dmgEl = $('.dmg b', this.el);
+    this.dmgEl = $('.dmg .odo', this.el);
     this.bailEl = $('.bail', this.el); this.steerEl = $('.steer', this.el);
     this.bind({ skip: () => this.cbs.skip(), retry: () => this.cbs.retry(), bail: () => this.cbs.bail() });
   }
@@ -129,14 +181,14 @@ export class UI {
     $('i', this.steerEl).style.width = `${(left * 100).toFixed(0)}%`;
   }
   showReplay() {
-    this.set(`<div class="dmg"><small>Replay</small><b>0</b></div><div class="replaytag">The crash again</div><button class="btn sm skip" data-a="skip">Skip</button>`, 'screen run-screen replay-screen');
-    this.dmgEl = $('.dmg b', this.el);
+    this.set(`<div class="dmg"><small>Damage</small>${odometer(0)}</div><div class="replaytag">The crash again</div><button class="btn sm skip" data-a="skip">Skip</button>`, 'screen run-screen replay-screen');
+    this.dmgEl = $('.dmg .odo', this.el);
     this.bind({ skip: () => this.cbs.skip() });
   }
   setBody(dmg, broken) { const h = $('.hurt', this.el); if (h) h.innerHTML = bodySvg(dmg, broken); }
   setDamage(v, quiet) {
     if (!this.dmgEl) return;
-    this.dmgEl.textContent = fmt(v);
+    roll(this.dmgEl, v);
     if (quiet) return;
     this.dmgEl.parentElement.classList.remove('bump'); void this.dmgEl.offsetWidth; this.dmgEl.parentElement.classList.add('bump');
   }
@@ -188,26 +240,26 @@ export class UI {
     const where = (/^(Rush|Quarry|Baggage)/.test(r.map) ? '' : 'the ') + r.map;
     r.cause = r.ride === 'Human Cannon' ? `Was fired out of a cannon at ${where}` : `Took ${/^[aeiou]/i.test(r.ride) ? 'an' : 'a'} ${r.ride.toLowerCase()} to ${where} at ${r.kmh} km/h`;
     this.set(`
-      <div class="results sheet pink">
+      <div class="board"><i class="clip"></i><div class="results sheet pink">
         <div class="half"><div class="shead"><h2>Damage claim</h2><span class="stamp ${/Barely|Needs|Dead/.test(stamp) ? 'blue' : ''}">${esc(stamp)}</span></div>
         <p class="cause"><span>Cause of accident</span><b>${esc(r.cause)}</b></p>
+        <div class="total"><b>${fmt(r.total)}</b><span>total damage</span></div>
         <div class="injuries">${bodySvg(dmg, broken)}
-          <div class="parts">${r.parts.map((p) => `<div class="part ${p.broken ? 'broken' : ''}"><span>${esc(p.name)}</span><i>${p.broken ? 'broken' : ''}</i><b>${fmt(p.dmg)}</b></div>`).join('')}
-            <div class="part sum"><span>Total damage</span><b>${fmt(r.total)}</b></div>
-          </div>
+          <div class="parts">${r.parts.map((p) => `<div class="part ${p.broken ? 'broken' : ''}"><span>${esc(p.name)}</span><i>${p.broken ? 'broken' : ''}</i><b>${fmt(p.dmg)}</b><u><s style="width:${Math.min(100, p.dmg / Math.max(900, ...r.parts.map((q) => q.dmg)) * 100).toFixed(0)}%;background:${hurt(Math.max(p.dmg, 300))}"></s></u></div>`).join('')}</div>
         </div></div>
         <div class="half"><div class="proof">${r.photo ? `<button class="photo" data-a="replay" aria-label="Replay"><span>Exhibit A</span></button>` : ''}<div class="told"><div class="facts"><span>Biggest hit <b>${fmt(r.best)}</b></span>${r.daily ? '' : `<span>Map best <b>${fmt(Math.max(r.total, r.prevBest))}</b></span>`}${r.tricks.length ? `<span>${r.tricks.length > 1 ? `${r.tricks.length} tricks` : esc(r.tricks[0].name)} <b>+${fmt(r.tricks.reduce((a, t) => a + t.coins, 0))}</b></span>` : ''}</div>
-        ${r.near ? `<p class="near"><span>${r.near.k > 0.8 ? 'So close' : 'Next goal'}</span><b>${esc(r.near.text)}</b><i>got ${r.near.got}</i></p>` : ''}${r.photo ? '<button class="link" data-a="keep">Save this claim</button>' : ''}</div></div>
+        ${r.photo ? '<button class="link" data-a="keep">Save this claim</button>' : ''}</div></div>
+        ${r.near ? `<p class="near"><span>${r.near.k > 0.8 ? 'So close' : 'Next goal'}</span><b>${esc(r.near.text)}</b><i>got ${r.near.got}</i><u><s style="width:${Math.min(100, r.near.k * 100).toFixed(0)}%"></s></u></p>` : ''}
         ${r.goals.length ? `<div class="newgoals">${r.goals.map((g) => `<div class="goal done"><i class="tick"></i>${esc(g.text)} <b>${COIN}+${fmt(g.pay)}</b></div>`).join('')}</div>` : ''}
         <div class="payout"><div class="earn"><span>Payout</span><b>${COIN}<u data-n="${paid}">${fmt(paid)}</u></b>${split ? `<small>${split}</small>` : ''}</div>
           <div class="sign"><b class="${broken.armR ? 'x' : ''}">${broken.armR ? 'X' : 'Buckle'}</b><span>Signature</span></div></div>
-        <div class="btns"><button class="btn big go" data-a="retry">Again <kbd>R</kbd></button>${r.replay ? '<button class="btn" data-a="replay">Replay</button>' : ''}<button class="btn" data-a="setup">${r.daily && r.daily.friend ? 'Back' : 'Edit setup'}</button>${r.daily && r.daily.friend ? '<button class="btn" data-a="home">My own game</button>' : '<button class="btn" data-a="shop">Shop</button>'}${this.cbs.canChallenge() && r.total >= 100 && this.cbs.save.stats.runs > 3 ? '<button class="btn" data-a="dare">Challenge a friend</button>' : ''}</div>
+        <div class="btns"><button class="btn big go" data-a="retry">${IC.again}Again <kbd>R</kbd></button>${r.replay ? `<button class="btn" data-a="replay">${IC.replay}Replay</button>` : ''}<button class="btn" data-a="setup">${IC.setup}${r.daily && r.daily.friend ? 'Back' : 'Edit setup'}</button>${r.daily && r.daily.friend ? '<button class="btn" data-a="home">My own game</button>' : `<button class="btn" data-a="shop">${IC.shop}Shop</button>`}${this.cbs.canChallenge() && r.total >= 100 && this.cbs.save.stats.runs > 3 ? `<button class="btn" data-a="dare">${IC.dare}<span>Challenge a friend</span></button>` : ''}</div>
         <div class="foot">${r.next ? r.wallet >= r.next.price ? `<button class="link next" data-a="next">You can afford the ${esc(r.next.name)}</button>` : `<span class="next"><b>${esc(r.next.name)}</b> in ${COIN}${fmt(r.next.price - r.wallet)}</span>` : '<span class="next">You own every map, ride and prop</span>'}${this.wallet()}</div></div>
-      </div>`, 'screen results-screen');
+      </div></div>`, 'screen results-screen');
     // the canvas itself goes on the form: making a picture file of it held everything up for a tenth of a second
     if (r.photo) { r.photo.setAttribute('role', 'img'); r.photo.setAttribute('aria-label', 'Buckle at the moment of the worst hit'); this.el.querySelector('.photo').prepend(r.photo); }
     this.countUp(this.el.querySelector('.earn u'), paid);
-    this.bind({ keep: async (b) => { b.textContent = (await this.cbs.keepClaim()) || 'Save this claim'; }, home: () => this.cbs.menu(), dare: async (b) => { const t = await this.cbs.challenge(); if (t) { b.textContent = t; setTimeout(() => { b.textContent = 'Challenge a friend'; }, 2200); } },
+    this.bind({ keep: async (b) => { b.textContent = (await this.cbs.keepClaim()) || 'Save this claim'; }, home: () => this.cbs.menu(), dare: async (b) => { const t = await this.cbs.challenge(); if (t) { const w = $('span', b); w.textContent = t; setTimeout(() => { w.textContent = 'Challenge a friend'; }, 2200); } },
       retry: () => this.cbs.retry(), setup: () => this.cbs.setup(), replay: () => this.cbs.replay(), shop: () => this.showShop(r.next && r.wallet >= r.next.price ? r.next.kind : 'vehicles', 'setup'), next: () => this.showShop(r.next.kind, 'setup', r.next.name) });
   }
 
@@ -221,31 +273,31 @@ export class UI {
   // look: the name of something to scroll to and point out
   showShop(tab = 'maps', from = 'menu', look = '') {
     const { save, MAPS, VEHICLES, PROPS, OUTFITS, UPGRADES } = this.cbs;
-    const tabs = [['maps', 'Maps'], ['vehicles', 'Vehicles'], ['props', 'Props'], ['outfits', 'Outfits'], ['upgrades', 'Upgrades']];
+    const tabs = [['maps', 'Maps'], ['vehicles', 'Rides'], ['props', 'Props'], ['outfits', 'Outfits'], ['upgrades', 'Upgrades']];
     let cards = '';
     if (tab === 'upgrades') {
       cards = Object.entries(UPGRADES).map(([k, u]) => {
         const lv = save.upg[k], maxed = lv >= u.levels.length - 1, price = maxed ? 0 : u.prices[lv + 1];
-        return `<div class="card up"><div class="ct"><b>${esc(u.name)}</b><small>${esc(u.blurb)}</small>
+        return `<div class="card up"><div class="pic ${k}">${upArt(k, u.levels[lv], thumb('prop', PROPS.find((p) => p.id === 'crate')))}</div><div class="ct"><b>${esc(u.name)}</b><small>${esc(u.blurb)}</small>
           <div class="pips">${u.levels.map((_, i) => `<i class="${i <= lv ? 'on' : ''}"></i>`).join('')}</div>
-          <small>${u.levels[lv]} ${u.unit}${maxed ? '' : `, next ${u.levels[lv + 1]} ${u.unit}`}</small></div>
-          ${maxed ? '<span class="stamp blue">Maxed</span>' : `<button class="btn buy ${save.coins < price ? 'poor' : ''}" data-u="${k}">${COIN}${fmt(price)}</button>`}</div>`;
+          <small class="now"><b>${u.levels[lv]} ${u.unit}</b>${maxed ? '' : `, next ${u.levels[lv + 1]} ${u.unit}`}</small></div>
+          ${maxed ? '<span class="have">Maxed out</span>' : `<button class="btn buy ${save.coins < price ? 'poor' : ''}" data-u="${k}">${COIN}${fmt(price)}</button>`}</div>`;
       }).join('');
     } else {
       const list = { maps: MAPS, vehicles: VEHICLES, props: PROPS.filter((p) => !p.hidden).sort((a, b) => a.price - b.price), outfits: OUTFITS }[tab], kind = tab.slice(0, -1);
       cards = list.map((it) => {
         const own = save.own[tab].includes(it.id);
-        return `<div class="card ${own ? 'got' : ''} ${it.name === look ? 'look' : ''}">${kind !== 'map' ? `<img alt="" src="${thumb(kind, it)}">` : `<img class="mapchip" alt="" src="${this.cbs.mapThumb(it)}">`}
-          <div class="ct"><b>${esc(it.name)}</b><small>${esc(it.blurb)}</small>${it.pay > 1 ? `<small class="paytag">Pays ×${it.pay} coins</small>` : ''}</div>
-          ${own && kind === 'outfit' && save.outfit !== it.id ? `<button class="btn" data-w="${it.id}">Wear</button>` : own ? `<span class="stamp blue">${kind === 'outfit' ? 'Wearing' : 'Owned'}</span>` : `<button class="btn buy ${save.coins < it.price ? 'poor' : ''}" data-b="${it.id}">${COIN}${fmt(it.price)}</button>`}</div>`;
+        const worn = kind === 'outfit' && save.outfit === it.id;
+        return `<div class="card ${kind} ${own ? 'got' : ''} ${worn ? 'worn' : ''} ${it.name === look ? 'look' : ''}"><div class="pic"><img alt="" src="${kind === 'map' ? this.cbs.mapThumb(it) : thumb(kind, it)}">${it.pay > 1 ? `<span class="pays">Pays ×${it.pay}</span>` : ''}</div>
+          <div class="ct"><b>${esc(it.name)}</b><small>${esc(it.blurb)}</small></div>
+          ${own && kind === 'outfit' && !worn ? `<button class="btn" data-w="${it.id}">Wear</button>` : own ? `<span class="have">${worn ? 'Wearing' : 'Owned'}</span>` : `<button class="btn buy ${save.coins < it.price ? 'poor' : ''}" data-b="${it.id}">${COIN}${fmt(it.price)}</button>`}</div>`;
       }).join('');
     }
     this.set(`
-      <div class="shop sheet white">
-        <div class="shead"><h2>Shop</h2>${this.wallet()}</div>
+      <div class="shop">
+        <div class="shead"><button class="btn sq" data-a="back" aria-label="Back" title="Back">${IC.back}</button><h2>Shop</h2>${this.wallet()}</div>
         <div class="tabs">${tabs.map(([k, n]) => `<button class="tab ${k === tab ? 'sel' : ''}" data-t="${k}">${n}</button>`).join('')}</div>
         <div class="cards">${cards}</div>
-        <div class="btns"><button class="btn" data-a="back">Back</button></div>
       </div>`, 'screen shop-screen');
     this.el.querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => { this.cbs.audio.click(); this.showShop(b.dataset.t, from); }));
     this.el.querySelectorAll('[data-b]').forEach((b) => (b.onclick = () => { if (this.cbs.buy(tab, b.dataset.b)) { if (tab === 'outfits') this.cbs.wear(b.dataset.b); this.showShop(tab, from); } else this.nope(b); }));
@@ -258,18 +310,17 @@ export class UI {
 
   showStats() {
     const { save } = this.cbs, s = save.stats, c = career(save);
-    const rows = [['Crashes', fmt(s.runs)], ['Total damage', fmt(s.damage)], ['Coins earned', fmt(s.coins)]];
+    const rows = [['crashes', s.runs], ['total damage', s.damage], ['coins earned', s.coins]];
     const miles = MILESTONES.map((m) => {
       const k = save.miles[m.id] || 0, full = k >= m.steps.length, to = m.steps[Math.min(k, m.steps.length - 1)], got = Math.min(c[m.id], to);
-      return `<div class="mile ${full ? 'full' : ''}"><b>${esc(m.name)}</b><span class="boxes">${m.steps.map((_, i) => `<i class="tick ${i < k ? 'on' : ''}"></i>`).join('')}</span>
-        <div class="bar"><i style="width:${Math.round(got / to * 100)}%"></i></div><small>${full ? `${fmt(c[m.id])} ${m.text}` : `${fmt(c[m.id])} of ${fmt(to)} ${m.text}`}</small>${full ? '' : `<em>${COIN}${fmt(m.pays[k])}</em>`}</div>`;
+      return `<div class="mile ${full ? 'full' : ''}"><i class="ring" style="--k:${full ? 100 : Math.round(got / to * 100)}"><b>${k}</b><span>of ${m.steps.length}</span></i><div><b>${esc(m.name)}</b><small>${full ? `${fmt(c[m.id])} ${m.text}` : `${fmt(c[m.id])} of ${fmt(to)} ${m.text}`}</small>${full ? '' : `<em>${COIN}${fmt(m.pays[k])}</em>`}</div></div>`;
     }).join('');
-    this.set(`<div class="stats sheet gold"><div class="shead"><h2>Claims history</h2></div>${rows.map(([k, v]) => `<div class="srow"><span>${k}</span><b>${v}</b></div>`).join('')}
+    this.set(`<div class="board"><i class="clip"></i><div class="stats sheet gold"><div class="shead"><button class="btn sq" data-a="back" aria-label="Back" title="Back">${IC.back}</button><h2>Claims history</h2></div>
+      <div class="career">${rows.map(([k, v]) => `<div class="srow">${odometer(v, 5)}<span>${k}</span></div>`).join('')}</div>
       <div class="miles">${miles}</div>
       <div class="loghead"><h3>Incident log</h3><span>${save.log.length} of ${INCIDENTS.length}</span></div>
       <div class="log">${INCIDENTS.map((q) => save.log.includes(q.id) ? `<div class="goal done"><i class="tick on"></i>${esc(q.text)}</div>`
-        : `<details name="incident"${q === INCIDENTS.find((x) => !save.log.includes(x.id)) ? ' open' : ''}><summary class="goal"><i class="tick"></i>${esc(q.text)}<b>${COIN}${fmt(q.pay)}</b></summary><p>${esc(q.how)}</p></details>`).join('')}</div>
-      <div class="btns"><button class="btn" data-a="back">Back</button></div></div>`, 'screen stats-screen');
+        : `<details name="incident"${q === INCIDENTS.find((x) => !save.log.includes(x.id)) ? ' open' : ''}><summary class="goal"><i class="tick"></i>${esc(q.text)}<b>${COIN}${fmt(q.pay)}</b></summary><p>${esc(q.how)}</p></details>`).join('')}</div></div></div>`, 'screen stats-screen');
     this.bind({ back: () => this.showMenu() });
   }
 

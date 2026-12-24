@@ -1284,7 +1284,7 @@ function shiftView() {
   const w = window.innerWidth, h = window.innerHeight;
   let x = 0, y = 0;
   if (G.state === 'setup') { const dock = document.querySelector('.dock'); y = dock ? Math.round(dock.offsetHeight / 2) : 0; }
-  else if (G.state === 'menu') { if (w > h || w > 760) x = -Math.round(w * 0.2); else y = Math.round(h * 0.3); }
+  else if (G.state === 'menu') { if (w > h || w > 760) x = -Math.round(w * (h <= 460 ? 0.025 : 0.2)); else y = Math.round(h * 0.3); }
   const key = x || y ? [x, y, w, h].join() : '';
   if (key === shift) return;
   shift = key;
