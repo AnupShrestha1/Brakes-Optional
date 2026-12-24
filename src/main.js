@@ -742,6 +742,7 @@ function simStep(step) {
   }
   if (G.eject || (vehicle.attached && !vehicle.padded && vehicle.box.R[4] < -0.1)) { G.eject = false; if (vehicle.attached) { vehicle.eject(); audio.whoosh(); } }
   const rp = riderPos(); for (const P of props) if (updateProp(P, world, step, rp) || G.pendingBoom === P) explode(P);
+  for (const P of props) { if (P.snap) { P.snap = false; audio.whoosh(); } if (P.chord) { P.chord = false; if (G.t - (P.rang || -9) > 0.35) { P.rang = G.t; audio.piano(); } } }
   G.t += step;
   if (G.snack) { const c = Math.round(50 * map.pay), q = G.snack.boxes[0].c; G.snack = null; G.tricks.push({ name: 'Exact change', coins: c }); ui.banner(`Exact change +${c}`, 'trick'); audio.coin(2); spray(q[0], q[1] + 0.5, q[2], 24, 6, ['#FFD21F', '#F7B955', '#3FA7E0', '#FFFFFF'], 0.1); }
   if (G.nick) { G.nick = false; G.log.add('bail'); const c = Math.round(120 * map.pay); G.tricks.push({ name: 'Last-second bail', coins: c }); ui.banner(`Last-second bail +${c}`, 'trick'); audio.coin(2); }

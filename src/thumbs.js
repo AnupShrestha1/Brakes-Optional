@@ -35,6 +35,7 @@ export function thumb(kind, def) {
     const tmp = new THREE.Scene(), w = new World(400);
     const P = spawnProp(tmp, w, def, 0, 0, 0, 0);
     updateProp(P, w, 0);
+    if (def.hang) for (const m of P.extra) tmp.remove(m);   // the hoist would leave the piano tiny
     for (const c of [...tmp.children]) holder.add(c);
   }
   holder.updateMatrixWorld(true);

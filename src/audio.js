@@ -103,6 +103,13 @@ export const audio = {
     const t = ctx.currentTime;
     tone(t, 180, 520, 0.25, 0.4, 'sine');
   },
+  // every key at once, and the frame groaning after
+  piano() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    noise(t, 0.12, 900, 0.5, 'bandpass');
+    for (const f of [65, 98, 131, 185, 233, 311, 415, 494]) { const g = f * (0.99 + Math.random() * 0.02); tone(t + Math.random() * 0.03, g, g * 0.995, 1.6, 0.075, 'triangle'); }
+  },
   // a drum full of Buckle: water, a motor winding up, and a rattle
   wash(sec) {
     if (!ctx) return;

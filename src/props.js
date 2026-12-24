@@ -52,7 +52,7 @@ export const PROPS = [
   { id: 'pins', name: 'Giant Pins', price: 2000, kind: 'pins', blurb: 'Bowling, but you are the ball.' },
   { id: 'tnt', name: 'TNT Crate', price: 3000, kind: 'tnt', h: [0.32, 0.32, 0.32], mass: 20, blurb: 'Handle with... no, just hit it.' },
   { id: 'ball', name: 'Wrecking Ball', price: 6000, kind: 'ball', blurb: 'Swinging since before you arrived.' },
-  { id: 'piano', name: 'Grand Piano', price: 8000, kind: 'box', h: [0.75, 0.5, 0.7], mass: 300, blurb: 'Plays one very loud chord.',
+  { id: 'piano', name: 'Grand Piano', price: 8000, kind: 'box', h: [0.75, 0.5, 0.7], mass: 300, hang: 6, blurb: 'Hangs by one rope. For now.',
     mesh(h) { const g = new THREE.Group(); const b = mesh(new THREE.BoxGeometry(1.5, 0.6, 1.4), M('#1A1A20')); b.position.y = 0.2; g.add(b); const k = mesh(new THREE.BoxGeometry(0.2, 0.06, 1.3), M('#F4F4F0')); k.position.set(0.72, 0.3, 0); g.add(k); for (const [x, z] of [[0.6, 0.6], [0.6, -0.6], [-0.6, 0]]) { const l = mesh(new THREE.BoxGeometry(0.1, 0.4, 0.1), M('#1A1A20')); l.position.set(x, -0.3, z); g.add(l); } return g; } },
   // scenery that maps place themselves (not sold, not removable)
   { id: 'car', name: 'Parked Car', price: 0, hidden: true, kind: 'box', h: [1.05, 0.42, 0.55], mass: 900, blurb: '', mesh: carMesh },
@@ -87,7 +87,15 @@ export function spawnProp(scene, world, def, x, y, z, yaw = 0, tilt = 0) {
   switch (def.kind) {
     case 'box': case 'tnt': {
       const m = def.kind === 'tnt' ? tntMesh(def.h) : def.mesh(def.h);
-      addBox(0, def.h[1], 0, def.h, def.mass, m);
+      addBox(0, def.h[1] + (def.hang || 0), 0, def.h, def.mass, m);
+      if (def.hang) {   // on a rope from a hoist, weightless until somebody comes by underneath
+        const B = P.boxes[0], top = def.hang + 2.6, steel = M('#E8B020'), bits = [];
+        P.hung = B.ids.map((i) => [i, world.w[i]]); for (const i of B.ids) world.w[i] = 0;
+        const put = (geo, mt, x, y, z) => { const o = mesh(geo, mt); o.position.set(...at(x, y, z)); o.quaternion.setFromRotationMatrix(mat4(R)); scene.add(o); bits.push(o); return o; };
+        put(new THREE.BoxGeometry(0.25, top, 0.25), steel, 0, top / 2, 2.2); put(new THREE.BoxGeometry(0.25, 0.25, 2.6), steel, 0, top, 1.05); put(new THREE.BoxGeometry(1.2, 0.12, 0.8), steel, 0, 0.06, 2.2);
+        P.rope = put(new THREE.CylinderGeometry(0.03, 0.03, 1.5, 5), M('#77777F'), 0, top - 0.8, 0);
+        P.statics.push(world.addStatic(at(0, top / 2, 2.2), [0.12, top / 2, 0.12], [...R])); P.extra = bits;
+      }
       break;
     }
     case 'stack': {
@@ -275,6 +283,23 @@ export function updateProp(P, world, dt, rider) {
   if (P.frozen && rider && dt > 0) {
     const dx = rider[0] - P.trigger[0], dz = rider[2] - P.trigger[2];
     if (Math.hypot(dx, dz) < 3.5) { for (const [i, w] of P.frozen) world.w[i] = w; P.frozen = null; }
+  }
+  if (P.hung && rider && dt > 0) {
+    // let go at the moment that lands it on the rider, with a bit of a swing to help
+    const c = P.boxes[0].c, l = P.seen, v = l ? [0, 1, 2].map((k) => (rider[k] - l[k]) / dt) : [0, 0, 0], drop = c[1] - rider[1] - 0.6; P.seen = [...rider];
+    if (drop > 1) {
+      const g = Math.abs(world.g) || 9.8, t = (Math.sqrt(144 + 2 * g * drop) - 12) / g, x = rider[0] + v[0] * t - c[0], z = rider[2] + v[2] * t - c[2], d = Math.hypot(x, z);
+      if (d < 2.2) {
+        const k = Math.min(1, 6 / (d / t || 1)) / t;
+        for (const [i, w] of P.hung) { world.w[i] = w; world.setVel(i, x * k, -12, z * k); }
+        P.hung = null; P.rope.visible = false; P.snap = true; P.lastV = [0, -12, 0];
+      }
+    }
+  }
+  if (P.lastV && P.def.hang && dt > 0) {
+    const v = world.boxVel(P.boxes[0], [0, 0, 0]);
+    if (Math.hypot(v[0] - P.lastV[0], v[1] - P.lastV[1], v[2] - P.lastV[2]) > 3) P.chord = true;
+    P.lastV = v;
   }
   if (P.tnt && !P.boom && P.boxes[0].alive && dt > 0) {
     const v = world.boxVel(P.boxes[0], [0, 0, 0]);

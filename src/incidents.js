@@ -19,7 +19,7 @@ export const INCIDENTS = [
   { id: 'vending', text: 'Assaulted a vending machine', pay: 1000, how: "Put a Vending Machine where you land." },
   { id: 'glove', text: 'Knocked out by a machine', pay: 1500, how: "Put a Boxing Glove in your own way." },
   { id: 'wash', text: 'Washed at the wrong temperature', pay: 1500, how: "Put a Washing Machine where you land." },
-  { id: 'piano', text: 'Played the piano, badly', pay: 1500, how: "Put a Grand Piano where you land." },
+  { id: 'piano', text: 'Played the piano, badly', pay: 1500, how: "Go under a Grand Piano. The rope won't hold." },
   { id: 'ball', text: 'Met a wrecking ball', pay: 1500, how: "Hang a Wrecking Ball in your own way." },
   { id: 'mug', text: 'Hurt by crockery', pay: 2000, how: "There are mugs on the counter in the Giant Kitchen." },
   { id: 'train', text: 'Lost by the airline', pay: 3000, how: "Get in the way of a baggage train at Baggage Claim." },
