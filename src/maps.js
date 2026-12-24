@@ -195,7 +195,7 @@ export const MAPS = [
   {
     id: 'bowl', name: 'Bowling Alley', price: 9500, pay: 2, blurb: 'One lane, ten pins, no ball. Guess who.',
     sky: ['#16323E', '#2F7F8C'], fog: ['#1F4E5A', 70, 220], ground: '#3A2A4A',
-    start: [-6, 27, 0], tilt: 0, focus: [38, 12, 0], view: [26, 30, 50],
+    cam: 1.15, from: [-6, 3.4, 0.8], start: [-6, 27, 0], tilt: 0, focus: [38, 12, 0], view: [26, 30, 50],
     statics: [
       S([-6.5, 13.5, 0], [13, 27, 9], '#2A5A66', { place: true }),
       ...LANE, ...LANE.flatMap((s) => [-1, 1].map((k) => { const a = s.r[2] * Math.PI / 180; return S([s.p[0] - Math.sin(a) * 0.5, s.p[1] + Math.cos(a) * 0.5, k * 4.85], [s.s[0], 1, 0.7], '#E0387A', { r: s.r, fr: 0.03, bounce: 0.4 }); })),   // bumpers up: beginners' night

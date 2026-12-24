@@ -7,7 +7,7 @@ export const INCIDENTS = [
   { id: 'cones', text: 'Injured by a traffic cone', pay: 300, how: "Put a Traffic Cone right where you land." },
   { id: 'nothing', text: 'Barely a scratch', pay: 300, how: "Finish with less than 200 damage. Go slowly and bail straight away. Rush Hour is best." },
   { id: 'gust', text: 'Blown along by the wind', pay: 300, how: "Come to rest too early and the wind may help." },
-  { id: 'strike', text: 'Mistaken for a bowling ball', pay: 400, how: "Put Giant Pins at the bottom of any map." },
+  { id: 'strike', text: 'Mistaken for a bowling ball', pay: 400, how: "Go to the Bowling Alley, or put Giant Pins at the bottom of any map." },
   { id: 'head', text: '3,000 damage to the head alone', pay: 600, how: "Fall a long way and land head first. The Skyscraper is good for it." },
   { id: 'bail', text: 'Jumped at the last second', pay: 600, how: "Bail in the last half second before the vehicle crashes." },
   { id: 'fly', text: 'In the air for five seconds', pay: 800, how: "The Moon Base has the least gravity." },
@@ -36,7 +36,7 @@ export function incidentOf(h, props, vehicleBody) {
     if (other.body === vehicleBody) return dmg > 30 ? 'ride' : null;
     const P = other.data, id = P && P.def.id;
     if (P && P.drive && (id === 'car' || id === 'van')) return 'car';
-    return { glass: 'window', cone: dmg > 1 && 'cones', pins: 'strike', bus: 'bus', piano: 'piano', vending: 'vending', mug: 'mug', can: 'mug', tug: 'train', board: 'floor' }[id] || null;
+    return { glass: 'window', cone: dmg > 1 && 'cones', pins: 'strike', bigpin: 'strike', bus: 'bus', piano: 'piano', vending: 'vending', mug: 'mug', can: 'mug', tug: 'train', board: 'floor' }[id] || null;
   }
   if (kind === 'sphere') return props.some((P) => P.ball === other) ? 'ball' : null;
   return kind === 'static' && other.sharp ? 'cactus' : null;
