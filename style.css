@@ -178,6 +178,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .tab:hover { background: #E3EAF2; } .tab.sel { background: var(--ink); color: #fff; }
 .cards { display: grid; }
 .card { display: grid; grid-template-columns: 88px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 7px 0; border-bottom: 1.5px solid var(--rule); }
+/* highlighter pen over the thing you came for */
+.card.look .ct > b { background: linear-gradient(transparent 12%, #FFE27D 12% 92%, transparent 92%); box-shadow: 5px 0 0 #FFE27D, -5px 0 0 #FFE27D; justify-self: start; }
 .card img { width: 88px; height: 62px; object-fit: contain; } .card img.mapchip { object-fit: cover; border: 2px solid var(--ink); }
 .card.up { grid-template-columns: minmax(0, 1fr) auto; padding: 12px 0; }
 .ct { display: grid; gap: 2px; } .ct b { font: 400 16px/1.15 var(--poster); } .ct small { font-size: 13px; font-weight: 500; line-height: 1.25; }

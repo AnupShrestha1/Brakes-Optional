@@ -80,7 +80,7 @@ export class UI {
     this.set(`
       <div class="top">
         <button class="btn sm" data-a="back">Menu</button>
-        <div class="mapsel">${ownedM.length > 1 ? '<button class="arrow" data-a="prevmap" aria-label="Previous map">‹</button>' : ''}<div><b>${esc(map.name)}</b><small>${daily ? (daily.friend ? 'Challenge from a friend' : 'Daily challenge') : `Best ${fmt(best)}`}</small></div>${ownedM.length > 1 ? '<button class="arrow" data-a="nextmap" aria-label="Next map">›</button>' : ''}</div>
+        <div class="mapsel">${ownedM.length > 1 ? '<button class="arrow" data-a="prevmap" aria-label="Previous map">‹</button>' : ''}<div><b>${esc(map.name)}</b><small>${daily ? (daily.friend ? 'Challenge from a friend' : 'Daily challenge') : best ? `Best ${fmt(best)}` : 'No crashes yet'}</small></div>${ownedM.length > 1 ? '<button class="arrow" data-a="nextmap" aria-label="Next map">›</button>' : ''}</div>
         ${this.wallet()}
         <button class="btn sm" data-a="shop">Shop</button>
       </div>
@@ -202,13 +202,13 @@ export class UI {
         <div class="payout"><div class="earn"><span>Payout</span><b>${COIN}<u data-n="${paid}">${fmt(paid)}</u></b>${split ? `<small>${split}</small>` : ''}</div>
           <div class="sign"><b class="${broken.armR ? 'x' : ''}">${broken.armR ? 'X' : 'Buckle'}</b><span>Signature</span></div></div>
         <div class="btns"><button class="btn big go" data-a="retry">Again <kbd>R</kbd></button>${r.replay ? '<button class="btn" data-a="replay">Replay</button>' : ''}<button class="btn" data-a="setup">${r.daily && r.daily.friend ? 'Back' : 'Edit setup'}</button>${r.daily && r.daily.friend ? '<button class="btn" data-a="home">My own game</button>' : '<button class="btn" data-a="shop">Shop</button>'}${this.cbs.canChallenge() && r.total >= 100 && this.cbs.save.stats.runs > 3 ? '<button class="btn" data-a="dare">Challenge a friend</button>' : ''}</div>
-        <div class="foot">${r.next ? `<span class="next">${r.wallet >= r.next.price ? `You can afford the <b>${esc(r.next.name)}</b>` : `<b>${esc(r.next.name)}</b> in ${COIN}${fmt(r.next.price - r.wallet)}`}</span>` : '<span class="next">You own every map, ride and prop</span>'}${this.wallet()}</div></div>
+        <div class="foot">${r.next ? r.wallet >= r.next.price ? `<button class="link next" data-a="next">You can afford the ${esc(r.next.name)}</button>` : `<span class="next"><b>${esc(r.next.name)}</b> in ${COIN}${fmt(r.next.price - r.wallet)}</span>` : '<span class="next">You own every map, ride and prop</span>'}${this.wallet()}</div></div>
       </div>`, 'screen results-screen');
     // the canvas itself goes on the form: making a picture file of it held everything up for a tenth of a second
     if (r.photo) { r.photo.setAttribute('role', 'img'); r.photo.setAttribute('aria-label', 'Buckle at the moment of the worst hit'); this.el.querySelector('.photo').prepend(r.photo); }
     this.countUp(this.el.querySelector('.earn u'), paid);
     this.bind({ keep: async (b) => { b.textContent = (await this.cbs.keepClaim()) || 'Save this claim'; }, home: () => this.cbs.menu(), dare: async (b) => { const t = await this.cbs.challenge(); if (t) { b.textContent = t; setTimeout(() => { b.textContent = 'Challenge a friend'; }, 2200); } },
-      retry: () => this.cbs.retry(), setup: () => this.cbs.setup(), replay: () => this.cbs.replay(), shop: () => this.showShop(r.next && r.wallet >= r.next.price ? r.next.kind : 'vehicles', 'setup') });
+      retry: () => this.cbs.retry(), setup: () => this.cbs.setup(), replay: () => this.cbs.replay(), shop: () => this.showShop(r.next && r.wallet >= r.next.price ? r.next.kind : 'vehicles', 'setup'), next: () => this.showShop(r.next.kind, 'setup', r.next.name) });
   }
 
   countUp(el, n) {
@@ -218,7 +218,8 @@ export class UI {
   }
 
   // shop: tabs for maps, vehicles, props and upgrades; back returns to where you came from
-  showShop(tab = 'maps', from = 'menu') {
+  // look: the name of something to scroll to and point out
+  showShop(tab = 'maps', from = 'menu', look = '') {
     const { save, MAPS, VEHICLES, PROPS, OUTFITS, UPGRADES } = this.cbs;
     const tabs = [['maps', 'Maps'], ['vehicles', 'Vehicles'], ['props', 'Props'], ['outfits', 'Outfits'], ['upgrades', 'Upgrades']];
     let cards = '';
@@ -234,7 +235,7 @@ export class UI {
       const list = { maps: MAPS, vehicles: VEHICLES, props: PROPS.filter((p) => !p.hidden).sort((a, b) => a.price - b.price), outfits: OUTFITS }[tab], kind = tab.slice(0, -1);
       cards = list.map((it) => {
         const own = save.own[tab].includes(it.id);
-        return `<div class="card ${own ? 'got' : ''}">${kind !== 'map' ? `<img alt="" src="${thumb(kind, it)}">` : `<img class="mapchip" alt="" src="${this.cbs.mapThumb(it)}">`}
+        return `<div class="card ${own ? 'got' : ''} ${it.name === look ? 'look' : ''}">${kind !== 'map' ? `<img alt="" src="${thumb(kind, it)}">` : `<img class="mapchip" alt="" src="${this.cbs.mapThumb(it)}">`}
           <div class="ct"><b>${esc(it.name)}</b><small>${esc(it.blurb)}</small>${it.pay > 1 ? `<small class="paytag">Pays ×${it.pay} coins</small>` : ''}</div>
           ${own && kind === 'outfit' && save.outfit !== it.id ? `<button class="btn" data-w="${it.id}">Wear</button>` : own ? `<span class="stamp blue">${kind === 'outfit' ? 'Wearing' : 'Owned'}</span>` : `<button class="btn buy ${save.coins < it.price ? 'poor' : ''}" data-b="${it.id}">${COIN}${fmt(it.price)}</button>`}</div>`;
       }).join('');
@@ -250,6 +251,7 @@ export class UI {
     this.el.querySelectorAll('[data-b]').forEach((b) => (b.onclick = () => { if (this.cbs.buy(tab, b.dataset.b)) { if (tab === 'outfits') this.cbs.wear(b.dataset.b); this.showShop(tab, from); } else this.nope(b); }));
     this.el.querySelectorAll('[data-w]').forEach((b) => (b.onclick = () => { this.cbs.audio.click(); this.cbs.wear(b.dataset.w); this.showShop(tab, from); }));
     this.el.querySelectorAll('[data-u]').forEach((b) => (b.onclick = () => { if (this.cbs.buyUpgrade(b.dataset.u)) this.showShop(tab, from); else this.nope(b); }));
+    this.el.querySelector('.card.look')?.scrollIntoView({ block: 'center' });
     this.bind({ back: () => (from === 'setup' ? this.cbs.setup() : this.showMenu()) });
   }
   nope(b) { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); }
