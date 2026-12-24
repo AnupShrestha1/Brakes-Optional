@@ -15,6 +15,7 @@ import { collect } from './milestones.js';
 import { pack, fromAddress } from './challenge.js';
 import { dailyFor, dailyPay, dayKey, streak } from './daily.js';
 import { sceneThumb, thumb } from './thumbs.js';
+import { swarm, sting, drawBees, BEES_FOR } from './bees.js';
 import { audio } from './audio.js';
 import { OUTFITS, outfitById } from './outfits.js';
 import { UI } from './ui.js';
@@ -437,7 +438,7 @@ function mulberry(a) { return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = 
 // ---------- a run: world, props, vehicle, rider ----------
 const rider = new Rider(scene); rider.setOutfit(outfitById(save.outfit));
 let world = null, vehicle = null, props = [], map = null;
-const G = { state: 'menu', t: 0, slow: 0, timeScale: 1, still: 0, hits: [], frameHits: [], best: 0, shake: 0, booms: [], runs: 0 };
+const G = { state: 'menu', t: 0, slow: 0, timeScale: 1, still: 0, hits: [], frameHits: [], best: 0, shake: 0, booms: [], runs: 0, tip: [], pins: 0, bees: [] };
 
 function buildWorld() {
   map = mapById(mapNow());
@@ -445,7 +446,7 @@ function buildWorld() {
   if (vehicle) { scraps.restore(); vehicle.dispose(scene); }
   for (const P of props) removeProp(scene, P);
   for (const b of G.booms) discard(scene, b.fire);
-  G.booms = []; G.pendingBoom = null; G.tnt = 0; clearDebris(); IP.ok = false;
+  G.booms = []; G.pendingBoom = null; G.tnt = 0; G.bees = []; clearDebris(); IP.ok = false;
   world = new World(); if (map.g) world.g = map.g;
   // the ground goes on far beyond the map, so nobody steers off the edge of the world
   world.addStatic([40, -5.05 - (map.deep || 0), 0], [500, 5, 500], rot(0, 0, 0), { fr: 0.6 });
@@ -498,6 +499,11 @@ function onHit(i, sp, kind, other) {
   // knock a TNT crate hard enough and it goes off (after this substep)
   if (kind === 'box' && other.data && other.data.tnt && sp > 3.5 && G.state === 'run') G.pendingBoom = other.data;
   if (world.body[i] >= 100 && sp > 5 && G.state === 'run') { const P = props.find((q) => q.tnt && q.boxes[0].ids.includes(i)); if (P) G.pendingBoom = P; }
+  // a beehive only needs a nudge
+  if (sp > 3 && G.state === 'run') {
+    const P = kind === 'box' && other.data && other.data.def.bees ? other.data : world.body[i] >= 100 ? props.find((q) => q.def.bees && q.boxes[0].ids.includes(i)) : null;
+    if (P && !P.cross) { P.cross = true; G.bees.push(swarm(G.t, P.boxes[0].c)); audio.bees(BEES_FOR); G.log.add('bees'); ui.banner('Bees!', 'trick'); }
+  }
   // a vending machine pays out once when something hits it properly
   if (sp > 5 && G.state === 'run') { const P = kind === 'box' && other.data && other.data.def.id === 'vending' ? other.data : world.body[i] >= 100 ? props.find((q) => q.def.id === 'vending' && q.boxes[0].ids.includes(i)) : null; if (P && !P.paid) { P.paid = true; G.snack = P; } }
   // jumped off with the ride about to smash: that's the way to do it
@@ -525,7 +531,7 @@ function launch() {
     for (const i of rider.ids) world.setVel(i, Math.cos(a) * v, Math.sin(a) * v, 0);
     G.shake = 0.8; audio.boom();
   } else for (const i of [...vehicle.ids, ...rider.ids]) world.setVel(i, vx, vy, 0);
-  G.pins = 0; G.tip = []; G.bailAt = -9; G.fell = -9; G.zapAt = -9; G.nick = false; G.snack = null; G.photo = G.say = false;
+  G.pins = 0; G.tip = []; G.bees = []; G.bailAt = -9; G.fell = -9; G.zapAt = -9; G.nick = false; G.snack = null; G.photo = G.say = false;
   for (const P of props) if (P.drive) { P.drive.z = P.drive.z0; P.drive.honk = -9; }   // every run meets the same traffic
   G.gasAt = undefined; G.gasShown = false;
   G.state = 'run'; G.juice = STEER_TIME; G.air = 0; G.spin = 0; G.ang = null; G.tricks = []; G.maxAir = 0; G.maxFlips = 0; G.airSum = 0; G.flipSum = 0; G.top = 0; G.bump = null; G.bumpT = 0; G.gusts = 0; G.waited = 0; G.log = new Set(); drag.x = drag.y = 0; G.eject = false; G.vPrev = null; REC.frames = []; G.t = 0; G.still = 0; G.idle = 0; G.hitAt = 0; G.slowAt = -9; G.hits = []; G.best = 0; G.slow = 0; G.timeScale = 1; G.lift = 0; G.camPos = null; G.camV = null;
@@ -613,6 +619,8 @@ function runOver(dt) {
   G.idle = m < (vehicle.attached ? 1 : 2.5) ? G.idle + dt : 0;
   // lying in the road with something coming: wait for it
   if (G.still > 0.4 || G.idle > 1) { const p = rider.id.pelvis; for (const P of props) { const d = P.drive; if (!d) continue; const gap = (world.z[p] - d.z) * Math.sign(d.v); if (gap > 0 && gap < 32 && G.waited < 3 && Math.abs(world.x[p] - P.x) < P.def.h[2] + 0.35 && Math.abs(world.y[p] - P.y) < 2) { G.waited += dt; G.still = Math.min(G.still, 0.4); G.idle = Math.min(G.idle, 1); } } }
+  // still being chased
+  if (G.bees.some((s) => G.t < s.end)) G.still = G.idle = 0;
   // nothing much happened: a gust picks everyone up and sends them on, twice at most
   if (G.t > 1.5 && G.t < 14 && G.gusts < 2 && rider.total < 800 && (G.still > 0.25 || G.idle > 0.6 || (G.t > 7 && m < 3 && vehicle.attached && !G.gusts))) {
     G.gusts++; G.still = G.idle = 0; G.vPrev = null;
@@ -675,6 +683,7 @@ function frame() {
   for (const P of props) if (P.drum) P.drum.rotation.x += dt * (P.on >= 0 ? 11 : 0.8);
   for (const P of props) if (P.punches) stretch(P, G.state === 'replay' ? G.rt : G.state === 'run' || G.state === 'results' ? G.t : -1);
   updateBooms(dt);
+  { const c = rider.id.chest; drawBees(scene, G.bees, G.state === 'replay' ? G.rt : G.t, [world.x[c], world.y[c], world.z[c]], performance.now() / 1000); }
   updateDebris(G.state === 'run' ? dt * G.timeScale : G.state === 'replay' ? dt * 0.5 : dt);
   if (G.state !== 'menu') scraps.updateScraps(G.state === 'run' ? dt * G.timeScale : G.state === 'replay' ? dt * 0.5 : dt, world);
   updateCamera(dt);
@@ -834,6 +843,7 @@ function simStep(step) {
   for (const P of props) { if (P.snap) { P.snap = false; P.snapAt = G.t; audio.whoosh(); } if (P.chord) { P.chord = false; if (G.t - (P.rang || -9) > 0.35) { P.rang = G.t; audio.piano(); } } }
   G.t += step;
   countPins();
+  for (const s of G.bees) if (sting(s, G.t)) stung(s);
   if (G.snack) { const c = Math.round(50 * map.pay), q = G.snack.boxes[0].c; G.snack = null; G.tricks.push({ name: 'Exact change', coins: c }); ui.banner(`Exact change +${c}`, 'trick'); audio.coin(2); spray(q[0], q[1] + 0.5, q[2], 24, 6, ['#FFD21F', '#F7B955', '#3FA7E0', '#FFFFFF'], 0.1); }
   if (G.nick) { G.nick = false; G.log.add('bail'); const c = Math.round(120 * map.pay); G.tricks.push({ name: 'Last-second bail', coins: c }); ui.banner(`Last-second bail +${c}`, 'trick'); audio.coin(2); }
   processHits();
@@ -978,6 +988,12 @@ function zones(step) {
 // the washing machine: swallows Buckle, turns the lot over a few times, and spits it out of the back
 const TUMBLE = ['chest', 'knL', 'haR', 'head', 'ftR', 'elL', 'knR', 'haL'];
 // the electric fence: holds Buckle at the wires, twitching, then throws them over the other side
+// one sting: a small hit somewhere new each time, and a flinch
+function stung(s) {
+  const i = rider.id[TUMBLE[s.n % TUMBLE.length]], h = rider.hit(i, 8.5, G.t);
+  if (h) G.frameHits.push({ ...h, i, kind: 'sting', other: null });
+  world.addVel(i, Math.sin(s.n * 12.9) * 3, 3, Math.sin(s.n * 7.1) * 3);
+}
 function zap(P, p, step) {
   const { R, o } = P.zone, v = [0, 0, 0], w = world;
   if (P.on === undefined || P.on < 0) {

@@ -38,6 +38,15 @@ export const PROPS = [
   { id: 'spring', name: 'Big Spring', price: 2200, kind: 'zone', size: [1.6, 0.3, 1.6], reach: 0.9, push: [2, 13, 0], once: true, blurb: 'Straight up. The rest is gravity.' },
   { id: 'fan', name: 'Wind Machine', price: 3500, kind: 'zone', size: [1, 3, 3], reach: 0, far: 8, blow: [30, 9, 0], solid: true, blurb: 'Blows Buckle along. Aim it with Turn.' },
   { id: 'cactus', name: 'Cactus', price: 4500, kind: 'static', size: [0.5, 2.4, 0.5], sharp: 1.8, blurb: 'Every hit counts for nearly double.' },
+  { id: 'hive', name: 'Beehive', price: 5500, kind: 'box', h: [0.36, 0.62, 0.36], mass: 40, bees: true, blurb: 'Knock it over and they follow Buckle home.',
+    mesh() {
+      const g = new THREE.Group(), gold = M('#E0A63A'), deep = M('#B97F22'), wood = M('#8A5A2E'), put = (geo, m, x, y, z) => { const q = mesh(geo, m); q.position.set(x, y, z); g.add(q); };
+      put(new THREE.BoxGeometry(0.78, 0.06, 0.78), wood, 0, -0.34, 0);
+      for (const x of [-0.3, 0.3]) for (const z of [-0.3, 0.3]) put(new THREE.BoxGeometry(0.07, 0.28, 0.07), wood, x, -0.48, z);
+      [[0.33, 0.2], [0.37, 0.2], [0.35, 0.2], [0.29, 0.18], [0.19, 0.14], [0.08, 0.08]].reduce((y, [r, h], k) => { put(new THREE.CylinderGeometry(r * 0.93, r, h, 12), k % 2 ? deep : gold, 0, y + h / 2, 0); return y + h; }, -0.31);
+      put(new THREE.CylinderGeometry(0.09, 0.09, 0.04, 10), M('#1B2333'), -0.35, -0.16, 0); g.children[g.children.length - 1].rotation.z = Math.PI / 2;
+      return g;
+    } },
   { id: 'glove', name: 'Boxing Glove', price: 7000, kind: 'zone', size: [1, 1.9, 1.1], reach: 0, punch: [-17, 8, 0], range: 2.9, solid: true, blurb: 'Knows what you did. Aim it with Turn.' },
   { id: 'vending', name: 'Vending Machine', price: 5000, kind: 'box', h: [0.42, 0.95, 0.5], mass: 320, blurb: 'Hit it hard enough and it pays you.',
     mesh(h) {

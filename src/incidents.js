@@ -18,6 +18,7 @@ export const INCIDENTS = [
   { id: 'cactus', text: 'Lost a fight with a cactus', pay: 1000, how: "Put a Cactus where you land, or find the ones on the Broken Coaster." },
   { id: 'vending', text: 'Assaulted a vending machine', pay: 1000, how: "Put a Vending Machine where you land." },
   { id: 'glove', text: 'Knocked out by a machine', pay: 1500, how: "Put a Boxing Glove in your own way." },
+  { id: 'bees', text: 'Pursued by bees', pay: 1000, how: "Knock over a Beehive." },
   { id: 'zap', text: 'Connected to the mains', pay: 1200, how: "Put an Electric Fence where you land." },
   { id: 'wash', text: 'Washed at the wrong temperature', pay: 1500, how: "Put a Washing Machine where you land." },
   { id: 'piano', text: 'Played the piano, badly', pay: 1500, how: "Go under a Grand Piano. The rope won't hold." },

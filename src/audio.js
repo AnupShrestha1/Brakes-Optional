@@ -124,6 +124,11 @@ export const audio = {
     const t = ctx.currentTime;
     for (let k = 0; k < 6; k++) { tone(t + k * sec / 6, 110, 95, sec / 8, 0.2, 'sawtooth'); noise(t + k * sec / 6, sec / 9, 5200, 0.25, 'highpass'); }
   },
+  bees(sec) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    for (let k = 0; k < sec * 9; k++) { const f = 190 + Math.random() * 90, v = 0.07 * Math.min(1, k / 4 + 0.3) * Math.min(1, (sec * 9 - k) / 6); tone(t + k / 9, f, f * (0.85 + Math.random() * 0.4), 0.2, v, 'sawtooth'); }
+  },
   wash(sec) {
     if (!ctx) return;
     const t = ctx.currentTime;
