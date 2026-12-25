@@ -104,6 +104,9 @@ function resize() {
   camera.fov = w < h ? 70 : 55; camera.updateProjectionMatrix();
 }
 window.addEventListener('resize', resize); resize();
+// a phone turned on its side needs a fresh view of the map (a browser bar sliding away doesn't)
+let wide = window.innerWidth;
+window.addEventListener('resize', () => { if (window.innerWidth === wide) return; wide = window.innerWidth; if (G.state === 'setup') resetOrbit(); });
 
 // ---------- the map: static meshes and scenery ----------
 let mapGroup = null, placeMeshes = [], staticMeshes = [];
