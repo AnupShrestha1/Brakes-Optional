@@ -37,7 +37,7 @@ function bodySvg(dmg, broken) {
     <g transform="translate(60.4 11) scale(.8)">${MARK}</g><path d="M57 37h26" stroke="#1B2333" stroke-width="5" stroke-linecap="round"/></svg>`;
 }
 // pictures for the upgrades, which have no model to photograph
-const upArt = (k, v, crate) => k === 'power' ? `<div class="face">${dialSvg(v)}</div>` : k === 'slots' ? `<img class="c1" alt="" src="${crate}"><img class="c2" alt="" src="${crate}"><img class="c3" alt="" src="${crate}">` : `<b class="times">${COIN}×${v}</b>`;
+const upArt = (k, v, crate) => k === 'power' ? `<div class="face">${dialSvg(v)}</div>` : k === 'bags' ? '<svg class="bagart" viewBox="0 0 120 100" aria-hidden="true"><g fill="#F7FAFC" stroke="#1B2333" stroke-width="4"><circle cx="37" cy="54" r="25"/><circle cx="83" cy="54" r="25"/><circle cx="60" cy="68" r="27"/><circle cx="60" cy="34" r="22" fill="#F28A2E"/></g><g transform="translate(48 22)">' + MARK + '</g></svg>' : k === 'slots' ? `<img class="c1" alt="" src="${crate}"><img class="c2" alt="" src="${crate}"><img class="c3" alt="" src="${crate}">` : `<b class="times">${COIN}×${v}</b>`;
 const LOGO = `<h1 class="logo" aria-label="Brakes Optional"><i class="screw"></i><i class="screw"></i><i class="screw"></i><i class="screw"></i><span>Brakes<i class="tick"></i></span><span><svg viewBox="0 0 24 24" aria-hidden="true">${MARK}</svg>ptional</span><em>no thanks</em></h1>`;
 
 const icon = (d) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
@@ -167,17 +167,21 @@ export class UI {
 
   showRun() {
     this.set(`<div class="dmg"><small>Damage</small>${odometer(0)}</div><div class="hurt">${bodySvg({ head: 0, torso: 0, armL: 0, armR: 0, legL: 0, legR: 0 }, {})}</div><div class="runbtns"><button class="btn sm" data-a="retry">${IC.again}Again</button><button class="btn sm" data-a="skip">Skip</button></div><div class="banners"></div>
-      <button class="bail" data-a="bail"><b>Bail!</b><kbd>Space</kbd></button>${this.cbs.save.stats.runs < 3 ? `<p class="scribble tip">${matchMedia('(pointer: coarse)').matches ? 'Drag' : 'Arrow keys'} to turn. Jump off just before it hits!</p>` : ''}
+      <button class="bail" data-a="bail"><b>Bail!</b><span class="left"></span><kbd>Space</kbd></button>${this.cbs.save.stats.runs < 3 ? `<p class="scribble tip">${matchMedia('(pointer: coarse)').matches ? 'Drag' : 'Arrow keys'} to turn. Jump off just before it hits!</p>` : ''}
       <div class="steer" hidden><span>${matchMedia('(pointer: coarse)').matches ? 'Drag to steer' : 'Steer: arrow keys or drag'}</span><div class="bar"><i></i></div></div>`, 'screen run-screen');
     this.dmgEl = $('.dmg .odo', this.el);
+    this.mode = 'Bail!'; this.bags = 0;
     this.bailEl = $('.bail', this.el); this.steerEl = $('.steer', this.el);
     this.bind({ skip: () => this.cbs.skip(), retry: () => this.cbs.retry(), bail: () => this.cbs.bail() });
   }
-  // Bail while riding; once off, how much steering is left
-  setControls(riding, left) {
+  // Bail while riding; once off, the airbags and how much steering is left
+  setControls(riding, left, bags = 0) {
     if (!this.bailEl) return;
     const tip = $('.tip', this.el); if (tip) tip.hidden = !riding;
-    this.bailEl.hidden = !riding; this.steerEl.hidden = riding || left <= 0;
+    const mode = riding ? 'Bail!' : bags ? 'Airbag!' : '';
+    if (mode !== this.mode) { this.mode = mode; this.bailEl.hidden = !mode; this.bailEl.classList.toggle('bag', mode === 'Airbag!'); if (mode) $('b', this.bailEl).textContent = mode; }
+    if (bags !== this.bags) { this.bags = bags; $('.left', this.bailEl).innerHTML = bags > 1 ? '<i></i>'.repeat(bags) : ''; }
+    this.steerEl.hidden = riding || left <= 0;
     $('i', this.steerEl).style.width = `${(left * 100).toFixed(0)}%`;
   }
   showReplay() {
@@ -203,6 +207,13 @@ export class UI {
     el.innerHTML = `<b>+${fmt(v)}</b>${big ? `<small>${esc(part)}</small>` : ''}`;
     this.layer.appendChild(el);
     this.pops.push({ el, pos: pos.clone(), sum: v, part, top: add ? Math.max(last.top, v - last.sum) : v, t: add ? 0.1 : 0, dx: (Math.random() - 0.5) * 40 });
+  }
+  // hits that keep coming: the count, and a fuse burning down to when it's over
+  chain(n, gap) {
+    let c = $('.chain', this.el);
+    if (!c) { const d = $('.dmg', this.el); if (!d) return; c = document.createElement('div'); d.after(c); }
+    c.className = 'chain' + (n >= 10 ? ' hot' : ''); c.innerHTML = `<b>${n}</b> hits<i style="animation-duration:${gap}s"></i>`;
+    clearTimeout(this.chainT); this.chainT = setTimeout(() => c.remove(), gap * 1000 + 250);
   }
   // the insurer's view of a really big hit, stamped across the claim
   verdict(v, part) {
@@ -246,12 +257,12 @@ export class UI {
         <div class="total"><b>${fmt(r.total)}</b><span>total damage</span></div>
         <div class="injuries">${bodySvg(dmg, broken)}
           <div class="parts">${r.parts.map((p) => `<div class="part ${p.broken ? 'broken' : ''}"><span>${esc(p.name)}</span><i>${p.broken ? 'broken' : ''}</i><b>${fmt(p.dmg)}</b><u><s style="width:${Math.min(100, p.dmg / Math.max(900, ...r.parts.map((q) => q.dmg)) * 100).toFixed(0)}%;background:${hurt(Math.max(p.dmg, 300))}"></s></u></div>`).join('')}</div>
-        </div></div>
+        </div>${r.licence ? this.licenceStrip(r.licence) : ''}</div>
         <div class="half"><div class="proof">${r.photo ? `<button class="photo" data-a="replay" aria-label="Replay"><span>Exhibit A</span></button>` : ''}<div class="told"><div class="facts"><span>Biggest hit <b>${fmt(r.best)}</b></span>${r.daily ? '' : `<span>Map best <b>${fmt(Math.max(r.total, r.prevBest))}</b></span>`}${r.tricks.length ? `<span>${r.tricks.length > 1 ? `${r.tricks.length} tricks` : esc(r.tricks[0].name)} <b>+${fmt(r.tricks.reduce((a, t) => a + t.coins, 0))}</b></span>` : ''}</div>
         ${r.photo ? '<button class="link" data-a="keep">Save this claim</button>' : ''}</div></div>
         ${r.near ? `<p class="near"><span>${r.near.k > 0.8 ? 'So close' : 'Next goal'}</span><b>${esc(r.near.text)}</b><i>got ${r.near.got}</i><u><s style="width:${Math.min(100, r.near.k * 100).toFixed(0)}%"></s></u></p>` : ''}
         ${r.goals.length ? `<div class="newgoals">${r.goals.map((g) => `<div class="goal done"><i class="tick"></i>${esc(g.text)} <b>${COIN}+${fmt(g.pay)}</b></div>`).join('')}</div>` : ''}
-        <div class="payout"><div class="earn"><span>Payout</span><b>${COIN}<u data-n="${paid}">${fmt(paid)}</u></b>${split ? `<small>${split}</small>` : ''}</div>
+        <div class="payout"><div class="earn"><span>Payout</span><b>${COIN}<u class="${paid > 99999 ? 'long' : ''}">${fmt(paid)}</u></b>${split ? `<small>${split}</small>` : ''}</div>
           <div class="sign"><b class="${broken.armR ? 'x' : ''}">${broken.armR ? 'X' : 'Buckle'}</b><span>Signature</span></div></div>
         <div class="btns"><button class="btn big go" data-a="retry">${IC.again}Again <kbd>R</kbd></button>${r.replay ? `<button class="btn" data-a="replay">${IC.replay}Replay</button>` : ''}<button class="btn" data-a="setup">${IC.setup}${r.daily && r.daily.friend ? 'Back' : 'Edit setup'}</button>${r.daily && r.daily.friend ? '<button class="btn" data-a="home">My own game</button>' : `<button class="btn" data-a="shop">${IC.shop}Shop</button>`}${this.cbs.canChallenge() && r.total >= 100 && this.cbs.save.stats.runs > 3 ? `<button class="btn" data-a="dare">${IC.dare}<span>Challenge a friend</span></button>` : ''}</div>
         <div class="foot">${r.next ? r.wallet >= r.next.price ? `<button class="link next" data-a="next">You can afford the ${esc(r.next.name)}</button>` : `<span class="next"><b>${esc(r.next.name)}</b> in ${COIN}${fmt(r.next.price - r.wallet)}</span>` : '<span class="next">You own every map, ride and prop</span>'}${this.wallet()}</div></div>
@@ -263,9 +274,15 @@ export class UI {
       retry: () => this.cbs.retry(), setup: () => this.cbs.setup(), replay: () => this.cbs.replay(), shop: () => this.showShop(r.next && r.wallet >= r.next.price ? r.next.kind : 'vehicles', 'setup'), next: () => this.showShop(r.next.kind, 'setup', r.next.name) });
   }
 
+  // the licence on the claim: this run's damage added on, and the promotion if there was one
+  licenceStrip({ was, now, before, damage, up, seen }) {
+    const pct = (d) => Math.max(0, Math.min(100, (d - now.from) / (now.to - now.from) * 100)).toFixed(1), fresh = up && !seen;
+    return `<div class="lic ${fresh ? 'up' : ''}"><span class="n">${now.n}</span><div><b>${esc(now.name)}</b><u><s style="--a:${seen ? pct(damage) : was.n < now.n ? 0 : pct(before)}%;width:${pct(damage)}%"></s></u>
+      <small>${fresh ? `Licence upgraded${up.items.length ? `. Yours to keep: ${esc(up.items.join(', '))}` : `, +${fmt(up.pay)} coins`}` : `${fmt(now.to - damage)} damage to the next licence`}</small></div></div>`;
+  }
   countUp(el, n) {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const t0 = performance.now(), go = () => { const k = Math.min(1, (performance.now() - t0) / 700); el.textContent = fmt(Math.round(n * (1 - (1 - k) ** 3))); if (k < 1 && el.isConnected) requestAnimationFrame(go); };
+    const t0 = performance.now(), go = () => { const k = Math.max(0, Math.min(1, (performance.now() - t0) / 700)); el.textContent = fmt(Math.round(n * (1 - (1 - k) ** 3))); if (k < 1 && el.isConnected) requestAnimationFrame(go); };
     go();
   }
 
@@ -290,7 +307,7 @@ export class UI {
         const worn = kind === 'outfit' && save.outfit === it.id;
         return `<div class="card ${kind} ${own ? 'got' : ''} ${worn ? 'worn' : ''} ${it.name === look ? 'look' : ''}"><div class="pic"><img alt="" src="${kind === 'map' ? this.cbs.mapThumb(it) : thumb(kind, it)}">${it.pay > 1 ? `<span class="pays">Pays ×${it.pay}</span>` : ''}</div>
           <div class="ct"><b>${esc(it.name)}</b><small>${esc(it.blurb)}</small></div>
-          ${own && kind === 'outfit' && !worn ? `<button class="btn" data-w="${it.id}">Wear</button>` : own ? `<span class="have">${worn ? 'Wearing' : 'Owned'}</span>` : `<button class="btn buy ${save.coins < it.price ? 'poor' : ''}" data-b="${it.id}">${COIN}${fmt(it.price)}</button>`}</div>`;
+          ${own && kind === 'outfit' && !worn ? `<button class="btn" data-w="${it.id}">Wear</button>` : own ? `<span class="have">${worn ? 'Wearing' : 'Owned'}</span>` : it.rank ? `<span class="have need">Licence rank ${it.rank}</span>` : `<button class="btn buy ${save.coins < it.price ? 'poor' : ''}" data-b="${it.id}">${COIN}${fmt(it.price)}</button>`}</div>`;
       }).join('');
     }
     this.set(`
@@ -309,13 +326,15 @@ export class UI {
   nope(b) { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); }
 
   showStats() {
-    const { save } = this.cbs, s = save.stats, c = career(save);
+    const { save } = this.cbs, s = save.stats, c = career(save), L = this.cbs.licence();
     const rows = [['crashes', s.runs], ['total damage', s.damage], ['coins earned', s.coins]];
     const miles = MILESTONES.map((m) => {
       const k = save.miles[m.id] || 0, full = k >= m.steps.length, to = m.steps[Math.min(k, m.steps.length - 1)], got = Math.min(c[m.id], to);
       return `<div class="mile ${full ? 'full' : ''}"><i class="ring" style="--k:${full ? 100 : Math.round(got / to * 100)}"><b>${k}</b><span>of ${m.steps.length}</span></i><div><b>${esc(m.name)}</b><small>${full ? `${fmt(c[m.id])} ${m.text}` : `${fmt(c[m.id])} of ${fmt(to)} ${m.text}`}</small>${full ? '' : `<em>${COIN}${fmt(m.pays[k])}</em>`}</div></div>`;
     }).join('');
     this.set(`<div class="board"><i class="clip"></i><div class="stats sheet gold"><div class="shead"><button class="btn sq" data-a="back" aria-label="Back" title="Back">${IC.back}</button><h2>Claims history</h2></div>
+      <div class="licence"><img alt="Buckle" src="${thumb('outfit', this.cbs.OUTFITS.find((o) => o.id === save.outfit))}"><div><span class="lt">Driving licence</span><b>${esc(L.name)}</b><u><s style="width:${((L.damage - L.from) / (L.to - L.from) * 100).toFixed(1)}%"></s></u>
+        <small>${fmt(L.to - L.damage)} damage to rank ${L.n + 1}: ${COIN}${fmt(L.prize.pay)}${L.prize.outfit ? ` and the ${esc(L.prize.outfit.name)} outfit` : L.prize.gift ? ' and a free prop' : ''}</small></div><i class="n">${L.n}</i></div>
       <div class="career">${rows.map(([k, v]) => `<div class="srow">${odometer(v, 5)}<span>${k}</span></div>`).join('')}</div>
       <div class="miles">${miles}</div>
       <div class="loghead"><h3>Incident log</h3><span>${save.log.length} of ${INCIDENTS.length}</span></div>

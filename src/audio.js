@@ -111,6 +111,12 @@ export const audio = {
     const t = ctx.currentTime;
     tone(t, 180, 520, 0.25, 0.4, 'sine');
   },
+  // an airbag: a bang, a rush of gas and a bounce
+  airbag() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    noise(t, 0.09, 1800, 1, 'lowpass'); noise(t + 0.03, 0.5, 900, 0.5, 'bandpass', 3200); tone(t, 120, 420, 0.3, 0.6, 'sine');
+  },
   // every key at once, and the frame groaning after
   piano() {
     if (!ctx) return;

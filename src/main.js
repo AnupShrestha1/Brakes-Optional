@@ -16,6 +16,8 @@ import { pack, fromAddress } from './challenge.js';
 import { dailyFor, dailyPay, dayKey, streak } from './daily.js';
 import { sceneThumb, thumb } from './thumbs.js';
 import { swarm, sting, drawBees, BEES_FOR } from './bees.js';
+import { RANKS, rankAt, prizeAt, promote } from './licence.js';
+import { drawBag, KICK, SHOVE, LOCK } from './airbag.js';
 import { lay, pickUp, taken, drawTrail } from './trail.js';
 import { audio } from './audio.js';
 import { OUTFITS, outfitById } from './outfits.js';
@@ -32,6 +34,7 @@ const SAVE_KEY = TEST ? 'brakes-crash-test' : 'brakes-crash-v1';
 const UPGRADES = {
   power: { name: 'Launch Power', levels: [40, 60, 80, 110, 150], prices: [0, 500, 1800, 5000, 12000], unit: 'km/h', blurb: 'How fast you can send it' },
   slots: { name: 'Prop Slots', levels: [4, 6, 9, 13, 18], prices: [0, 400, 1500, 4000, 10000], unit: 'props', blurb: 'How many props a map can hold' },
+  bags: { name: 'Airbags', levels: [1, 2, 3, 4], prices: [0, 900, 6000, 16000], unit: 'per run', blurb: 'Once you have bailed, press again to be fired back up' },
   cash: { name: 'Insurance Payout', levels: [1, 1.25, 1.5, 2, 2.5], prices: [0, 1000, 3500, 9000, 20000], unit: 'x coins', blurb: 'More coins for the same damage' },
 };
 function loadSave() {
@@ -46,10 +49,11 @@ function loadSave() {
   if (!s.own.vehicles.includes('cart')) s.own.vehicles.push('cart');
   if (!s.own.outfits.includes('jumpsuit')) s.own.outfits.push('jumpsuit');
   if (!s.own.outfits.includes(s.outfit)) s.outfit = 'jumpsuit';
-  s.upg = Object.assign({ power: 0, slots: 0, cash: 0 }, s.upg || {});
+  s.upg = Object.assign({ power: 0, slots: 0, cash: 0, bags: 0 }, s.upg || {});
   s.best = s.best || {};
   s.stats = Object.assign({ runs: 0, damage: 0, bestHit: 0, bones: 0, coins: 0 }, s.stats || {});
   s.setups = s.setups || {};
+  s.rank = Number.isFinite(s.rank) ? s.rank : 1;   // last licence rank paid out
   s.goals = s.goals && typeof s.goals === 'object' ? s.goals : {};
   s.log = Array.isArray(s.log) ? s.log.filter((id) => INCIDENTS.some((q) => q.id === id)) : [];   // the incident log
   s.miles = s.miles && typeof s.miles === 'object' ? s.miles : {};   // milestone steps already paid
@@ -439,7 +443,7 @@ function mulberry(a) { return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = 
 // ---------- a run: world, props, vehicle, rider ----------
 const rider = new Rider(scene); rider.setOutfit(outfitById(save.outfit));
 let world = null, vehicle = null, props = [], map = null;
-const G = { state: 'menu', t: 0, slow: 0, timeScale: 1, still: 0, hits: [], frameHits: [], best: 0, shake: 0, booms: [], runs: 0, tip: [], pins: 0, cones: 0, bees: [] };
+const G = { state: 'menu', t: 0, slow: 0, timeScale: 1, still: 0, hits: [], frameHits: [], best: 0, shake: 0, booms: [], runs: 0, tip: [], pins: 0, cones: 0, bees: [], fired: [], bags: 0, chain: 0 };
 
 function buildWorld() {
   map = mapById(mapNow());
@@ -535,6 +539,7 @@ function launch() {
     for (const i of rider.ids) world.setVel(i, Math.cos(a) * v, Math.sin(a) * v, 0);
     G.shake = 0.8; audio.boom();
   } else for (const i of [...vehicle.ids, ...rider.ids]) world.setVel(i, vx, vy, 0);
+  G.bags = upg('bags'); G.fired = []; G.offAt = -9; G.chain = 0; G.chainAt = -9; G.bestChain = 0;
   G.pins = 0; G.cones = 0; G.tip = []; G.bees = []; G.bailAt = -9; G.fell = -9; G.zapAt = -9; G.nick = false; G.snack = null; G.photo = G.say = false;
   for (const P of props) if (P.drive) { P.drive.z = P.drive.z0; P.drive.honk = -9; }   // every run meets the same traffic
   G.gasAt = undefined; G.gasShown = false;
@@ -547,7 +552,7 @@ function launch() {
 // ---------- results ----------
 function finishRun() {
   if (G.state !== 'run') return;
-  landTrick(); audio.hush(); G.verdictAt = -9;
+  landTrick(); endChain(); audio.hush(); G.verdictAt = -9;
   if (G.pins && G.pins < 10) G.tricks.push({ name: G.pins > 1 ? `${G.pins} pins` : 'One pin', coins: Math.round(12 * G.pins * map.pay) });
   const found = map.trail ? taken()[0] : 0;
   if (found) G.tricks.push({ name: found > 1 ? `${found} coins on the way` : 'One coin on the way', coins: Math.round(5 * found * map.pay) });
@@ -590,6 +595,13 @@ function finishRun() {
   s.tnt = (s.tnt || 0) + (G.tnt || 0); s.air = (s.air || 0) + G.airSum; s.flips = (s.flips || 0) + G.flipSum;
   if (!D) save.last = map.id;
   const miles = collect(save);
+  // the licence: where it stood before this run and where it stands now
+  const wasAt = s.damage - total, licence = { was: rankAt(wasAt), now: rankAt(s.damage), damage: s.damage, before: wasAt, up: promote(save, PROPS) };
+  if (licence.up) {
+    const u = licence.up;
+    newGoals.push({ text: `Licence upgraded: ${u.name}`, pay: u.pay });
+    if (u.wear) { save.outfit = u.wear; rider.setOutfit(outfitById(u.wear)); }
+  }
   // a long-time player's first claim under the new rules can bring a pile of them: sum those up
   newGoals.push(...(miles.length > 3 ? [{ text: `${miles.length} milestones reached`, pay: miles.reduce((a, m) => a + m.pay, 0) }] : miles));
   const bonus = newGoals.reduce((a, g) => a + g.pay, 0) + trickCoins;
@@ -601,12 +613,12 @@ function finishRun() {
     map: map.name, ride: vehicle.def.name, kmh: Math.round(launchKmh()),
     total, coins, bones, best: Math.round(G.best), record: !D && total > prevBest, prevBest, daily, tricks: G.tricks,
     parts: PARTS.map((p) => ({ id: p.id, name: p.name, dmg: Math.round(rider.dmg[p.id]), broken: !!rider.broken[p.id] })),
-    mult: upg('cash'), mapPay: rate, wallet: save.coins, goals: newGoals, near, next: nextUnlock(), photo: G.photo ? photo : null, replay: REC.frames.length > 30,
+    mult: upg('cash'), mapPay: rate, wallet: save.coins, goals: newGoals, near, licence, next: nextUnlock(), photo: G.photo ? photo : null, replay: REC.frames.length > 30,
   };
   ui.showResults(G.lastResult);
   setTimeout(() => { if (G.state === 'results') audio.stamp(); }, 560);   // as the stamp comes down
   // a second look shouldn't replay the goal pop-ups
-  G.lastResult = { ...G.lastResult, goals: [] };
+  G.lastResult = { ...G.lastResult, goals: [], licence: { ...licence, seen: true } };
 }
 
 // what to dangle in front of the player: the best map or ride they can afford now, or else the next one up.
@@ -635,7 +647,7 @@ function runOver(dt) {
     const p = riderPos(); audio.whoosh(); spray(p[0] - 1, p[1], p[2], 18, 5, ['#F7FAFC', '#D8ECF8'], 0.08); ui.banner('Helpful gust of wind', 'trick');
     return false;
   }
-  return (G.t > 1.5 && (G.still > 0.6 || (G.idle > 1.2 && G.t - G.hitAt > 1.2))) || G.t > (map.g ? 19 : 16) + (m > 6 ? 5 : 0) || world.y[rider.id.pelvis] < -15;
+  return (G.t > 1.5 && (G.still > (G.bags && !vehicle.attached ? 1 : 0.6) || (G.idle > 1.2 && G.t - G.hitAt > 1.2))) || G.t > (map.g ? 19 : 16) + (m > 6 ? 5 : 0) || world.y[rider.id.pelvis] < -15;
 }
 
 // ---------- keeping it smooth on slow devices ----------
@@ -690,6 +702,7 @@ function frame() {
   for (const P of props) if (P.drum) P.drum.rotation.x += dt * (P.on >= 0 ? 11 : 0.8);
   for (const P of props) if (P.punches) stretch(P, G.state === 'replay' ? G.rt : G.state === 'run' || G.state === 'results' ? G.t : -1);
   updateBooms(dt);
+  { const c = rider.id.chest; drawBag(scene, G.state === 'run' || G.state === 'replay' ? G.fired : [], G.state === 'replay' ? G.rt : G.t, [world.x[c], world.y[c], world.z[c]]); }
   drawTrail(G.state === 'replay' ? G.rt : G.state === 'run' || G.state === 'results' ? G.t : 0, performance.now() / 1000);
   { const c = rider.id.chest; drawBees(scene, G.bees, G.state === 'replay' ? G.rt : G.t, [world.x[c], world.y[c], world.z[c]], performance.now() / 1000); }
   updateDebris(G.state === 'run' ? dt * G.timeScale : G.state === 'replay' ? dt * 0.5 : dt);
@@ -699,7 +712,7 @@ function frame() {
   ui.frame(dt, camera);
   rideSound();
   audio.band(G.state === 'run' || G.state === 'replay');
-  if (G.state === 'run') ui.setControls(vehicle.attached, G.juice / STEER_TIME);
+  if (G.state === 'run') ui.setControls(vehicle.attached, G.juice / STEER_TIME, bagReady() ? G.bags : 0);
   renderer.render(scene, camera);
   // a blink after the hit, once the dust has left his face
   if (G.say && (G.t > G.say + 0.07 || G.state !== 'run')) takePhoto();
@@ -752,6 +765,20 @@ function rideSound() {
   const v = world.vel(rider.id.pelvis, vSnd), on = vehicle.attached && vehicle.bottom.some((i) => world.contact[i]);
   audio.ride(Math.hypot(v[0], v[1], v[2]) * G.timeScale, on);
 }
+// a pile-up: hits that keep coming, each within a second or so of the last, are paid by how many there were
+const CHAIN_GAP = 1.3;
+function chainOn(sum) {
+  if (sum < 30 || G.t - G.chainAt < 0.1) return;
+  G.chain++; G.chainAt = G.t;
+  if (G.chain > 2) ui.chain(G.chain, CHAIN_GAP);
+}
+function endChain() {
+  const n = Math.min(25, G.chain); G.chain = 0;
+  G.bestChain = Math.max(G.bestChain || 0, n);
+  if (n < 4) return;
+  const c = Math.round(n * n * 2 * map.pay);
+  G.tricks.push({ name: `${n}-hit pile-up`, coins: c }); ui.banner(`${n}-hit pile-up +${c}`, 'trick'); audio.coin(1);
+}
 function processHits() {
   if (!G.frameHits.length) return;
   let sum = 0, top = null, broke = [];
@@ -760,6 +787,7 @@ function processHits() {
   if (sum < 3) return;
   if (sum > 60 && sum >= G.best) G.say = G.t;   // say cheese
   G.best = Math.max(G.best, sum);
+  chainOn(sum);
   const i = top.i;
   ui.popDamage(sum, new THREE.Vector3(world.x[i], world.y[i], world.z[i]), top.part.name);
   spray(world.x[i], world.y[i], world.z[i], Math.min(24, 3 + sum / 12), 2 + Math.min(6, sum / 40), map.dust || ['#B8A88A', '#9A8C72', '#D8CCB0']);
@@ -852,6 +880,8 @@ function simStep(step) {
   const rp = riderPos(); for (const P of props) if (updateProp(P, world, step, rp) || G.pendingBoom === P) explode(P);
   for (const P of props) { if (P.snap) { P.snap = false; P.snapAt = G.t; audio.whoosh(); } if (P.chord) { P.chord = false; if (G.t - (P.rang || -9) > 0.35) { P.rang = G.t; audio.piano(); } } }
   G.t += step;
+  if (!vehicle.attached && G.offAt < 0) G.offAt = G.t;
+  if (G.chain && G.t - G.chainAt > CHAIN_GAP) endChain();
   countPins();
   if (map.trail && pickUp(vehicle.attached ? vehicle.box.c : riderPos(), G.t)) { audio.coin(1); const [n, all] = taken(); if (n === all) ui.banner('Every coin', 'trick'); }
   for (const s of G.bees) if (sting(s, G.t)) stung(s);
@@ -1086,8 +1116,24 @@ function fireBumper() {
   spray(world.x[p], world.y[p], world.z[p], 12, 4, ['#FFE27A', '#FFFFFF', '#E0387A'], 0.1);
   audio.boing();
 }
+// off the ride, the same button fires an airbag: up, and whichever way you're steering
+const bagReady = () => G.bags > 0 && !vehicle.attached && G.offAt >= 0 && G.t - G.offAt > LOCK && G.t - (G.fired[G.fired.length - 1] ?? -9) > 0.6;
+function airbag() {
+  if (!bagReady()) return;
+  if (G.chain) { G.chainAt = G.t + 1; if (G.chain > 2) ui.chain(G.chain, CHAIN_GAP + 1); }   // time in the air doesn't break a pile-up
+  G.bags--; G.fired.push(G.t); G.still = G.idle = 0; G.fell = -9;
+  const v = world.vel(rider.id.pelvis, [0, 0, 0]), [x, y, l] = steerInput(), [cx, , cz] = map.from || FROM, cl = Math.hypot(cx, cz), fx = -cx / cl, fz = -cz / cl;
+  let dx = y * fx - x * fz, dz = x * fx + y * fz;
+  // hands off: on the way Buckle was already going, or on down the course
+  if (l < 0.15) { const sp = Math.hypot(v[0], v[2]); dx = sp > 1 ? v[0] / sp : 1; dz = sp > 1 ? v[2] / sp : 0; }
+  const up = KICK * Math.sqrt(Math.abs(world.g) / 9.8), n = Math.hypot(dx, dz) || 1, c = rider.id.chest;
+  for (const i of rider.ids) { world.vel(i, v); world.addVel(i, dx / n * SHOVE, Math.max(0, up - v[1]), dz / n * SHOVE); }
+  G.juice = Math.min(STEER_TIME, G.juice + 1); G.slow = 0.12; G.shake = Math.min(1, G.shake + 0.35);
+  audio.airbag(); spray(world.x[c], world.y[c], world.z[c], 26, 7, ['#F7FAFC', '#D8ECF8', '#FFFFFF'], 0.1);
+}
 function bail() {
-  if (G.state !== 'run' || !vehicle.attached || G.t < 0.1) return;
+  if (G.state === 'run' && !vehicle.attached) { airbag(); return; }
+  if (G.state !== 'run' || G.t < 0.1) return;
   vehicle.eject(); audio.whoosh(); G.bailAt = G.t;
   const up = vehicle.def.fling || 6;
   for (const i of rider.ids) world.addVel(i, 2, up, 0);
@@ -1555,7 +1601,7 @@ const ui = new UI({
   wear(id) { save.outfit = id; persist(); rider.setOutfit(outfitById(id)); },
   buy(kind, id) {
     const list = { maps: MAPS, vehicles: VEHICLES, props: PROPS, outfits: OUTFITS }[kind], item = list.find((x) => x.id === id);
-    if (!item || save.own[kind].includes(id) || save.coins < item.price) return false;
+    if (!item || save.own[kind].includes(id) || item.rank || save.coins < item.price) return false;
     save.coins -= item.price; save.own[kind].push(id); audio.buy();
     // and straight onto it
     if (!G.daily) {
@@ -1572,6 +1618,7 @@ const ui = new UI({
     save.coins -= u.prices[lv + 1]; save.upg[k]++; persist(); audio.buy();
     return true;
   },
+  licence: () => { const d = save.stats.damage, r = rankAt(d); return { ...r, damage: d, prize: prizeAt(r.n + 1, save) }; }, RANKS,
   setup_power: () => setupFor(map.id).power,
   currentSetup: () => setupFor(map.id),
   currentMap: () => map,

@@ -93,6 +93,33 @@ export const OUTFITS = [
       put(b, box(0.16, 0.42, 0.34), lam('#C6CED6'), -0.24, 0, 0); put(b, box(0.05, 0.12, 0.18), lam('#5A6470'), 0.18, 0, 0);
       put(b, box(0.06, 0.03, 0.04), lam('#D6202C'), 0.19, 0.03, -0.04); put(b, box(0.06, 0.03, 0.04), lam('#2F6FD8'), 0.19, 0.03, 0.04);
     } },
+  // these come with the driving licence and can't be bought
+  { id: 'learner', name: 'Learner', price: 0, rank: 3, blurb: 'Two L plates. One would not have covered it.', suit: '#F7FAFC', legs: '#2F6FD8', head: '#F4F1EA', dark: '#D6202C',
+    wear(h, b, lam) {
+      const w = lam('#FFFFFF'), r = lam('#D6202C');
+      for (const s of [1, -1]) { put(b, box(0.03, 0.3, 0.3), w, 0.175 * s, 0, 0); put(b, box(0.03, 0.2, 0.05), r, 0.185 * s, 0.01, -0.06 * s); put(b, box(0.03, 0.05, 0.15), r, 0.185 * s, -0.08, 0); }
+      put(h, box(0.03, 0.2, 0.2), w, 0, 0.22, 0); for (const s of [1, -1]) { put(h, box(0.02, 0.14, 0.035), r, 0.012 * s, 0.225, -0.04 * s); put(h, box(0.02, 0.035, 0.1), r, 0.012 * s, 0.17, 0); }
+    } },
+  { id: 'pinata', name: 'Piñata', price: 0, rank: 7, blurb: 'Hit it hard enough and coins fall out. Works both ways.', suit: '#E0387A', limbs: '#3FA7E0', legs: '#2E9C5A', head: '#FFD21F', dark: '#F28A2E',
+    wear(h, b, lam) {
+      for (const [y, c] of [[0.17, '#FFD21F'], [0.08, '#3FA7E0'], [-0.01, '#E0387A'], [-0.1, '#2E9C5A'], [-0.19, '#F28A2E']]) put(b, cyl(0.21, 0.25, 0.075, 9), lam(c), 0, y, 0);
+      for (const z of [-0.09, 0.09]) put(h, cone(0.05, 0.2, 5), lam('#E0387A'), -0.02, 0.2, z);
+      for (const [y, c] of [[0.1, '#3FA7E0'], [-0.09, '#E0387A']]) put(h, cyl(0.15, 0.17, 0.05, 9), lam(c), -0.01, y, 0);
+      put(h, box(0.16, 0.1, 0.11), lam('#F28A2E'), 0.17, -0.05, 0);
+    } },
+  { id: 'lights', name: 'Traffic Light', price: 0, rank: 12, blurb: 'Amber means nothing to Buckle. Nor does red.', suit: '#2A2A33', head: '#2A2A33', dark: '#FFD21F',
+    wear(h, b, lam) {
+      const k = lam('#1B2333'), lights = [['#D6202C', 0.36], ['#FFB020', 0.2], ['#2FBF69', 0.04]];
+      put(h, box(0.2, 0.54, 0.24), k, -0.06, 0.2, 0);
+      for (const [c, y] of lights) { put(h, cyl(0.075, 0.075, 0.03, 12), lam(c), 0.055, y, 0, Math.PI / 2); put(h, box(0.1, 0.02, 0.17), k, 0.09, y + 0.085, 0); }
+      for (const [y, c] of [[0.1, '#FFD21F'], [-0.06, '#FFD21F']]) put(b, box(0.03, 0.06, 0.3), lam(c), 0.165, y, 0);
+    } },
+  { id: 'devil', name: 'Small Print', price: 0, rank: 17, blurb: 'You did read what you signed, did you not?', suit: '#8E0F19', head: '#D6202C', dark: '#1B2333',
+    wear(h, b, lam) {
+      const k = lam('#1B2333'), w = lam('#F7FAFC');
+      for (const z of [-0.1, 0.1]) { put(h, cone(0.045, 0.17, 6), w, 0.02, 0.18, z, 0.2, z * 3); put(b, cone(0.16, 0.4, 3), k, -0.24, 0.12, z * 2.2, 0.7, z * 9); }
+      put(h, cone(0.04, 0.12, 5), k, 0.13, -0.16, 0, Math.PI); put(b, box(0.03, 0.26, 0.12), w, 0.165, 0.03, 0); put(b, box(0.035, 0.2, 0.04), k, 0.175, 0.02, 0);
+    } },
   { id: 'gold', name: 'Solid Gold Buckle', price: 50000, blurb: 'What the insurance money was for.', suit: '#F2B92E', head: '#FFD75A', dark: '#A87412',
     wear(h, b, lam) {
       const g = lam('#FFD75A'); put(h, cyl(0.14, 0.13, 0.06, 10), g, 0, 0.14, 0);
