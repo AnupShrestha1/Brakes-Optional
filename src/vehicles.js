@@ -227,7 +227,7 @@ export const vehicleById = (id) => VEHICLES.find((v) => v.id === id) || VEHICLES
 
 // Gold plating: what's left to buy once everything else has been. The same model in shades of gold, and it pays more.
 export const GOLD_PAY = 1.25, GOLD_RANK = 8;
-export const goldPrice = (def) => 60000 + def.price * 4;
+export const goldPrice = (def) => 80000 + def.price * 20;
 const deep = new THREE.Color('#8A5A0C'), rich = new THREE.Color('#F2B21E'), pale = new THREE.Color('#FFE58A');
 export function gild(group) {
   const done = new Map();

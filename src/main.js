@@ -72,6 +72,7 @@ function loadSave() {
 const save = loadSave();
 const persist = () => platform.store(SAVE_KEY, JSON.stringify(save));
 const upg = (k) => UPGRADES[k].levels[save.upg[k]];
+const skill = (c) => Math.round(c * map.pay * upg('cash'));   // what a feat pays: like damage, more with better insurance
 // in the daily challenge the map and ride are lent, and the setup is its own
 const mapNow = () => (G.daily ? G.daily.map : save.map);
 function setupFor(mapId) {
@@ -568,7 +569,7 @@ function finishRun() {
   if (found) G.tricks.push({ name: found > 1 ? `${found} coins on the way` : 'One coin on the way', coins: Math.round(5 * found * map.pay) });
   if (G.cones) G.tricks.push({ name: G.cones > 1 ? `${G.cones} cones` : 'One cone', coins: 10 * G.cones });
   G.state = 'results';
-  if (!G.daily) { moveOn(map.id, G.lands, surfaceAt, bullHit()); if (bullHit()) save.stats.bulls = (save.stats.bulls || 0) + 1; }
+  if (!G.daily) { moveOn(map.id, G.lands, surfaceAt, bullHit()); if (bullSpot()) { const st = save.stats; st.bullRow = bullHit() ? (st.bullRow || 0) + 1 : 0; if (bullHit()) st.bulls = (st.bulls || 0) + 1; } }
   platform.gameplayStop();
   const total = Math.round(rider.total);
   const bones = Object.keys(rider.broken).length;
@@ -798,7 +799,7 @@ function endChain() {
   const n = Math.min(25, G.chain); G.chain = 0;
   G.bestChain = Math.max(G.bestChain || 0, n);
   if (n < 4) return;
-  const c = Math.round(n * n * 2 * map.pay);
+  const c = skill(n * n * 2);
   G.tricks.push({ name: `${n}-hit pile-up`, coins: c }); ui.banner(`${n}-hit pile-up +${c}`, 'trick'); audio.coin(1);
 }
 function processHits() {
@@ -908,12 +909,13 @@ function simStep(step) {
   countPins();
   if (map.trail && pickUp(vehicle.attached ? vehicle.box.c : riderPos(), G.t)) { audio.coin(1); const [n, all] = taken(); if (n === all) ui.banner('Every coin', 'trick'); }
   if (!vehicle.attached && onTarget(riderPos(), G.t)) {
-    const c = Math.round(200 * map.pay), [x, y, z] = bullSpot(); G.tricks.push({ name: 'Bullseye', coins: c }); ui.banner(`Bullseye! +${c}`, 'trick'); audio.coin(3);
+    const row = (save.stats.bullRow || 0) + 1, c = skill(200 + 100 * Math.min(4, row - 1)), [x, y, z] = bullSpot();   // more for several runs in a row
+    G.tricks.push({ name: row > 1 ? `Bullseye, ${row} in a row` : 'Bullseye', coins: c }); ui.banner(`Bullseye!${row > 1 ? ` ${row} in a row` : ''} +${c}`, 'trick'); audio.coin(3);
     spray(x, y + 0.3, z, 26, 6, ['#D6202C', '#FFFFFF', '#FFD21F'], 0.1);
   }
   for (const s of G.bees) if (sting(s, G.t)) stung(s);
   if (G.snack) { const c = Math.round(50 * map.pay), q = G.snack.boxes[0].c; G.snack = null; G.tricks.push({ name: 'Exact change', coins: c }); ui.banner(`Exact change +${c}`, 'trick'); audio.coin(2); spray(q[0], q[1] + 0.5, q[2], 24, 6, ['#FFD21F', '#F7B955', '#3FA7E0', '#FFFFFF'], 0.1); }
-  if (G.nick) { G.nick = false; G.log.add('bail'); const c = Math.round(120 * map.pay); G.tricks.push({ name: 'Last-second bail', coins: c }); ui.banner(`Last-second bail +${c}`, 'trick'); audio.coin(2); }
+  if (G.nick) { G.nick = false; G.log.add('bail'); const c = skill(120); G.tricks.push({ name: 'Last-second bail', coins: c }); ui.banner(`Last-second bail +${c}`, 'trick'); audio.coin(2); }
   processHits();
   recordFrame();
 }
@@ -1014,16 +1016,16 @@ function countPins() {
   for (const P of props) if (P.def.id === 'bigpin' && !P.asleep && (P.boxes[0].R[4] < 0.6 || P.boxes[0].c[1] < P.y + 1)) n++;
   if (n <= (G.pins || 0)) return;
   G.pins = n;
-  if (n === 10) { const c = Math.round(200 * map.pay); G.tricks.push({ name: 'Strike', coins: c }); ui.banner(`Strike! +${c}`, 'trick'); audio.coin(3); }
+  if (n === 10) { const c = skill(200); G.tricks.push({ name: 'Strike', coins: c }); ui.banner(`Strike! +${c}`, 'trick'); audio.coin(3); }
 }
 function landTrick() {
   if (G.air >= 0.6 && !vehicle.attached) G.fell = G.t;
   const flips = Math.floor((Math.abs(G.spin) + 0.5) / (2 * Math.PI));   // a hair short still counts
-  const add = (name, coins) => { G.tricks.push({ name, coins: Math.round(coins * map.pay) }); ui.banner(`${name} +${Math.round(coins * map.pay)}`, 'trick'); audio.coin(1); };
+  const add = (name, coins) => { G.tricks.push({ name, coins }); ui.banner(`${name} +${coins}`, 'trick'); audio.coin(1); };
   if (G.air > 0.4) { G.airSum += G.air; G.flipSum += flips; }
   G.maxAir = Math.max(G.maxAir, G.air); if (G.air > 0.4) G.maxFlips = Math.max(G.maxFlips, flips);
-  if (G.air >= 1) add(`${G.air.toFixed(1)}s air`, 30 * Math.min(5, G.air));
-  if (G.air > 0.4 && flips > 0) add(flips === 1 ? 'Flip' : `${flips}x flip`, 50 * Math.min(6, flips));
+  if (G.air >= 1) add(`${G.air.toFixed(1)}s air`, Math.round(30 * Math.min(5, G.air) * map.pay));
+  if (G.air > 0.4 && flips > 0) add(flips === 1 ? 'Flip' : `${flips}x flip`, skill(50 * Math.min(6, flips)));
   G.air = 0; G.spin = 0; G.ang = null;
 }
 // boost pads, springs, fans and magnets

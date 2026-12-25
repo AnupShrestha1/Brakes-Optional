@@ -19,7 +19,7 @@ Every hit hurts, and every hurt pays:
 - The incident log on the Stats page lists twenty odd ways to get hurt. Each pays a bonus the first time.
 - Career milestones on the Stats page pay out as the totals climb.
 - Once Buckle is off the ride, **Airbag!** (`Space` again) fires them back into the air. Upgrades add up to three more per run.
-- A bullseye is painted near where Buckle landed last time. Steer them onto it for a bonus and it moves somewhere new.
+- A bullseye is painted near where Buckle landed last time. Steer them onto it for a bonus and it moves somewhere new. Hits in a row pay more.
 - Four or more hits in quick succession make a pile-up, which pays more the longer it gets.
 - A driving licence ranks up with career damage and hands over coins, props and outfits you can't buy.
 - Every map has bronze, silver, gold and platinum medals for damage in one run.
