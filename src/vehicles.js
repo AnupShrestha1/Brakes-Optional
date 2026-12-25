@@ -115,7 +115,7 @@ export const VEHICLES = [
     },
   },
   {
-    id: 'ejector', name: 'Ejector Seat', price: 7500, blurb: 'Press Bail. Regret it for the next four seconds.',
+    id: 'ejector', name: 'Ejector Seat', price: 9000, blurb: 'Press Bail. Regret it for the next four seconds.',
     h: [0.4, 0.14, 0.36], mass: 60, lift: 0.36, seat: [-0.04, 0.26, 0], pose: 'legs', grips: false, pegs: false, fling: 15,
     wheels: [[0.36, -0.2, 0.32, 0.1], [0.36, -0.2, -0.32, 0.1], [-0.36, -0.2, 0.32, 0.1], [-0.36, -0.2, -0.32, 0.1]],
     mesh(g) {
@@ -127,7 +127,7 @@ export const VEHICLES = [
     },
   },
   {
-    id: 'glider', name: 'Hang Glider', price: 9000, blurb: 'Technically flying. Technically.',
+    id: 'glider', name: 'Hang Glider', price: 12000, blurb: 'Technically flying. Technically.',
     h: [0.6, 0.1, 0.34], mass: 22, lift: 0.3, seat: [-0.1, 0.22, 0], pose: 'legs', grips: true, pegs: false, glide: true,
     wheels: [[0.5, -0.14, 0.3, 0.12], [-0.4, -0.14, 0.36, 0.12], [0.5, -0.14, -0.3, 0.12], [-0.4, -0.14, -0.36, 0.12]],
     mesh(g) {
@@ -141,7 +141,7 @@ export const VEHICLES = [
     },
   },
   {
-    id: 'rocket', name: 'Rocket Sled', price: 12000, blurb: 'Two seconds of pure thrust.',
+    id: 'rocket', name: 'Rocket Sled', price: 18000, blurb: 'Two seconds of pure thrust.',
     h: [0.95, 0.12, 0.32], mass: 80, lift: 0.13, seat: [-0.25, 0.22, 0], pose: 'legs', grips: true, pegs: false, thrust: 11, burn: 2, slide: true,
     wheels: [],
     mesh(g) {
@@ -156,7 +156,7 @@ export const VEHICLES = [
     },
   },
   {
-    id: 'dodgem', name: 'Bumper Car', price: 15000, blurb: 'Hits something, bounces higher. Then higher again.',
+    id: 'dodgem', name: 'Bumper Car', price: 26000, blurb: 'Hits something, bounces higher. Then higher again.',
     h: [0.78, 0.2, 0.5], mass: 120, lift: 0.36, seat: [-0.2, 0.2, 0], pose: 'legs', grips: true, pegs: false, bumps: 2,
     wheels: [[0.5, -0.24, 0.3, 0.1], [0.5, -0.24, -0.3, 0.1], [-0.5, -0.24, 0.3, 0.1], [-0.5, -0.24, -0.3, 0.1]],
     mesh(g) {
@@ -170,7 +170,7 @@ export const VEHICLES = [
     },
   },
   {
-    id: 'loo', name: 'Portable Toilet', price: 17500, blurb: 'Not emptied since the festival. The gas goes off when it crashes.',
+    id: 'loo', name: 'Portable Toilet', price: 36000, blurb: 'Not emptied since the festival. The gas goes off when it crashes.',
     h: [0.52, 0.95, 0.5], mass: 60, lift: 1.12, seat: [-0.14, -0.28, 0], pose: 'sit', grips: false, pegs: true, gas: true,
     wheels: [[0.42, -0.98, 0.4, 0.11], [0.42, -0.98, -0.4, 0.11], [-0.42, -0.98, 0.4, 0.11], [-0.42, -0.98, -0.4, 0.11]],
     mesh(g) {
@@ -188,7 +188,7 @@ export const VEHICLES = [
     },
   },
   {
-    id: 'cannon', name: 'Human Cannon', price: 20000, blurb: 'Skip the vehicle. Fire the volunteer.',
+    id: 'cannon', name: 'Human Cannon', price: 48000, blurb: 'Skip the vehicle. Fire the volunteer.',
     h: [0.8, 0.35, 0.5], mass: 3000, lift: 0.45, seat: [-0.1, 0.75, 0], pose: 'legs', grips: false, pegs: false, cannon: true, aim: 38,
     wheels: [[0.55, -0.25, 0.55, 0.22], [0.55, -0.25, -0.55, 0.22], [-0.55, -0.25, 0.55, 0.22], [-0.55, -0.25, -0.55, 0.22]],
     mesh(g) {
@@ -201,7 +201,7 @@ export const VEHICLES = [
     },
   },
   {
-    id: 'lawn', name: 'Garden Chair', price: 26000, blurb: 'Eight party balloons. It goes up. Then they start to pop.',
+    id: 'lawn', name: 'Garden Chair', price: 65000, blurb: 'Eight party balloons. It goes up. Then they start to pop.',
     h: [0.3, 0.22, 0.3], mass: 12, lift: 0.27, seat: [-0.06, 0.2, 0], pose: 'wave', grips: false, pegs: false, balloons: 8, slide: true,
     wheels: [],
     mesh(g) {
@@ -227,7 +227,7 @@ export const vehicleById = (id) => VEHICLES.find((v) => v.id === id) || VEHICLES
 
 // Gold plating: what's left to buy once everything else has been. The same model in shades of gold, and it pays more.
 export const GOLD_PAY = 1.25, GOLD_RANK = 8;
-export const goldPrice = (def) => 80000 + def.price * 20;
+export const goldPrice = (def) => 80000 + def.price * 8;
 const deep = new THREE.Color('#8A5A0C'), rich = new THREE.Color('#F2B21E'), pale = new THREE.Color('#FFE58A');
 export function gild(group) {
   const done = new Map();

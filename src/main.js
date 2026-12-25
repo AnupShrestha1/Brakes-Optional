@@ -35,10 +35,10 @@ const TEST = LOCAL && new URLSearchParams(location.search).has('test');
 // ---------- save ----------
 const SAVE_KEY = TEST ? 'brakes-crash-test' : 'brakes-crash-v1';
 const UPGRADES = {
-  power: { name: 'Launch Power', levels: [40, 60, 80, 110, 150], prices: [0, 500, 1800, 5000, 12000], unit: 'km/h', blurb: 'How fast you can send it' },
+  power: { name: 'Launch Power', levels: [40, 60, 80, 110, 150], prices: [0, 500, 1800, 5000, 18000], unit: 'km/h', blurb: 'How fast you can send it' },
   slots: { name: 'Prop Slots', levels: [4, 6, 9, 13, 18], prices: [0, 400, 1500, 4000, 10000], unit: 'props', blurb: 'How many props a map can hold' },
-  bags: { name: 'Airbags', levels: [1, 2, 3, 4], prices: [0, 900, 6000, 16000], unit: 'per run', blurb: 'Once you have bailed, press again to be fired back up' },
-  cash: { name: 'Insurance Payout', levels: [1, 1.25, 1.5, 2, 2.5], prices: [0, 1000, 3500, 9000, 20000], unit: 'x coins', blurb: 'More coins for the same damage' },
+  bags: { name: 'Airbags', levels: [1, 2, 3, 4], prices: [0, 900, 6000, 30000], unit: 'per run', blurb: 'Once you have bailed, press again to be fired back up' },
+  cash: { name: 'Insurance Payout', levels: [1, 1.25, 1.5, 2, 2.5], prices: [0, 1000, 3500, 11000, 45000], unit: 'x coins', blurb: 'More coins for the same damage' },
 };
 function loadSave() {
   let s = null;
