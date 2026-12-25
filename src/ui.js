@@ -79,6 +79,7 @@ function roll(el, n) {
 // three goals at a time: what's still to do first, topped up with finished ones
 const showGoals = (gs) => [...gs.filter((g) => !g.done), ...gs.filter((g) => g.done).reverse()].slice(0, 3);
 const goalCount = (gs) => gs.length > 3 ? `<span class="goalcount">${gs.filter((g) => g.done).length} of ${gs.length} goals done</span>` : '';
+const AIM = new THREE.Vector3();
 // a great run can finish a dozen things at once: the best few by name, the rest added up
 function topRewards(goals, most = 5) {
   if (goals.length <= most) return goals;
@@ -241,10 +242,31 @@ export class UI {
     const el = document.createElement('div'); el.className = 'verdict stamp'; el.textContent = say[Math.floor(Math.random() * say.length)];
     this.el.appendChild(el); setTimeout(() => el.remove(), 1100);
   }
+  // bones that go one after another share a label instead of stacking up
+  broken(names) {
+    const now = performance.now(), more = this.snap && now - this.snap.at < 1300 && this.snap.el.isConnected ? this.snap : null;
+    const n = names.length + (more ? more.n : 0);
+    if (more) more.el.remove();
+    this.snap = { at: now, n, el: this.banner(n > 1 ? `${n} bones broken!` : `${names[0]} broken!`) };
+  }
+  // points from the edge of the screen to a target that's out of view; pos is null when there's none
+  aim(pos, camera) {
+    if (!this.aimEl || !this.aimEl.isConnected) {
+      if (!pos || !this.el.classList.contains('run-screen')) return;
+      this.aimEl = document.createElement('div'); this.aimEl.className = 'aim'; this.aimEl.hidden = true; this.aimEl.innerHTML = '<i></i>'; this.el.appendChild(this.aimEl);
+    }
+    if (!pos) { this.aimEl.hidden = true; return; }
+    const w = window.innerWidth, h = window.innerHeight, v = AIM.set(...pos).project(camera), s = v.z > 1 ? -1 : 1, x = v.x * s, y = v.y * s;
+    if (s > 0 && Math.abs(x) < 0.96 && Math.abs(y) < 0.92) { this.aimEl.hidden = true; return; }
+    this.aimEl.hidden = false;
+    const mx = 1 - 72 / w, my = 1 - Math.min(0.5, 280 / h), k = 1 / Math.max(Math.abs(x) / mx, Math.abs(y) / my, 1e-6);
+    this.aimEl.style.transform = `translate(${(x * k + 1) / 2 * w}px, ${(1 - y * k) / 2 * h}px) rotate(${Math.atan2(x * w, y * h)}rad)`;
+  }
   banner(text, cls = '') {
     const b = $('.banners', this.el) || this.el;
     const el = document.createElement('div'); el.className = 'banner ' + cls; el.textContent = text;
     b.appendChild(el); setTimeout(() => el.remove(), 2200);
+    return el;
   }
   frame(dt, camera) {
     const v = new THREE.Vector3();

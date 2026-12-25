@@ -172,6 +172,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .runbtns { display: flex; gap: 8px; }
 .banners { position: absolute; top: 148px; left: 14px; display: grid; justify-items: start; gap: 6px; }
 .banner { font: 400 16px/1 var(--poster); color: #fff; background: var(--red); border: 2.5px solid var(--ink); border-radius: 8px; padding: 8px 12px; box-shadow: 0 3px 0 var(--ink); animation: slam 2.2s forwards; }
+/* which way the bullseye is when it's out of view */
+.aim { position: absolute; left: -18px; top: -18px; width: 36px; height: 36px; pointer-events: none; } .aim[hidden] { display: none; }
+.aim i { position: absolute; inset: 0; border-radius: 50%; border: 2.5px solid var(--ink); background: radial-gradient(circle, var(--red) 0 22%, #fff 23% 44%, var(--red) 45% 68%, #fff 69%); }
+.aim::before { content: ''; position: absolute; left: 7px; top: -15px; border: 11px solid transparent; border-top-width: 0; border-bottom: 13px solid var(--ink); }
 .banner.trick { color: var(--ink); background: var(--mark); }
 @keyframes slam { 0% { transform: translateX(-110%); } 7% { transform: translateX(7px); } 11%, 86% { transform: none; opacity: 1; } 100% { transform: translateX(-30px); opacity: 0; } }
 .setup-screen > .banner { animation-name: slamup; }
@@ -299,7 +303,7 @@ h2 { margin: 0; font: 400 32px/1 var(--poster); letter-spacing: -.01em; }
   .menu { width: min(330px, 88vw); gap: 12px; } .pedals { height: 108px; grid-template-columns: 1fr 88px; }
   .top { padding: 10px 10px 6px; gap: 8px; flex-wrap: wrap; } .mapsel { flex: 1 0 calc(100% - 52px); } .plate { flex: 1; min-width: 0; padding: 5px 6px; } .plate b { font-size: 17px; } .top .wallet { margin-right: auto; } .arrow { width: 32px; height: 40px; } .wallet { font-size: 15px; padding: 9px 10px; } .top .btn:not(.sq) { padding: 9px 11px 11px; }
   .hurt { width: 86px; height: 86px; padding: 11px 0; } .dmg { --d: 27px; padding: 5px 9px 10px; border-radius: 0 0 16px 16px; } .dmg small { font-size: 11px; } .runbtns { flex-direction: column; align-items: stretch; right: 10px; top: 10px; } .runbtns .btn { font-size: 12.5px; padding: 7px 9px 9px; gap: 5px; } .hurt { left: 10px; top: 10px; }
-  .banners { top: 112px; left: 10px; } .banner { font-size: 13px; padding: 7px 10px; } .verdict.stamp { font-size: 22px; top: 122px; } .scribble.tip { font-size: 16px; }
+  .banners { top: 112px; left: 10px; } .banner { font-size: 13px; padding: 7px 10px; } .verdict.stamp { font-size: 22px; top: 236px; } .scribble.tip { font-size: 16px; }
   .results-screen, .stats-screen { padding: 14px 6px 6px; } .board { padding: 22px 7px 7px; border-radius: 14px; } .clip { height: 34px; width: 120px; margin-left: -60px; } .sheet { padding: 18px 15px 12px; gap: 11px; } .half { gap: 11px; } h2 { font-size: 24px; } .stamp { font-size: 13px; padding: 5px 7px; }
   .cause b { font-size: 18px; } .total b { font-size: 46px; } .injuries { grid-template-columns: 92px minmax(0, 1fr); gap: 14px; } .parts { gap: 5px; } .part { font-size: 13.5px; } .part i { font-size: 14px; }
   .photo canvas { width: 138px; height: 92px; } .photo span { font-size: 15px; } .proof { gap: 14px; } .facts { font-size: 13px; } .earn b { font-size: 33px; } .sign { width: 96px; } .sign b { font-size: 25px; }

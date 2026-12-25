@@ -726,6 +726,7 @@ function frame() {
   { const c = rider.id.chest; drawBag(scene, G.state === 'run' || G.state === 'replay' ? G.fired : [], G.state === 'replay' ? G.rt : G.t, [world.x[c], world.y[c], world.z[c]]); }
   drawTrail(G.state === 'replay' ? G.rt : G.state === 'run' || G.state === 'results' ? G.t : 0, performance.now() / 1000);
   drawBullseye(G.state === 'replay' ? G.rt : G.state === 'run' || G.state === 'results' ? G.t : 0, performance.now() / 1000);
+  ui.aim(G.state === 'run' && !bullHit() ? bullSpot() : null, camera);
   { const c = rider.id.chest; drawBees(scene, G.bees, G.state === 'replay' ? G.rt : G.t, [world.x[c], world.y[c], world.z[c]], performance.now() / 1000); }
   updateDebris(G.state === 'run' ? dt * G.timeScale : G.state === 'replay' ? dt * 0.5 : dt);
   if (G.state !== 'menu') scraps.updateScraps(G.state === 'run' ? dt * G.timeScale : G.state === 'replay' ? dt * 0.5 : dt, world);
@@ -823,7 +824,7 @@ function processHits() {
     const name = landingStyle(top.part.id), c = Math.round(40 * map.pay);
     if (name && !G.tricks.some((t) => t.name === name)) { G.tricks.push({ name, coins: c }); ui.banner(`${name} +${c}`, 'trick'); audio.coin(1); }
   }
-  if (broke.length) { audio.crack(); for (const b of broke) ui.banner(`${b} broken!`); }
+  if (broke.length) { audio.crack(); ui.broken(broke); }
   if (sum > 150) audio.oof(Math.min(1, sum / 900));
   if (sum > 900 && G.t - (G.verdictAt ?? -9) > 1.6) { G.verdictAt = G.t; ui.verdict(sum, top.part.id); audio.stamp(); }
   if (sum > 40) G.shake = Math.min(1, G.shake + sum / 500);   // only real slams shake the camera
