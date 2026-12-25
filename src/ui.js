@@ -150,7 +150,7 @@ export class UI {
         <p class="hint">${daily && daily.friend ? 'Same course, same ride, same speed. Steer better and jump off at the right moment.' : st.props.length ? 'Drag a prop to move it, tap it to turn it.' : 'Tap the map to place a prop. Drag to look around.'}</p>
         </div>
         <div class="cluster">
-          ${save.stats.runs ? '' : '<p class="scribble first">Just press Launch. It only hurts Buckle.</p>'}
+          ${!save.stats.runs ? '<p class="scribble first">Just press Launch. It only hurts Buckle.</p>' : this.cbs.newTarget() ? '<p class="scribble first">Steer Buckle onto the target for a bonus.</p>' : ''}
           <label class="dial ${fixedRun ? 'fixed' : ''}"><input type="range" min="0" max="1" step="0.01" value="${st.power}" aria-label="Launch speed" ${fixedRun ? 'disabled' : ''}>${dialSvg(fixedRun ? TOP : this.cbs.upg('power'))}<span class="read"><b class="pv"></b>km/h</span></label>
           <button class="ignition" data-a="launch"><span>Launch</span></button>
         </div>
@@ -197,7 +197,11 @@ export class UI {
   // Bail while riding; once off, the airbags and how much steering is left
   setControls(riding, left, bags = 0) {
     if (!this.bailEl) return;
-    const tip = $('.tip', this.el); if (tip) tip.hidden = !riding;
+    const tip = $('.tip:not(.again)', this.el); if (tip) tip.hidden = !riding;
+    // the first airbags come with an explanation, until one has been used
+    let note = $('.tip.again', this.el); const want = !riding && bags > 0 && !this.cbs.save.stats.bags;
+    if (want && !note) { note = document.createElement('p'); note.className = 'scribble tip again'; note.textContent = 'Fire it to throw Buckle back up!'; this.el.appendChild(note); }
+    if (note) note.hidden = !want;
     const mode = riding ? 'Bail!' : bags ? 'Airbag!' : '';
     if (mode !== this.mode) { this.mode = mode; this.bailEl.hidden = !mode; this.bailEl.classList.toggle('bag', mode === 'Airbag!'); if (mode) $('b', this.bailEl).textContent = mode; }
     if (bags !== this.bags) { this.bags = bags; $('.left', this.bailEl).innerHTML = bags > 1 ? '<i></i>'.repeat(bags) : ''; }

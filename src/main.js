@@ -1151,7 +1151,7 @@ const bagReady = () => G.bags > 0 && !vehicle.attached && G.offAt >= 0 && G.t - 
 function airbag() {
   if (!bagReady()) return;
   if (G.chain) { G.chainAt = G.t + 1; if (G.chain > 2) ui.chain(G.chain, CHAIN_GAP + 1); }   // time in the air doesn't break a pile-up
-  G.bags--; G.fired.push(G.t); G.still = G.idle = 0; G.fell = -9;
+  G.bags--; G.fired.push(G.t); save.stats.bags = (save.stats.bags || 0) + 1; G.still = G.idle = 0; G.fell = -9;
   const v = world.vel(rider.id.pelvis, [0, 0, 0]), [x, y, l] = steerInput(), [cx, , cz] = map.from || FROM, cl = Math.hypot(cx, cz), fx = -cx / cl, fz = -cz / cl;
   let dx = y * fx - x * fz, dz = x * fx + y * fz;
   // hands off: on the way Buckle was already going, or on down the course
@@ -1711,6 +1711,7 @@ const ui = new UI({
   canSwap: () => save.swaps !== 0,
   swapJob(k) { if (save.swaps === 0) return; const rest = save.jobs.filter((_, i) => i !== k); save.jobs[k] = makeJob(save, [...rest, save.jobs[k]]); save.swaps = 0; persist(); ui.showSetup(); },
   medals: (id) => ({ have: medalsFor(id, save.best[id]), targets: medalTargets(id) }),
+  newTarget: () => !!bullSpot() && !save.stats.bulls && save.stats.runs < 15,
   licence: () => { const d = save.stats.damage, r = rankAt(d); return { ...r, damage: d, prize: prizeAt(r.n + 1, save) }; }, RANKS,
   setup_power: () => setupFor(map.id).power,
   currentSetup: () => setupFor(map.id),

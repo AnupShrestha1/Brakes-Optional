@@ -201,6 +201,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .steer { width: 270px; background: rgba(17, 23, 38, .88); color: #fff; border-radius: 14px; padding: 10px 14px 13px; display: grid; gap: 8px; text-align: center; font-size: 13.5px; font-weight: 700; }
 .steer .bar { height: 14px; border-radius: 5px; background: #000; overflow: hidden; } .steer .bar i { display: block; height: 100%; background: repeating-linear-gradient(90deg, var(--lit) 0 12px, #000 12px 15px); }
 .scribble.tip { position: absolute; bottom: 146px; left: 50%; transform: translateX(-50%) rotate(-2deg); white-space: nowrap; background: var(--white); border-radius: 3px; padding: 8px 14px 4px; box-shadow: 0 6px 9px -4px rgba(10, 14, 24, .6); }
+.scribble.tip.again { bottom: 214px; } .tip[hidden] { display: none; }
 .verdict.stamp { position: absolute; left: 50%; top: 128px; translate: -50% 0; font-size: 29px; padding: 9px 15px; border-width: 5px; outline-width: 2px; background: rgba(247, 250, 252, .93); opacity: 1; white-space: nowrap; pointer-events: none; animation: thump .2s backwards cubic-bezier(.3, 0, .7, 1); }
 @keyframes thump { from { transform: rotate(-14deg) scale(2.6); opacity: 0; } 75% { transform: rotate(-4deg) scale(.92); opacity: 1; } }
 
@@ -326,6 +327,7 @@ h2 { margin: 0; font: 400 32px/1 var(--poster); letter-spacing: -.01em; }
   .cluster { flex-direction: row; align-items: flex-end; margin: -44px 0 2px; gap: 8px; } .dial { width: 132px; height: 132px; padding: 7px; } .ignition { width: 88px; height: 88px; padding: 6px; } .ignition span { font-size: 15.5px; } .read { bottom: 8px; font-size: 10px; } .read b { font-size: 19px; }
   .scribble.first { position: absolute; width: max-content; margin: 0; }
   .dmg { --d: 27px; padding: 3px 10px 8px; } .dmg small { font-size: 10.5px; } .hurt { width: 80px; height: 80px; padding: 10px 0; left: 10px; top: 10px; } .banners { top: 100px; left: 10px; gap: 4px; } .banner { font-size: 12.5px; padding: 5px 9px; } .verdict.stamp { top: 80px; font-size: 21px; padding: 7px 12px; }
+  .scribble.tip.again { bottom: 142px; font-size: 15px; padding: 5px 12px 2px; }
   .bail, .steer { bottom: max(14px, env(safe-area-inset-bottom)); } .bail { padding: 8px; border-radius: 18px; } .bail b { font-size: 24px; padding: 8px 18px; min-width: 130px; border-radius: 11px; } .bail kbd { display: none; } .steer { width: 220px; padding: 7px 12px 10px; gap: 5px; font-size: 12px; } .scribble.tip { bottom: 88px; font-size: 16px; }
   .chain { top: 64px; font-size: 12.5px; padding: 4px 10px 8px; } .chain b { font-size: 16px; } .bail.bag b { font-size: 21px; } .run-screen:has(.bail:not([hidden])) .steer { bottom: 86px; width: 180px; padding: 4px 10px 7px; }
   .lic { padding: 4px 9px; gap: 9px; } .lic .n { width: 32px; height: 32px; font-size: 14px; } .lic div { gap: 2px; } .lic div > b { font-size: 13.5px; } .lic u { height: 8px; } .lic small { font-size: 11px; }
