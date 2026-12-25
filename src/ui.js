@@ -121,6 +121,7 @@ export class UI {
     if (!save.own.props.includes(tool.id) && tool.id !== 'erase') tool.id = save.own.props[0];
     const daily = this.cbs.isDaily();
     const ownedV = VEHICLES.filter((v) => (daily ? v.id === daily.vehicle : save.own.vehicles.includes(v.id)));
+    const nextV = daily ? null : VEHICLES.filter((v) => !save.own.vehicles.includes(v.id)).sort((a, b) => a.price - b.price)[0];   // something to save up for
     const ownedP = PROPS.filter((p) => !p.hidden && save.own.props.includes(p.id));
     const ownedM = daily ? [map] : MAPS.filter((m) => save.own.maps.includes(m.id));
     const best = save.best[map.id] || 0, fixedRun = !!(daily && daily.friend), goals = this.cbs.goals(), jobs = this.cbs.jobs();
@@ -138,7 +139,7 @@ export class UI {
       : showGoals(goals).map((g) => `<span class="goal ${g.done ? 'done' : ''}"><i class="lamp"></i><span>${esc(g.text)}</span>${g.done || !g.pay ? '' : `<b>${COIN}${fmt(g.pay)}</b>`}</span>`).join('') + (jobs ? '' : goalCount(goals))}</div>
       <div class="dock">
         <div class="trays">
-        <div class="row"><span class="lbl">Ride</span><div class="items">${ownedV.map((v) => `<button class="item ${st.vehicle === v.id ? 'sel' : ''}" data-v="${v.id}" title="${esc(v.name)}"><img alt="" src="${thumb('vehicle', v, save.gold.includes(v.id))}"><span>${esc(v.name)}</span></button>`).join('')}</div></div>
+        <div class="row"><span class="lbl">Ride</span><div class="items">${ownedV.map((v) => `<button class="item ${st.vehicle === v.id ? 'sel' : ''}" data-v="${v.id}" title="${esc(v.name)}"><img alt="" src="${thumb('vehicle', v, save.gold.includes(v.id))}"><span>${esc(v.name)}</span></button>`).join('')}${nextV ? `<button class="item locked ${save.coins >= nextV.price ? 'can' : ''}" data-next="${esc(nextV.name)}" title="${esc(nextV.name)}, in the shop"><img alt="" src="${thumb('vehicle', nextV)}"><span>${save.coins >= nextV.price ? 'Buy it' : COIN + fmt(nextV.price)}</span></button>` : ''}</div></div>
         ${fixedRun ? '' : `<div class="row"><span class="lbl">Props <b class="slots">${st.props.length}/${this.cbs.upg('slots')}</b></span><div class="tools">
           <button class="tool ${tool.id === 'erase' ? 'sel' : ''}" data-p="erase" title="Remove a prop">${IC.erase}<span>Remove</span></button>
           <button class="tool" data-a="undo" title="Undo" ${this.cbs.canUndo() ? '' : 'disabled'}>${IC.undo}<span>Undo</span></button>
@@ -169,6 +170,7 @@ export class UI {
       dial.onpointerup = dial.onpointercancel = () => dial.classList.remove('held');
       dial.onclick = (e) => { if (e.target !== range) e.preventDefault(); };
     }
+    this.el.querySelectorAll('[data-next]').forEach((b) => (b.onclick = () => { this.cbs.audio.click(); this.showShop('vehicles', 'setup', b.dataset.next); }));
     this.el.querySelectorAll('[data-g]').forEach((b) => (b.onclick = () => { this.cbs.audio.click(); this.gtab = b.dataset.g; this.showSetup(); }));
     this.el.querySelectorAll('[data-j]').forEach((b) => (b.onclick = () => { this.cbs.audio.click(); this.cbs.takeJob(+b.dataset.j); }));
     this.el.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => { this.cbs.audio.click(); this.cbs.swapJob(+b.dataset.s); }));

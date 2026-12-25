@@ -131,6 +131,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .item img { width: 76px; height: 54px; object-fit: contain; }
 .item span { font-size: 11.5px; font-weight: 700; line-height: 1.05; min-height: 2.1em; display: grid; place-items: center; text-align: center; font-stretch: 85%; }
 .item:hover { filter: brightness(1.05); }
+/* the next one to save up for: a shape in the dark, until you can pay for it */
+.item.locked { background: #1D2740; --side: #0B101C; color: #B9C3D6; } .item.locked img { filter: brightness(0) invert(.42); } .item.locked span { grid-auto-flow: column; gap: 3px; }
+.item.locked.can { color: var(--mark); box-shadow: 0 4px 0 var(--side), inset 0 0 0 2px var(--mark); } .item.locked.can img { filter: none; }
 /* the one that's in: pressed down and lit */
 .item.sel { --side: #A97C00; background: radial-gradient(circle at 50% 38%, #FFF7D2, #FFD21F 75%); transform: translateY(3px); box-shadow: 0 1px 0 var(--side), 0 0 0 2.5px #fff, 0 0 14px rgba(255, 210, 31, .75); }
 .tools { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }

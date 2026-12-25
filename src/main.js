@@ -1338,6 +1338,40 @@ function resetOrbit() {
   const v = new THREE.Vector3(...m.view).sub(orbit.target);
   orbit.dist = v.length(); orbit.theta = Math.atan2(v.x, v.z); orbit.phi = Math.asin(v.y / orbit.dist);
   if (camera.aspect < 0.8) orbit.dist *= 1.5;   // portrait phones see less across, so stand further back
+  orbit.fit = true;
+}
+function aimOrbit() {
+  const t = orbit.target, d = orbit.dist;
+  camera.position.set(t.x + Math.sin(orbit.theta) * Math.cos(orbit.phi) * d, t.y + Math.sin(orbit.phi) * d, t.z + Math.cos(orbit.theta) * Math.cos(orbit.phi) * d);
+  camera.lookAt(t);
+}
+// a fresh look at a map has to show the ride at the start line, clear of the goals panel and the edges:
+// step back a little for what's missing, then slide the view over by the rest
+function fitStart() {
+  const panel = document.querySelector('.goals'), dock = document.querySelector('.dock');
+  if (!panel || !dock) return;
+  orbit.fit = false;
+  const w = window.innerWidth, h = window.innerHeight, g = panel.getBoundingClientRect(), floor = dock.getBoundingClientRect().top;
+  const [sx, sy, sz] = map.start, pad = Math.min(70, w * 0.12), right = new THREE.Vector3(), up = new THREE.Vector3();
+  const off = () => {
+    aimOrbit(); camera.updateMatrixWorld();
+    const v = tmp.set(sx, sy + 0.8, sz).project(camera), x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h;
+    let dx = Math.max(0, pad - x), dy = Math.max(0, 70 + pad / 2 - y);
+    // under the panel: out by whichever side is nearer, but never down into the dashboard
+    if (x + dx < g.right + pad / 2 && y + dy < g.bottom + pad / 2) {
+      const down = g.bottom + pad / 2 - y, over = g.right + pad / 2 - x;
+      if (y + down < floor - 40 && (down <= over || x + over > w * 0.6)) dy = down; else dx = over;
+    }
+    return [dx, dy];
+  };
+  const [ax, ay] = off();
+  orbit.dist *= 1 + Math.min(0.35, 0.6 * Math.max(ax / w, ay / h));
+  for (let k = 0; k < 3; k++) {
+    const [dx, dy] = off(); if (dx + dy < 1) break;
+    const far = tmp2.set(sx, sy, sz).sub(camera.position).dot(camera.getWorldDirection(tmp)), px = 2 * far * Math.tan(camera.fov * Math.PI / 360) / h;
+    camera.matrixWorld.extractBasis(right, up, tmp);
+    orbit.target.addScaledVector(right, -dx * px).addScaledVector(up, dy * px);
+  }
 }
 // the screens cover part of the view, so shift the picture to what's left: above the form in setup; beside the
 // title on wide screens, above it on tall ones
@@ -1415,9 +1449,9 @@ function updateCamera(dt) {
     sun.position.set(sx + 15, sy + 30, sz + 12); sun.target.position.set(sx, sy, sz);
     G.look = null;
   } else {
-    const t = orbit.target, d = orbit.dist;
-    camera.position.set(t.x + Math.sin(orbit.theta) * Math.cos(orbit.phi) * d, t.y + Math.sin(orbit.phi) * d, t.z + Math.cos(orbit.theta) * Math.cos(orbit.phi) * d);
-    camera.lookAt(t);
+    if (orbit.fit) fitStart();
+    aimOrbit();
+    const t = orbit.target;
     sun.position.set(t.x + 15, t.y + 35, t.z + 12); sun.target.position.copy(t);
     G.look = null;
   }
