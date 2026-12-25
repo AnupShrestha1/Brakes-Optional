@@ -1423,6 +1423,15 @@ function blocked(cx, cy, cz, p) {
   return false;
 }
 const LIFTS = [0, 3, 6, 10];
+const KEEP = 0.42, seen = new THREE.Vector3();
+function keepInView(p) {
+  const out = () => { camera.updateMatrixWorld(); seen.copy(p).project(camera); return seen.z > 1 ? 9 : Math.max(Math.abs(seen.x), Math.abs(seen.y)); };
+  if (out() <= KEEP) return;
+  // turn from where it was looking towards Buckle, just far enough
+  let a = 0, b = 1; const ahead = tmp2.copy(G.look);
+  for (let k = 0; k < 7; k++) { const m = (a + b) / 2; camera.lookAt(seen.lerpVectors(ahead, p, m)); if (out() > KEEP) a = m; else b = m; }
+  camera.lookAt(seen.lerpVectors(ahead, p, b));
+}
 function updateCamera(dt) {
   shiftView();
   if (G.state === 'run' || G.state === 'results' || G.state === 'replay') {
@@ -1453,6 +1462,8 @@ function updateCamera(dt) {
     if (!G.look) G.look = p.clone();
     G.look.lerp(tmp2.copy(p).addScaledVector(G.camV, 0.2), 1 - Math.exp(-dt * 8));
     camera.lookAt(G.look);
+    // looking ahead must never push Buckle out of the picture, least of all on a narrow phone
+    keepInView(p);
     sun.position.set(p.x + 15, p.y + 30, p.z + 10); sun.target.position.copy(p);
   } else if (G.state === 'menu') {
     // the title is a portrait of Buckle, waiting on his ride, in whatever he's wearing
