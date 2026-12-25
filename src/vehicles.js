@@ -225,6 +225,24 @@ export const VEHICLES = [
 ];
 export const vehicleById = (id) => VEHICLES.find((v) => v.id === id) || VEHICLES[0];
 
+// Gold plating: what's left to buy once everything else has been. The same model in shades of gold, and it pays more.
+export const GOLD_PAY = 1.25, GOLD_RANK = 8;
+export const goldPrice = (def) => 60000 + def.price * 4;
+const deep = new THREE.Color('#8A5A0C'), rich = new THREE.Color('#F2B21E'), pale = new THREE.Color('#FFE58A');
+export function gild(group) {
+  const done = new Map();
+  group.traverse((o) => {
+    if (!o.isMesh || !o.material || !o.material.color || o.material.transparent) return;
+    if (!done.has(o.material)) {
+      const m = o.material.clone(), c = m.color, l = Math.sqrt(0.3 * c.r + 0.59 * c.g + 0.11 * c.b);
+      m.color = l < 0.5 ? deep.clone().lerp(rich, l * 2) : rich.clone().lerp(pale, l * 2 - 1);
+      if (m.emissive) m.emissive.set('#5A3A00');
+      done.set(o.material, m);
+    }
+    o.material = done.get(o.material);
+  });
+}
+
 export class Vehicle {
   // build in the world with the chassis parked at ground point s (x, y, z), pitched by tilt radians about z
   constructor(scene, world, def, s, tilt, rider) {

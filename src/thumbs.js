@@ -5,6 +5,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { World } from './physics.js';
 import { spawnProp, updateProp } from './props.js';
 import { Rider } from './rider.js';
+import { gild } from './vehicles.js';
 
 let r = null, scene = null, cam = null;
 const cache = new Map();
@@ -18,8 +19,8 @@ function setup() {
   cam = new THREE.PerspectiveCamera(35, 4 / 3, 0.05, 100);
 }
 
-export function thumb(kind, def) {
-  const key = kind + ':' + def.id;
+export function thumb(kind, def, gold = false) {
+  const key = kind + ':' + def.id + (gold ? ':gold' : '');
   if (cache.has(key)) return cache.get(key);
   if (!r) setup();
   const holder = new THREE.Group(); scene.add(holder);
@@ -28,6 +29,7 @@ export function thumb(kind, def) {
     const tyre = new THREE.MeshLambertMaterial({ color: '#26262E', flatShading: true });
     for (const [x, y, z, rad] of def.wheels) { const t = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, Math.max(0.05, rad * 0.5), 14), tyre); t.rotation.x = Math.PI / 2; t.position.set(x, y, z); holder.add(t); }
     const flame = holder.userData.flame; if (flame) flame.visible = false;
+    if (gold) gild(holder);
   } else if (kind === 'outfit') {
     const buckle = new Rider(holder); buckle.setOutfit(def); buckle.spawn(new World(400), [0, 0, 0], 'sit'); buckle.update();
   } else {

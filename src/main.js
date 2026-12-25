@@ -7,7 +7,7 @@ import { claimCard } from './card.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { World, rot } from './physics.js';
 import { Rider, RIDER_BODY, PARTS } from './rider.js';
-import { Vehicle, VEHICLES, vehicleById, VEHICLE_BODY } from './vehicles.js';
+import { Vehicle, VEHICLES, vehicleById, VEHICLE_BODY, gild, goldPrice, GOLD_PAY, GOLD_RANK } from './vehicles.js';
 import { PROPS, propById, spawnProp, updateProp, removeProp, wake, discard, zonePush, stretch } from './props.js';
 import { MAPS, mapById, goalText } from './maps.js';
 import * as scraps from './scraps.js';
@@ -61,6 +61,7 @@ function loadSave() {
   s.miles = s.miles && typeof s.miles === 'object' ? s.miles : {};   // milestone steps already paid
   s.daily = s.daily && typeof s.daily === 'object' ? s.daily : {};   // {day, streak} of the last one beaten
   s.map = mapById(s.map).id;
+  s.gold = Array.isArray(s.gold) ? s.gold : [];   // rides that have been gold-plated
   s.medals = s.medals && typeof s.medals === 'object' ? s.medals : {};   // medals already paid, per map
   s.jobs = Array.isArray(s.jobs) ? s.jobs.filter((j) => j && j.t && j.n > 0 && (!j.map || s.own.maps.includes(j.map)) && (!j.ride || s.own.vehicles.includes(j.ride))).slice(0, 3) : [];
   s.sound = s.sound !== false; s.music = s.music !== false;
@@ -471,7 +472,7 @@ function buildWorld() {
   });
   props = [...fixed, ...st.props.map((p) => spawnProp(scene, world, propById(p.id), p.x, p.y, p.z, p.yaw, p.tilt || 0))];
   const tilt = (map.tilt || 0) * Math.PI / 180;
-  vehicle = new Vehicle(scene, world, vehicleById(st.vehicle), map.start, tilt, rider); scraps.fit(scene, vehicle); G.rideV = null;
+  vehicle = new Vehicle(scene, world, vehicleById(st.vehicle), map.start, tilt, rider); if (save.gold.includes(st.vehicle)) gild(vehicle.group); scraps.fit(scene, vehicle); G.rideV = null;
   world.onHit = onHit;
   lay(scene, map, surfaceAt);
   rider.update(); vehicle.update(0); for (const P of props) updateProp(P, world, 0);
@@ -568,7 +569,8 @@ function finishRun() {
   const bones = Object.keys(rider.broken).length;
   // on a friend's map you're paid at the rate of your own best one
   const rate = G.daily && G.daily.friend ? Math.min(map.pay, Math.max(...save.own.maps.map((m) => mapById(m).pay))) : map.pay;
-  const coins = Math.round((total / 10 + bones * 30) * upg('cash') * rate);
+  const plated = save.gold.includes(vehicle.def.id) ? GOLD_PAY : 1;
+  const coins = Math.round((total / 10 + bones * 30) * upg('cash') * rate * plated);
   const prevBest = save.best[map.id] || 0;
   // goals: each pays once
   const D = G.daily, done = D ? [] : save.goals[map.id] || (save.goals[map.id] = []);
@@ -626,7 +628,7 @@ function finishRun() {
     map: map.name, ride: vehicle.def.name, kmh: Math.round(launchKmh()),
     total, coins, bones, best: Math.round(G.best), record: !D && total > prevBest, prevBest, daily, tricks: G.tricks,
     parts: PARTS.map((p) => ({ id: p.id, name: p.name, dmg: Math.round(rider.dmg[p.id]), broken: !!rider.broken[p.id] })),
-    mult: upg('cash'), mapPay: rate, wallet: save.coins, goals: newGoals, near, licence, medal, next: nextUnlock(), photo: G.photo ? photo : null, replay: REC.frames.length > 30,
+    mult: upg('cash'), plated, mapPay: rate, wallet: save.coins, goals: newGoals, near, licence, medal, next: nextUnlock(), photo: G.photo ? photo : null, replay: REC.frames.length > 30,
   };
   ui.showResults(G.lastResult);
   setTimeout(() => { if (G.state === 'results') audio.stamp(); }, 560);   // as the stamp comes down
@@ -1625,6 +1627,13 @@ const ui = new UI({
     if (kind === 'props') tool.id = id;
     persist();
     return true;
+  },
+  // null until the licence is good enough; then what plating this ride costs, or 0 if it's done
+  goldFor: (v) => (save.gold.includes(v.id) ? 0 : save.rank >= GOLD_RANK ? goldPrice(v) : null),
+  goldPlate(id) {
+    const p = goldPrice(vehicleById(id));
+    if (save.gold.includes(id) || save.rank < GOLD_RANK || !save.own.vehicles.includes(id) || save.coins < p) return false;
+    save.coins -= p; save.gold.push(id); persist(); audio.buy(); return true;
   },
   buyUpgrade(k) {
     const u = UPGRADES[k], lv = save.upg[k];

@@ -138,7 +138,7 @@ export class UI {
       : showGoals(goals).map((g) => `<span class="goal ${g.done ? 'done' : ''}"><i class="lamp"></i><span>${esc(g.text)}</span>${g.done || !g.pay ? '' : `<b>${COIN}${fmt(g.pay)}</b>`}</span>`).join('') + (jobs ? '' : goalCount(goals))}</div>
       <div class="dock">
         <div class="trays">
-        <div class="row"><span class="lbl">Ride</span><div class="items">${ownedV.map((v) => `<button class="item ${st.vehicle === v.id ? 'sel' : ''}" data-v="${v.id}" title="${esc(v.name)}"><img alt="" src="${thumb('vehicle', v)}"><span>${esc(v.name)}</span></button>`).join('')}</div></div>
+        <div class="row"><span class="lbl">Ride</span><div class="items">${ownedV.map((v) => `<button class="item ${st.vehicle === v.id ? 'sel' : ''}" data-v="${v.id}" title="${esc(v.name)}"><img alt="" src="${thumb('vehicle', v, save.gold.includes(v.id))}"><span>${esc(v.name)}</span></button>`).join('')}</div></div>
         ${fixedRun ? '' : `<div class="row"><span class="lbl">Props <b class="slots">${st.props.length}/${this.cbs.upg('slots')}</b></span><div class="tools">
           <button class="tool ${tool.id === 'erase' ? 'sel' : ''}" data-p="erase" title="Remove a prop">${IC.erase}<span>Remove</span></button>
           <button class="tool" data-a="undo" title="Undo" ${this.cbs.canUndo() ? '' : 'disabled'}>${IC.undo}<span>Undo</span></button>
@@ -263,7 +263,7 @@ export class UI {
     r.stamp = stamp;
     // everything the run earned, and where it came from
     const sum = (l, k) => l.reduce((n, x) => n + x[k], 0), tr = sum(r.tricks, 'coins'), go = sum(r.goals, 'pay'), paid = r.coins + tr + go;
-    const times = [r.mapPay > 1 ? `×${r.mapPay} map` : '', r.mult > 1 ? `×${r.mult} insurance` : ''].filter(Boolean).join(', ');
+    const times = [r.mapPay > 1 ? `×${r.mapPay} map` : '', r.mult > 1 ? `×${r.mult} insurance` : '', r.plated > 1 ? `×${r.plated} gold` : ''].filter(Boolean).join(', ');
     const split = [`${fmt(r.coins)} damage${times ? ` (${times})` : ''}`, tr ? `${fmt(tr)} tricks` : '', go ? `${fmt(go)} goals` : ''].filter(Boolean).join(' + ');
     const where = (/^(Rush|Quarry|Baggage)/.test(r.map) ? '' : 'the ') + r.map;
     r.cause = r.ride === 'Human Cannon' ? `Was fired out of a cannon at ${where}` : `Took ${/^[aeiou]/i.test(r.ride) ? 'an' : 'a'} ${r.ride.toLowerCase()} to ${where} at ${r.kmh} km/h`;
@@ -321,20 +321,22 @@ export class UI {
       const list = { maps: MAPS, vehicles: VEHICLES, props: PROPS.filter((p) => !p.hidden).sort((a, b) => a.price - b.price), outfits: OUTFITS }[tab], kind = tab.slice(0, -1);
       cards = list.map((it) => {
         const own = save.own[tab].includes(it.id);
+        const gold = kind === 'vehicle' && own ? this.cbs.goldFor(it) : null;
         const worn = kind === 'outfit' && save.outfit === it.id;
-        return `<div class="card ${kind} ${own ? 'got' : ''} ${worn ? 'worn' : ''} ${it.name === look ? 'look' : ''}"><div class="pic"><img alt="" src="${kind === 'map' ? this.cbs.mapThumb(it) : thumb(kind, it)}">${it.pay > 1 ? `<span class="pays">Pays ×${it.pay}</span>` : ''}${kind === 'map' && own ? medalRow(this.cbs.medals(it.id).have) : ''}</div>
+        return `<div class="card ${kind} ${own ? 'got' : ''} ${worn || gold === 0 ? 'worn' : ''} ${it.name === look ? 'look' : ''}"><div class="pic"><img alt="" src="${kind === 'map' ? this.cbs.mapThumb(it) : thumb(kind, it, gold === 0)}">${it.pay > 1 ? `<span class="pays">Pays ×${it.pay}</span>` : ''}${kind === 'map' && own ? medalRow(this.cbs.medals(it.id).have) : ''}</div>
           <div class="ct"><b>${esc(it.name)}</b><small>${esc(it.blurb)}</small></div>
-          ${own && kind === 'outfit' && !worn ? `<button class="btn" data-w="${it.id}">Wear</button>` : own ? `<span class="have">${worn ? 'Wearing' : 'Owned'}</span>` : it.rank ? `<span class="have need">Licence rank ${it.rank}</span>` : `<button class="btn buy ${save.coins < it.price ? 'poor' : ''}" data-b="${it.id}">${COIN}${fmt(it.price)}</button>`}</div>`;
+          ${own && kind === 'outfit' && !worn ? `<button class="btn" data-w="${it.id}">Wear</button>` : gold ? `<button class="btn buy plate-it ${save.coins < gold ? 'poor' : ''}" data-gold="${it.id}" title="Gold-plate it: pays 25% more coins"><small>Gold-plate</small>${COIN}${fmt(gold)}</button>` : own ? `<span class="have">${worn ? 'Wearing' : gold === 0 ? 'Solid gold' : 'Owned'}</span>` : it.rank ? `<span class="have need">Licence rank ${it.rank}</span>` : `<button class="btn buy ${save.coins < it.price ? 'poor' : ''}" data-b="${it.id}">${COIN}${fmt(it.price)}</button>`}</div>`;
       }).join('');
     }
     this.set(`
       <div class="shop">
         <div class="shead"><button class="btn sq" data-a="back" aria-label="Back" title="Back">${IC.back}</button><h2>Shop</h2>${this.wallet()}</div>
         <div class="tabs">${tabs.map(([k, n]) => `<button class="tab ${k === tab ? 'sel' : ''}" data-t="${k}">${n}</button>`).join('')}</div>
-        <div class="cards">${cards}</div>
+        <div class="cards">${tab === 'vehicles' && save.rank >= 5 ? `<p class="shopnote">${save.rank < 8 ? 'Reach licence rank 8 and you can gold-plate your rides.' : 'A gold-plated ride pays 25% more coins.'}</p>` : ''}${cards}</div>
       </div>`, 'screen shop-screen');
     this.el.querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => { this.cbs.audio.click(); this.showShop(b.dataset.t, from); }));
     this.el.querySelectorAll('[data-b]').forEach((b) => (b.onclick = () => { if (this.cbs.buy(tab, b.dataset.b)) { if (tab === 'outfits') this.cbs.wear(b.dataset.b); this.showShop(tab, from); } else this.nope(b); }));
+    this.el.querySelectorAll('[data-gold]').forEach((b) => (b.onclick = () => { if (this.cbs.goldPlate(b.dataset.gold)) { const y = $('.cards', this.el).scrollTop; this.showShop(tab, from); $('.cards', this.el).scrollTop = y; } else this.nope(b); }));
     this.el.querySelectorAll('[data-w]').forEach((b) => (b.onclick = () => { this.cbs.audio.click(); this.cbs.wear(b.dataset.w); this.showShop(tab, from); }));
     this.el.querySelectorAll('[data-u]').forEach((b) => (b.onclick = () => { if (this.cbs.buyUpgrade(b.dataset.u)) this.showShop(tab, from); else this.nope(b); }));
     this.el.querySelector('.card.look')?.scrollIntoView({ block: 'center' });

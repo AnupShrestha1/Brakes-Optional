@@ -18,6 +18,12 @@ Every hit hurts, and every hurt pays:
 - **Challenge a friend** on the results screen copies a link to your exact course, with your damage as the score to beat. The course travels in the link itself.
 - The incident log on the Stats page lists twenty odd ways to get hurt. Each pays a bonus the first time.
 - Career milestones on the Stats page pay out as the totals climb.
+- Once Buckle is off the ride, **Airbag!** (`Space` again) fires them back into the air. Upgrades add up to three more per run.
+- Four or more hits in quick succession make a pile-up, which pays more the longer it gets.
+- A driving licence ranks up with career damage and hands over coins, props and outfits you can't buy.
+- Every map has bronze, silver, gold and platinum medals for damage in one run.
+- Three jobs are on the go at any time, made from the maps and rides you own. Swap one per crash.
+- From licence rank 8, rides can be gold-plated to pay 25% more coins.
 - Each map has six goals, shown three at a time, that each pay a one-time bonus.
 
 Play it at **https://brakes-optional.vercel.app**.

@@ -269,6 +269,8 @@ h2 { margin: 0; font: 400 32px/1 var(--poster); letter-spacing: -.01em; }
 .have.need { color: #55617A; } .have.need::before { display: none; }
 .bagart { width: 130px; height: 108px; }
 .card.worn { background: linear-gradient(#FFF7D2, #FFE27D); }
+.plate-it small { font: 800 12.5px/1 var(--form); }
+.shopnote { grid-column: 1 / -1; margin: -4px 0; color: #fff; font-size: 14.5px; }
 /* what you came for */
 .card.look { outline: 5px solid var(--mark); outline-offset: 3px; animation: here .5s 2 alternate; } @keyframes here { to { transform: scale(1.04); } }
 .pips { display: flex; gap: 4px; margin: 4px 0; } .pips i { flex: 1; height: 13px; border: 2px solid var(--ink); border-radius: 4px; background: #fff; } .pips i.on { background: var(--red); } .now b { font-weight: 800; }
@@ -301,9 +303,10 @@ h2 { margin: 0; font: 400 32px/1 var(--poster); letter-spacing: -.01em; }
   .results .btns { position: sticky; bottom: -12px; z-index: 2; margin: 0 -8px; padding: 9px 8px 15px; background: var(--paper); border-top: 2.5px solid var(--ink); gap: 9px 6px; } .results .btns .btn { padding: 8px 8px 11px; font-size: 12.5px; gap: 5px; } .results .btns .btn.big { font-size: 22px; padding: 11px 11px 14px; }
   .replaytag { left: 50%; top: 88px; translate: -50% 0; white-space: nowrap; font-size: 13px; }
   .chain { top: 84px; font-size: 13px; } .chain b { font-size: 18px; } .lic { padding: 7px 10px 7px 8px; gap: 9px; } .licence { grid-template-columns: 78px minmax(0, 1fr); gap: 11px; } .licence img { width: 78px; height: 78px; } .licence .n { position: absolute; display: none; } .licence div > b { font-size: 18px; }
+  .plate-it { flex-wrap: wrap; gap: 1px 6px; padding-inline: 4px; } .plate-it small { flex: 0 0 100%; text-align: center; }
   .log, .miles { grid-template-columns: 1fr; } .career { --d: 21px; gap: 10px 16px; }
   .shop .shead { padding: 10px 10px 8px; } .shop h2 { font-size: 27px; } .tabs { padding: 0 6px; gap: 3px; } .tab { flex: 1 1 auto; padding: 8px 3px 7px; font-size: 11.5px; border-width: 2.5px; border-radius: 9px 9px 0 0; }
-  .cards { grid-template-columns: 1fr 1fr; gap: 15px 10px; padding: 14px 10px 24px; } .card { padding: 6px 6px 11px; border-width: 2.5px; } .pic { height: 100px; } .ct > b { font-size: 15px; } .ct small { font-size: 12.5px; } .card > .btn { font-size: 15px; } .face { width: 90px; height: 90px; } .times { font-size: 34px; } .pic.slots > img { width: 80px; height: 60px; }
+  .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px 10px; padding: 14px 10px 24px; } .card { padding: 6px 6px 11px; border-width: 2.5px; } .pic { height: 100px; } .ct > b { font-size: 15px; } .ct small { font-size: 12.5px; } .card > .btn { font-size: 15px; } .face { width: 90px; height: 90px; } .times { font-size: 34px; } .pic.slots > img { width: 80px; height: 60px; }
 }
 @media (max-height: 700px) and (min-width: 521px) { .title { gap: 18px; } .logo { font-size: 56px; } .menu { gap: 11px; } .pedals { height: 104px; } }
 /* a phone held sideways: wide but very short */
