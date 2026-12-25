@@ -12,6 +12,7 @@ export const MILESTONES = [
   { id: 'tnt', name: 'Unlicensed demolition', text: 'TNT crates set off', steps: [5, 50, 200], pays: [500, 2500, 8000] },
   { id: 'air', name: 'No parachute', text: 'seconds in the air', steps: [30, 300, 1500], pays: [300, 2000, 8000] },
   { id: 'flips', name: 'Head over heels', text: 'flips', steps: [5, 50, 200], pays: [300, 2000, 8000] },
+  { id: 'bulls', name: 'On target', text: 'bullseyes', steps: [3, 25, 100], pays: [400, 4000, 15000] },
   { id: 'rides', name: 'Any vehicle, any driver', text: 'rides owned', steps: [4, 8, 12, 15], pays: [500, 2500, 8000, 10000] },
   { id: 'maps', name: 'Banned from', text: 'maps owned', steps: [3, 6, 10, 14], pays: [500, 3000, 10000, 15000] },
   { id: 'gold', name: 'Midas touch', text: 'rides gold-plated', steps: [1, 5, 15], pays: [10000, 40000, 100000] },
@@ -22,7 +23,7 @@ export const MILESTONES = [
 export function career(save) {
   const s = save.stats;
   return {
-    damage: s.damage, bones: s.bones, runs: s.runs, bestHit: s.bestHit, tnt: s.tnt || 0, air: Math.floor(s.air || 0), flips: s.flips || 0,
+    damage: s.damage, bones: s.bones, runs: s.runs, bestHit: s.bestHit, tnt: s.tnt || 0, air: Math.floor(s.air || 0), flips: s.flips || 0, bulls: s.bulls || 0,
     gold: (save.gold || []).length, medals: medalCount(save), rides: save.own.vehicles.length, maps: save.own.maps.length, goals: Object.values(save.goals).reduce((a, g) => a + (g || []).filter(Boolean).length, 0),
   };
 }

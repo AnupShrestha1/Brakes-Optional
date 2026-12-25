@@ -20,6 +20,7 @@ import { award, medalsFor, medalTargets, MEDALS } from './medals.js';
 import { fillJobs, jobText, makeJob, workJobs } from './jobs.js';
 import { RANKS, rankAt, prizeAt, promote } from './licence.js';
 import { drawBag, KICK, SHOVE, LOCK } from './airbag.js';
+import { bullHit, bullSpot, drawBullseye, moveOn, onTarget, paint } from './bullseye.js';
 import { lay, pickUp, taken, drawTrail } from './trail.js';
 import { audio } from './audio.js';
 import { OUTFITS, outfitById } from './outfits.js';
@@ -474,7 +475,7 @@ function buildWorld() {
   const tilt = (map.tilt || 0) * Math.PI / 180;
   vehicle = new Vehicle(scene, world, vehicleById(st.vehicle), map.start, tilt, rider); if (save.gold.includes(st.vehicle)) gild(vehicle.group); scraps.fit(scene, vehicle); G.rideV = null;
   world.onHit = onHit;
-  lay(scene, map, surfaceAt);
+  lay(scene, map, surfaceAt); paint(scene, G.daily ? null : map.id);
   rider.update(); vehicle.update(0); for (const P of props) updateProp(P, world, 0);
   renderer.compile(scene, camera);   // everything, seen yet or not: otherwise it stalls the run on first sight
 }
@@ -547,7 +548,7 @@ function launch() {
   G.bags = upg('bags'); G.fired = []; G.offAt = -9; G.chain = 0; G.chainAt = -9; G.bestChain = 0;
   G.pins = 0; G.cones = 0; G.tip = []; G.bees = []; G.bailAt = -9; G.fell = -9; G.zapAt = -9; G.nick = false; G.snack = null; G.photo = G.say = false;
   for (const P of props) if (P.drive) { P.drive.z = P.drive.z0; P.drive.honk = -9; }   // every run meets the same traffic
-  G.gasAt = undefined; G.gasShown = false;
+  G.gasAt = undefined; G.gasShown = false; G.lands = [];
   G.state = 'run'; G.juice = STEER_TIME; G.air = 0; G.spin = 0; G.ang = null; G.tricks = []; G.maxAir = 0; G.maxFlips = 0; G.airSum = 0; G.flipSum = 0; G.top = 0; G.bump = null; G.bumpT = 0; G.gusts = 0; G.waited = 0; G.log = new Set(); drag.x = drag.y = 0; G.eject = false; G.vPrev = null; REC.frames = []; G.t = 0; G.still = 0; G.idle = 0; G.hitAt = 0; G.slowAt = -9; G.hits = []; G.best = 0; G.slow = 0; G.timeScale = 1; G.lift = 0; G.camPos = null; G.camV = null;
   ui.showRun();
   audio.whoosh();
@@ -564,6 +565,7 @@ function finishRun() {
   if (found) G.tricks.push({ name: found > 1 ? `${found} coins on the way` : 'One coin on the way', coins: Math.round(5 * found * map.pay) });
   if (G.cones) G.tricks.push({ name: G.cones > 1 ? `${G.cones} cones` : 'One cone', coins: 10 * G.cones });
   G.state = 'results';
+  if (!G.daily) { moveOn(map.id, G.lands, surfaceAt, bullHit()); if (bullHit()) save.stats.bulls = (save.stats.bulls || 0) + 1; }
   platform.gameplayStop();
   const total = Math.round(rider.total);
   const bones = Object.keys(rider.broken).length;
@@ -574,7 +576,7 @@ function finishRun() {
   const prevBest = save.best[map.id] || 0;
   // goals: each pays once
   const D = G.daily, done = D ? [] : save.goals[map.id] || (save.goals[map.id] = []);
-  const got = { dmg: total, bones, hit: Math.round(G.best), head: Math.round(rider.dmg.head), tnt: G.tnt || 0, air: G.maxAir, flip: G.maxFlips, top: G.top, pins: G.pins || 0, cones: G.cones, chain: G.bestChain, bags: G.fired.length };
+  const got = { dmg: total, bones, hit: Math.round(G.best), head: Math.round(rider.dmg.head), tnt: G.tnt || 0, air: G.maxAir, flip: G.maxFlips, top: G.top, pins: G.pins || 0, cones: G.cones, chain: G.bestChain, bags: G.fired.length, bull: bullHit() ? 1 : 0 };
   const newGoals = [];
   if (!D) (map.goals || []).forEach((g, k) => { if (!done[k] && got[g.t] >= g.n) { done[k] = true; newGoals.push({ text: goalText(g), pay: g.pay }); } });
   // the unfinished goal this run came closest to
@@ -719,6 +721,7 @@ function frame() {
   updateBooms(dt);
   { const c = rider.id.chest; drawBag(scene, G.state === 'run' || G.state === 'replay' ? G.fired : [], G.state === 'replay' ? G.rt : G.t, [world.x[c], world.y[c], world.z[c]]); }
   drawTrail(G.state === 'replay' ? G.rt : G.state === 'run' || G.state === 'results' ? G.t : 0, performance.now() / 1000);
+  drawBullseye(G.state === 'replay' ? G.rt : G.state === 'run' || G.state === 'results' ? G.t : 0, performance.now() / 1000);
   { const c = rider.id.chest; drawBees(scene, G.bees, G.state === 'replay' ? G.rt : G.t, [world.x[c], world.y[c], world.z[c]], performance.now() / 1000); }
   updateDebris(G.state === 'run' ? dt * G.timeScale : G.state === 'replay' ? dt * 0.5 : dt);
   if (G.state !== 'menu') scraps.updateScraps(G.state === 'run' ? dt * G.timeScale : G.state === 'replay' ? dt * 0.5 : dt, world);
@@ -804,6 +807,7 @@ function processHits() {
   if (sum > 60 && sum >= G.best) G.say = G.t;   // say cheese
   G.best = Math.max(G.best, sum);
   chainOn(sum);
+  if (!vehicle.attached && G.lands.length < 40) G.lands.push([...riderPos()]);
   const i = top.i;
   ui.popDamage(sum, new THREE.Vector3(world.x[i], world.y[i], world.z[i]), top.part.name);
   spray(world.x[i], world.y[i], world.z[i], Math.min(24, 3 + sum / 12), 2 + Math.min(6, sum / 40), map.dust || ['#B8A88A', '#9A8C72', '#D8CCB0']);
@@ -900,6 +904,10 @@ function simStep(step) {
   if (G.chain && G.t - G.chainAt > CHAIN_GAP) endChain();
   countPins();
   if (map.trail && pickUp(vehicle.attached ? vehicle.box.c : riderPos(), G.t)) { audio.coin(1); const [n, all] = taken(); if (n === all) ui.banner('Every coin', 'trick'); }
+  if (!vehicle.attached && onTarget(riderPos(), G.t)) {
+    const c = Math.round(200 * map.pay), [x, y, z] = bullSpot(); G.tricks.push({ name: 'Bullseye', coins: c }); ui.banner(`Bullseye! +${c}`, 'trick'); audio.coin(3);
+    spray(x, y + 0.3, z, 26, 6, ['#D6202C', '#FFFFFF', '#FFD21F'], 0.1);
+  }
   for (const s of G.bees) if (sting(s, G.t)) stung(s);
   if (G.snack) { const c = Math.round(50 * map.pay), q = G.snack.boxes[0].c; G.snack = null; G.tricks.push({ name: 'Exact change', coins: c }); ui.banner(`Exact change +${c}`, 'trick'); audio.coin(2); spray(q[0], q[1] + 0.5, q[2], 24, 6, ['#FFD21F', '#F7B955', '#3FA7E0', '#FFFFFF'], 0.1); }
   if (G.nick) { G.nick = false; G.log.add('bail'); const c = Math.round(120 * map.pay); G.tricks.push({ name: 'Last-second bail', coins: c }); ui.banner(`Last-second bail +${c}`, 'trick'); audio.coin(2); }

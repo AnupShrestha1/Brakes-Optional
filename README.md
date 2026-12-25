@@ -19,6 +19,7 @@ Every hit hurts, and every hurt pays:
 - The incident log on the Stats page lists twenty odd ways to get hurt. Each pays a bonus the first time.
 - Career milestones on the Stats page pay out as the totals climb.
 - Once Buckle is off the ride, **Airbag!** (`Space` again) fires them back into the air. Upgrades add up to three more per run.
+- A bullseye is painted near where Buckle landed last time. Steer them onto it for a bonus and it moves somewhere new.
 - Four or more hits in quick succession make a pile-up, which pays more the longer it gets.
 - A driving licence ranks up with career damage and hands over coins, props and outfits you can't buy.
 - Every map has bronze, silver, gold and platinum medals for damage in one run.
@@ -62,6 +63,7 @@ Then open http://localhost:8080/. On localhost, `?test` switches to a separate t
 | `src/card.js` | Draws the damage claim as a picture to save or send. |
 | `src/daily.js` | The daily challenge: which map, ride and target each date gets, and streaks. |
 | `src/bees.js` | The swarm from a knocked-over Beehive. |
+| `src/bullseye.js` | The target painted near where Buckle came down last time. |
 | `src/jobs.js` | Three jobs at a time, made from what the player owns. |
 | `src/medals.js` | Bronze to platinum damage targets per map. |
 | `src/licence.js` | The driving licence: career ranks and what they hand over. |

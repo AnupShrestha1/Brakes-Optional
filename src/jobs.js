@@ -25,6 +25,7 @@ export function makeJob(save, others = []) {
     () => ({ t: 'dmg', n: nice(9000 + p * 6000), sum: true, hard: 1.3 }),
     () => ({ t: 'bones', n: 10 + p * 2, sum: true, hard: 1.2 }),
     () => ({ t: 'bags', n: 4 + save.upg.bags * 3, sum: true, hard: 1.1 }),
+    () => ({ t: 'bull', n: 2, sum: true, hard: 1.5 }),
     () => ({ t: 'plain', n: nice(2000 + p * 900), hard: 1.4 }),
   ];
   let j; for (let k = 0; k < 12; k++) { j = pickOf(kinds)(); if (!others.some((o) => o.t === j.t && !!o.sum === !!j.sum)) break; }
@@ -34,7 +35,7 @@ export function makeJob(save, others = []) {
 export function fillJobs(save) { while (save.jobs.length < 3) save.jobs.push(makeJob(save, save.jobs)); return save.jobs; }
 export function jobText(j) {
   const n = j.n.toLocaleString('en-US'), where = j.map ? `, ${mapById(j.map).name}` : j.ride ? `, ${vehicleById(j.ride).name}` : '';
-  const what = { dmg: j.sum ? `Add up ${n} damage` : `${n} damage`, bones: j.sum ? `Break ${n} bones in all` : j.n === 4 ? 'Break every limb' : `Break ${n} bones`, hit: `One hit of ${n}`, head: `${n} to the head`, flip: j.n > 1 ? `${n} flips in one jump` : 'Do a flip', air: `${n}s in the air`, chain: `A ${n}-hit pile-up`, bags: `Fire ${n} airbags`, plain: `${n} damage without an airbag` }[j.t];
+  const what = { dmg: j.sum ? `Add up ${n} damage` : `${n} damage`, bones: j.sum ? `Break ${n} bones in all` : j.n === 4 ? 'Break every limb' : `Break ${n} bones`, hit: `One hit of ${n}`, head: `${n} to the head`, flip: j.n > 1 ? `${n} flips in one jump` : 'Do a flip', air: `${n}s in the air`, chain: `A ${n}-hit pile-up`, bags: `Fire ${n} airbags`, bull: `Hit ${n} bullseyes`, plain: `${n} damage without an airbag` }[j.t];
   return what + where;
 }
 // after a run: moves the jobs along, replaces the finished ones, and returns those as [{ text, pay }]
