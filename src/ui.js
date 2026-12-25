@@ -5,6 +5,7 @@ import { MILESTONES, career } from './milestones.js';
 import { INCIDENTS } from './incidents.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { thumb } from './thumbs.js';
+import { MEDALS } from './medals.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const fmt = (n) => Math.round(n).toLocaleString('en-US');
@@ -78,6 +79,15 @@ function roll(el, n) {
 // three goals at a time: what's still to do first, topped up with finished ones
 const showGoals = (gs) => [...gs.filter((g) => !g.done), ...gs.filter((g) => g.done).reverse()].slice(0, 3);
 const goalCount = (gs) => gs.length > 3 ? `<span class="goalcount">${gs.filter((g) => g.done).length} of ${gs.length} goals done</span>` : '';
+// a great run can finish a dozen things at once: the best few by name, the rest added up
+function topRewards(goals, most = 5) {
+  if (goals.length <= most) return goals;
+  const rank = (g) => (g.medal >= 0 ? 0 : /^(Licence|Job|Daily)/.test(g.text) ? 1 : 2);
+  const l = [...goals].sort((a, b) => rank(a) - rank(b) || b.pay - a.pay), rest = l.slice(most - 1);
+  return [...l.slice(0, most - 1), { text: `${rest.length} more goals and firsts`, pay: rest.reduce((a, g) => a + g.pay, 0) }];
+}
+// the four medals of a map, the ones you hold in colour
+const medalRow = (have) => `<span class="medals" role="img" aria-label="${have} of 4 medals">${MEDALS.map(([, c], k) => `<i ${k < have ? `class="has" style="--c:${c}"` : ''}></i>`).join('')}</span>`;
 export class UI {
   constructor(cbs) {
     this.cbs = cbs;
@@ -113,15 +123,19 @@ export class UI {
     const ownedV = VEHICLES.filter((v) => (daily ? v.id === daily.vehicle : save.own.vehicles.includes(v.id)));
     const ownedP = PROPS.filter((p) => !p.hidden && save.own.props.includes(p.id));
     const ownedM = daily ? [map] : MAPS.filter((m) => save.own.maps.includes(m.id));
-    const best = save.best[map.id] || 0, fixedRun = !!(daily && daily.friend);
+    const best = save.best[map.id] || 0, fixedRun = !!(daily && daily.friend), goals = this.cbs.goals(), jobs = this.cbs.jobs();
+    // the jobs come to the front once a map's goals are done, or when you've asked for them
+    const onJobs = !!jobs && (this.gtab ? this.gtab === 'jobs' : goals.every((g) => g.done));
     this.set(`
       <div class="top">
         <button class="btn sq" data-a="back" aria-label="Menu" title="Menu">${IC.back}</button>
-        <div class="mapsel">${ownedM.length > 1 ? `<button class="arrow" data-a="prevmap" aria-label="Previous map">${IC.back}</button>` : ''}<div class="plate"><b>${esc(map.name)}</b><small>${daily ? (daily.friend ? 'Challenge from a friend' : 'Daily challenge') : best ? `Best ${fmt(best)}` : 'No crashes yet'}</small></div>${ownedM.length > 1 ? `<button class="arrow" data-a="nextmap" aria-label="Next map">${IC.next}</button>` : ''}</div>
+        <div class="mapsel">${ownedM.length > 1 ? `<button class="arrow" data-a="prevmap" aria-label="Previous map">${IC.back}</button>` : ''}<div class="plate"><b>${esc(map.name)}</b><small>${daily ? (daily.friend ? 'Challenge from a friend' : 'Daily challenge') : best ? `Best ${fmt(best)}${medalRow(this.cbs.medals(map.id).have)}` : 'No crashes yet'}</small></div>${ownedM.length > 1 ? `<button class="arrow" data-a="nextmap" aria-label="Next map">${IC.next}</button>` : ''}</div>
         ${this.wallet()}
         <button class="btn sm" data-a="shop">${IC.shop}<span>Shop</span></button>
       </div>
-      <div class="goals">${showGoals(this.cbs.goals()).map((g) => `<span class="goal ${g.done ? 'done' : ''}"><i class="lamp"></i><span>${esc(g.text)}</span>${g.done || !g.pay ? '' : `<b>${COIN}${fmt(g.pay)}</b>`}</span>`).join('')}${goalCount(this.cbs.goals())}</div>
+      <div class="goals">${jobs ? `<div class="gtabs"><button class="${onJobs ? '' : 'sel'}" data-g="goals">Map goals <b>${goals.filter((g) => g.done).length}/${goals.length}</b></button><button class="${onJobs ? 'sel' : ''}" data-g="jobs">Jobs</button></div>` : ''}
+        ${onJobs ? jobs.map((j, k) => `<span class="goal job"><button data-j="${k}" title="Set me up for this"><i class="lamp"></i><span>${esc(j.text)}${j.sum && j.got ? ` <em>${fmt(j.got)} so far</em>` : ''}</span><b>${COIN}${fmt(j.pay)}</b></button>${this.cbs.canSwap() ? `<button class="swap" data-s="${k}" aria-label="Swap this job" title="Swap for another job (one per crash)">${IC.again}</button>` : ''}</span>`).join('')
+      : showGoals(goals).map((g) => `<span class="goal ${g.done ? 'done' : ''}"><i class="lamp"></i><span>${esc(g.text)}</span>${g.done || !g.pay ? '' : `<b>${COIN}${fmt(g.pay)}</b>`}</span>`).join('') + (jobs ? '' : goalCount(goals))}</div>
       <div class="dock">
         <div class="trays">
         <div class="row"><span class="lbl">Ride</span><div class="items">${ownedV.map((v) => `<button class="item ${st.vehicle === v.id ? 'sel' : ''}" data-v="${v.id}" title="${esc(v.name)}"><img alt="" src="${thumb('vehicle', v)}"><span>${esc(v.name)}</span></button>`).join('')}</div></div>
@@ -155,6 +169,9 @@ export class UI {
       dial.onpointerup = dial.onpointercancel = () => dial.classList.remove('held');
       dial.onclick = (e) => { if (e.target !== range) e.preventDefault(); };
     }
+    this.el.querySelectorAll('[data-g]').forEach((b) => (b.onclick = () => { this.cbs.audio.click(); this.gtab = b.dataset.g; this.showSetup(); }));
+    this.el.querySelectorAll('[data-j]').forEach((b) => (b.onclick = () => { this.cbs.audio.click(); this.cbs.takeJob(+b.dataset.j); }));
+    this.el.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => { this.cbs.audio.click(); this.cbs.swapJob(+b.dataset.s); }));
     this.el.querySelectorAll('[data-v]').forEach((b) => (b.onclick = () => { this.cbs.audio.click(); this.cbs.pickVehicle(b.dataset.v); this.showSetup(); }));
     this.el.querySelectorAll('[data-p]').forEach((b) => (b.onclick = () => { this.cbs.audio.click(); tool.id = b.dataset.p; this.showSetup(); }));
     const cycle = (d) => { const i = ownedM.findIndex((m) => m.id === map.id); this.cbs.pickMap(ownedM[(i + d + ownedM.length) % ownedM.length].id); this.showSetup(); };
@@ -242,7 +259,7 @@ export class UI {
 
   showResults(r) {
     const dmg = Object.fromEntries(r.parts.map((p) => [p.id, p.dmg])), broken = Object.fromEntries(r.parts.map((p) => [p.id, p.broken]));
-    const stamp = r.daily ? (r.daily.won ? (r.daily.friend ? 'You win' : 'Daily beaten') : r.daily.friend && r.total === r.daily.target ? 'Dead heat' : `Needs ${fmt(r.daily.target + (r.daily.friend ? 1 : 0))}`) : r.record ? 'New record' : r.total < 100 ? 'Barely hurt' : r.bones >= 4 ? 'Write-off' : 'Paid';
+    const stamp = r.daily ? (r.daily.won ? (r.daily.friend ? 'You win' : 'Daily beaten') : r.daily.friend && r.total === r.daily.target ? 'Dead heat' : `Needs ${fmt(r.daily.target + (r.daily.friend ? 1 : 0))}`) : r.medal >= 0 ? `${MEDALS[r.medal][0]} medal` : r.record ? 'New record' : r.total < 100 ? 'Barely hurt' : r.bones >= 4 ? 'Write-off' : 'Paid';
     r.stamp = stamp;
     // everything the run earned, and where it came from
     const sum = (l, k) => l.reduce((n, x) => n + x[k], 0), tr = sum(r.tricks, 'coins'), go = sum(r.goals, 'pay'), paid = r.coins + tr + go;
@@ -261,7 +278,7 @@ export class UI {
         <div class="half"><div class="proof">${r.photo ? `<button class="photo" data-a="replay" aria-label="Replay"><span>Exhibit A</span></button>` : ''}<div class="told"><div class="facts"><span>Biggest hit <b>${fmt(r.best)}</b></span>${r.daily ? '' : `<span>Map best <b>${fmt(Math.max(r.total, r.prevBest))}</b></span>`}${r.tricks.length ? `<span>${r.tricks.length > 1 ? `${r.tricks.length} tricks` : esc(r.tricks[0].name)} <b>+${fmt(r.tricks.reduce((a, t) => a + t.coins, 0))}</b></span>` : ''}</div>
         ${r.photo ? '<button class="link" data-a="keep">Save this claim</button>' : ''}</div></div>
         ${r.near ? `<p class="near"><span>${r.near.k > 0.8 ? 'So close' : 'Next goal'}</span><b>${esc(r.near.text)}</b><i>got ${r.near.got}</i><u><s style="width:${Math.min(100, r.near.k * 100).toFixed(0)}%"></s></u></p>` : ''}
-        ${r.goals.length ? `<div class="newgoals">${r.goals.map((g) => `<div class="goal done"><i class="tick"></i>${esc(g.text)} <b>${COIN}+${fmt(g.pay)}</b></div>`).join('')}</div>` : ''}
+        ${r.goals.length ? `<div class="newgoals">${topRewards(r.goals).map((g) => `<div class="goal done">${g.medal >= 0 ? `<i class="medal has" style="--c:${MEDALS[g.medal][1]}"></i>` : '<i class="tick"></i>'}${esc(g.text)} <b>${COIN}+${fmt(g.pay)}</b></div>`).join('')}</div>` : ''}
         <div class="payout"><div class="earn"><span>Payout</span><b>${COIN}<u class="${paid > 99999 ? 'long' : ''}">${fmt(paid)}</u></b>${split ? `<small>${split}</small>` : ''}</div>
           <div class="sign"><b class="${broken.armR ? 'x' : ''}">${broken.armR ? 'X' : 'Buckle'}</b><span>Signature</span></div></div>
         <div class="btns"><button class="btn big go" data-a="retry">${IC.again}Again <kbd>R</kbd></button>${r.replay ? `<button class="btn" data-a="replay">${IC.replay}Replay</button>` : ''}<button class="btn" data-a="setup">${IC.setup}${r.daily && r.daily.friend ? 'Back' : 'Edit setup'}</button>${r.daily && r.daily.friend ? '<button class="btn" data-a="home">My own game</button>' : `<button class="btn" data-a="shop">${IC.shop}Shop</button>`}${this.cbs.canChallenge() && r.total >= 100 && this.cbs.save.stats.runs > 3 ? `<button class="btn" data-a="dare">${IC.dare}<span>Challenge a friend</span></button>` : ''}</div>
@@ -305,7 +322,7 @@ export class UI {
       cards = list.map((it) => {
         const own = save.own[tab].includes(it.id);
         const worn = kind === 'outfit' && save.outfit === it.id;
-        return `<div class="card ${kind} ${own ? 'got' : ''} ${worn ? 'worn' : ''} ${it.name === look ? 'look' : ''}"><div class="pic"><img alt="" src="${kind === 'map' ? this.cbs.mapThumb(it) : thumb(kind, it)}">${it.pay > 1 ? `<span class="pays">Pays ×${it.pay}</span>` : ''}</div>
+        return `<div class="card ${kind} ${own ? 'got' : ''} ${worn ? 'worn' : ''} ${it.name === look ? 'look' : ''}"><div class="pic"><img alt="" src="${kind === 'map' ? this.cbs.mapThumb(it) : thumb(kind, it)}">${it.pay > 1 ? `<span class="pays">Pays ×${it.pay}</span>` : ''}${kind === 'map' && own ? medalRow(this.cbs.medals(it.id).have) : ''}</div>
           <div class="ct"><b>${esc(it.name)}</b><small>${esc(it.blurb)}</small></div>
           ${own && kind === 'outfit' && !worn ? `<button class="btn" data-w="${it.id}">Wear</button>` : own ? `<span class="have">${worn ? 'Wearing' : 'Owned'}</span>` : it.rank ? `<span class="have need">Licence rank ${it.rank}</span>` : `<button class="btn buy ${save.coins < it.price ? 'poor' : ''}" data-b="${it.id}">${COIN}${fmt(it.price)}</button>`}</div>`;
       }).join('');

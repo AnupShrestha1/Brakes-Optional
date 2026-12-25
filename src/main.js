@@ -16,6 +16,8 @@ import { pack, fromAddress } from './challenge.js';
 import { dailyFor, dailyPay, dayKey, streak } from './daily.js';
 import { sceneThumb, thumb } from './thumbs.js';
 import { swarm, sting, drawBees, BEES_FOR } from './bees.js';
+import { award, medalsFor, medalTargets, MEDALS } from './medals.js';
+import { fillJobs, jobText, makeJob, workJobs } from './jobs.js';
 import { RANKS, rankAt, prizeAt, promote } from './licence.js';
 import { drawBag, KICK, SHOVE, LOCK } from './airbag.js';
 import { lay, pickUp, taken, drawTrail } from './trail.js';
@@ -59,6 +61,8 @@ function loadSave() {
   s.miles = s.miles && typeof s.miles === 'object' ? s.miles : {};   // milestone steps already paid
   s.daily = s.daily && typeof s.daily === 'object' ? s.daily : {};   // {day, streak} of the last one beaten
   s.map = mapById(s.map).id;
+  s.medals = s.medals && typeof s.medals === 'object' ? s.medals : {};   // medals already paid, per map
+  s.jobs = Array.isArray(s.jobs) ? s.jobs.filter((j) => j && j.t && j.n > 0 && (!j.map || s.own.maps.includes(j.map)) && (!j.ride || s.own.vehicles.includes(j.ride))).slice(0, 3) : [];
   s.sound = s.sound !== false; s.music = s.music !== false;
   return s;
 }
@@ -550,6 +554,7 @@ function launch() {
 }
 
 // ---------- results ----------
+const JOBS_FROM = 3;   // crashes before the first jobs turn up: one thing at a time
 function finishRun() {
   if (G.state !== 'run') return;
   landTrick(); endChain(); audio.hush(); G.verdictAt = -9;
@@ -567,11 +572,11 @@ function finishRun() {
   const prevBest = save.best[map.id] || 0;
   // goals: each pays once
   const D = G.daily, done = D ? [] : save.goals[map.id] || (save.goals[map.id] = []);
-  const got = { dmg: total, bones, hit: Math.round(G.best), head: Math.round(rider.dmg.head), tnt: G.tnt || 0, air: G.maxAir, flip: G.maxFlips, top: G.top, pins: G.pins || 0, cones: G.cones };
+  const got = { dmg: total, bones, hit: Math.round(G.best), head: Math.round(rider.dmg.head), tnt: G.tnt || 0, air: G.maxAir, flip: G.maxFlips, top: G.top, pins: G.pins || 0, cones: G.cones, chain: G.bestChain, bags: G.fired.length };
   const newGoals = [];
   if (!D) (map.goals || []).forEach((g, k) => { if (!done[k] && got[g.t] >= g.n) { done[k] = true; newGoals.push({ text: goalText(g), pay: g.pay }); } });
   // the unfinished goal this run came closest to
-  const near = D ? null : (map.goals || []).filter((g, k) => !done[k]).map((g) => ({ text: goalText(g), k: got[g.t] / g.n, got: g.t === 'air' ? got.air.toFixed(1) : Math.floor(got[g.t]).toLocaleString('en-US') })).sort((a, b) => b.k - a.k)[0] || null;
+  let near = D ? null : (map.goals || []).filter((g, k) => !done[k]).map((g) => ({ text: goalText(g), k: got[g.t] / g.n, got: g.t === 'air' ? got.air.toFixed(1) : Math.floor(got[g.t]).toLocaleString('en-US') })).sort((a, b) => b.k - a.k)[0] || null;
   // anything new for the incident log
   for (const id of [...G.log, ...incidentsAfter({ total, gusts: G.gusts, head: got.head, air: G.maxAir, flips: G.maxFlips, tnt: got.tnt })]) {
     const q = INCIDENTS.find((x) => x.id === id);
@@ -589,7 +594,15 @@ function finishRun() {
     if (won) D.beaten = true;
     daily = { target: D.target, won, friend: !!D.friend };
   }
-  if (!D) save.best[map.id] = Math.max(prevBest, total);
+  let medal = -1;
+  if (!D) {
+    save.best[map.id] = Math.max(prevBest, total);
+    const won = award(save, map); newGoals.push(...won); if (won.length) medal = won[won.length - 1].medal;
+    if (save.stats.runs >= JOBS_FROM) { fillJobs(save); newGoals.push(...workJobs(save, got, { map: map.id, ride: vehicle.def.id })); save.swaps = 1; }
+    // every goal done: the next medal is what's left
+    const k = medalsFor(map.id, save.best[map.id]);
+    if (!near && k < 4) near = { text: `${MEDALS[k][0]} medal at ${medalTargets(map.id)[k].toLocaleString('en-US')}`, k: total / medalTargets(map.id)[k], got: total.toLocaleString('en-US') };
+  }
   Object.assign(save.stats, { runs: save.stats.runs + 1, damage: save.stats.damage + total, bestHit: Math.max(save.stats.bestHit, Math.round(G.best)), bones: save.stats.bones + bones });
   const s = save.stats;
   s.tnt = (s.tnt || 0) + (G.tnt || 0); s.air = (s.air || 0) + G.airSum; s.flips = (s.flips || 0) + G.flipSum;
@@ -613,7 +626,7 @@ function finishRun() {
     map: map.name, ride: vehicle.def.name, kmh: Math.round(launchKmh()),
     total, coins, bones, best: Math.round(G.best), record: !D && total > prevBest, prevBest, daily, tricks: G.tricks,
     parts: PARTS.map((p) => ({ id: p.id, name: p.name, dmg: Math.round(rider.dmg[p.id]), broken: !!rider.broken[p.id] })),
-    mult: upg('cash'), mapPay: rate, wallet: save.coins, goals: newGoals, near, licence, next: nextUnlock(), photo: G.photo ? photo : null, replay: REC.frames.length > 30,
+    mult: upg('cash'), mapPay: rate, wallet: save.coins, goals: newGoals, near, licence, medal, next: nextUnlock(), photo: G.photo ? photo : null, replay: REC.frames.length > 30,
   };
   ui.showResults(G.lastResult);
   setTimeout(() => { if (G.state === 'results') audio.stamp(); }, 560);   // as the stamp comes down
@@ -720,6 +733,7 @@ function frame() {
 
 // evidence for the claim: at the worst hit a second camera, down at Buckle's level, takes one picture
 const photo = document.createElement('canvas'), press = new THREE.PerspectiveCamera(38, 1.5, 0.1, 400); photo.width = 768; photo.height = 512;
+setTimeout(() => { const g = photo.getContext('2d'); g.drawImage(canvas, 0, 0, 8, 8, 0, 0, 8, 8); g.getImageData(0, 0, 1, 1); }, 1500);   // the first picture is slow to take: get that over with before a crash
 function takePhoto() {
   G.say = false;
   const p = rider.id.chest, at = new THREE.Vector3(world.x[p], world.y[p], world.z[p]), d = new THREE.Vector3(), things = [...staticMeshes, vehicle.group];
@@ -1618,6 +1632,17 @@ const ui = new UI({
     save.coins -= u.prices[lv + 1]; save.upg[k]++; persist(); audio.buy();
     return true;
   },
+  // the three jobs, for the setup screen; taking one puts you on the ride or the map it wants
+  jobs: () => (G.daily || save.stats.runs < JOBS_FROM ? null : fillJobs(save).map((j) => ({ ...j, text: jobText(j) }))),
+  takeJob(k) {
+    const j = save.jobs[k]; if (!j) return;
+    if (j.map && j.map !== save.map) ui.cbs.pickMap(j.map);
+    if (j.ride && setupFor(map.id).vehicle !== j.ride) ui.cbs.pickVehicle(j.ride);
+    ui.showSetup();
+  },
+  canSwap: () => save.swaps !== 0,
+  swapJob(k) { if (save.swaps === 0) return; const rest = save.jobs.filter((_, i) => i !== k); save.jobs[k] = makeJob(save, [...rest, save.jobs[k]]); save.swaps = 0; persist(); ui.showSetup(); },
+  medals: (id) => ({ have: medalsFor(id, save.best[id]), targets: medalTargets(id) }),
   licence: () => { const d = save.stats.damage, r = rankAt(d); return { ...r, damage: d, prize: prizeAt(r.n + 1, save) }; }, RANKS,
   setup_power: () => setupFor(map.id).power,
   currentSetup: () => setupFor(map.id),

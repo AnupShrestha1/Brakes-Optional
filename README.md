@@ -56,6 +56,8 @@ Then open http://localhost:8080/. On localhost, `?test` switches to a separate t
 | `src/card.js` | Draws the damage claim as a picture to save or send. |
 | `src/daily.js` | The daily challenge: which map, ride and target each date gets, and streaks. |
 | `src/bees.js` | The swarm from a knocked-over Beehive. |
+| `src/jobs.js` | Three jobs at a time, made from what the player owns. |
+| `src/medals.js` | Bronze to platinum damage targets per map. |
 | `src/licence.js` | The driving licence: career ranks and what they hand over. |
 | `src/airbag.js` | The airbag that fires Buckle back into the air. |
 | `src/trail.js` | The coins on the long approaches. |
