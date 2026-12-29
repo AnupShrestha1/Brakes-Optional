@@ -5,6 +5,7 @@
 
 import * as THREE from '../vendor/three.module.min.js';
 import { rot } from './physics.js';
+import { beltSkin } from './machines.js';
 
 let nextBody = 100;  // every rigid box gets its own body so they all collide with each other
 const M = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, flatShading: true, ...o });
@@ -35,6 +36,8 @@ export const PROPS = [
   { id: 'tramp', name: 'Trampoline', price: 1500, kind: 'static', size: [2.2, 0.5, 2.2], bounce: 1.25, blurb: 'Boing. Then pain.' },
   { id: 'bumper', name: 'Pinball Bumper', price: 2500, kind: 'static', size: [0.9, 1.1, 2.4], bounce: 0.5, kick: 15, blurb: 'Two hundred points. And a concussion.' },
   { id: 'boost', name: 'Boost Pad', price: 1800, kind: 'zone', size: [2.4, 0.06, 1.8], reach: 0.9, push: [9, 0, 0], once: true, blurb: 'Whatever you were doing, faster.' },
+  // grip: it takes hold of wheels as well, which would otherwise just roll over it
+  { id: 'belt', name: 'Conveyor Belt', price: 2600, kind: 'static', size: [5, 0.6, 2.6], belt: 16, blurb: 'Takes Buckle wherever the arrows point. Aim it with Turn.' },
   { id: 'spring', name: 'Big Spring', price: 2200, kind: 'zone', size: [1.6, 0.3, 1.6], reach: 0.9, push: [2, 13, 0], once: true, blurb: 'Straight up. The rest is gravity.' },
   { id: 'fan', name: 'Wind Machine', price: 3500, kind: 'zone', size: [1, 3, 3], reach: 0, far: 8, blow: [30, 9, 0], solid: true, blurb: 'Blows Buckle along. Aim it with Turn.' },
   { id: 'cactus', name: 'Cactus', price: 4500, kind: 'static', size: [0.5, 2.4, 0.5], sharp: 1.8, blurb: 'Every hit counts for nearly double.' },
@@ -173,6 +176,17 @@ export function spawnProp(scene, world, def, x, y, z, yaw = 0, tilt = 0) {
         const m = mesh(new THREE.BoxGeometry(len, th, d), M('#D8A24A')); m.position.set(...c); m.quaternion.setFromRotationMatrix(mat4(Rs)); scene.add(m); P.extra = [m];
         const sm = mesh(new THREE.BoxGeometry(0.1, hgt, d), M('#9C6E2E')); sm.position.set(...back); sm.quaternion.setFromRotationMatrix(mat4(R)); scene.add(sm); P.extra.push(sm);
         for (const s of [-1, 1]) { const stripe = mesh(new THREE.BoxGeometry(len, th + 0.01, 0.12), M('#26262E')); stripe.position.set(...at(0, hgt / 2 - th * Math.cos(ang) / 2, s * (d / 2 - 0.1))); stripe.quaternion.copy(m.quaternion); scene.add(stripe); P.extra.push(stripe); }
+      } else if (def.belt) {
+        // rises gently from the ground, so a ride can roll on; the surface runs up the slope
+        const ang = Math.atan2(hgt - 0.1, w), len = Math.hypot(w, hgt - 0.1), th = 0.3, Rs = mul(R, rot(0, 0, ang * 180 / Math.PI)), q = new THREE.Quaternion().setFromRotationMatrix(mat4(Rs));
+        const c = at(0, (hgt - 0.1) / 2 + 0.04 - th / 2 * Math.cos(ang), 0), st = world.addStatic(c, [len / 2, th / 2, d / 2], Rs, { fr: 0.8 });
+        st.grip = 1.8; st.v = [0, 0, 0]; P.statics.push(st);
+        world.movers.push({ tick(h) { for (let k = 0; k < 3; k++) st.v[k] = Rs[k] * def.belt * h; } });
+        const g = new THREE.Group(), top = new THREE.Mesh(new THREE.PlaneGeometry(len, d - 0.3), beltSkin()); top.rotation.x = -Math.PI / 2; top.position.y = th / 2 + 0.012; top.receiveShadow = true; g.add(top);
+        g.add(mesh(new THREE.BoxGeometry(len, th, d), M('#2A2E3A')));
+        for (const s of [-1, 1]) { const e = mesh(new THREE.BoxGeometry(len, th + 0.08, 0.16), M('#2F6FB8')); e.position.z = s * (d / 2 - 0.06); g.add(e); const r = mesh(new THREE.CylinderGeometry(th / 2, th / 2, d - 0.1, 10), M('#C6CED6')); r.rotation.x = Math.PI / 2; r.position.x = s * len / 2; g.add(r); }
+        g.position.set(...c); g.quaternion.copy(q); scene.add(g); P.extra = [g];
+        for (const s of [-1, 1]) { const l = mesh(new THREE.BoxGeometry(0.16, hgt - 0.3, 0.16), M('#5A6470')); l.position.set(...at(w / 2 - 0.3, (hgt - 0.3) / 2, s * (d / 2 - 0.2))); l.quaternion.setFromRotationMatrix(mat4(R)); scene.add(l); P.extra.push(l); }
       } else {
         const c = at(0, hgt / 2, 0);
         const st = world.addStatic(c, [w / 2, hgt / 2, d / 2], [...R], { bounce: def.bounce ?? 0.05, fr: def.bounce ? 0.3 : 0.6 });

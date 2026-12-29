@@ -398,7 +398,7 @@ export const MAPS = [
     goals: [{ t: 'dmg', n: 8000, pay: 3500 }, { t: 'air', n: 6, pay: 3000 }, { t: 'tnt', n: 2, pay: 3500 }, { t: 'flip', n: 3, pay: 4000 }, { t: 'hit', n: 3000, pay: 4000 }, { t: 'dmg', n: 16000, pay: 7000 }],
   },
   {
-    id: 'factory', name: 'Quality Control', price: 500000, pay: 9, blurb: 'Everything gets stamped. Rejects leave through the roof.',
+    id: 'factory', name: 'Quality Control', price: 500000, pay: 9, blurb: 'Everything gets stamped. Rejects leave by air.',
     sky: ['#7FA9C4', '#F6E3C0'], fog: ['#E8DCC4', 90, 260], ground: '#8A8F98', time: 21,
     from: [-3.4, 2.7, 6.4], start: [-6, 34, 0], tilt: 0, focus: [44, 15, 0], view: [40, 33, 76],
     statics: [

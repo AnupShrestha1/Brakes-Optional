@@ -371,7 +371,7 @@ export class World {
         const v = S.v;
         // a moving surface: the same contact, seen from the surface
         if (v) { this.px[i] += v[0]; this.py[i] += v[1]; this.pz[i] += v[2]; this.vx[i] -= v[0]; this.vy[i] -= v[1]; this.vz[i] -= v[2]; if (out[1] < -0.5) S.touch = true; }
-        this._contact(i, out[0], out[1], out[2], out[3], h, Math.max(S.fr, this.fr[i]) * Math.min(S.fr, this.fr[i]) * 2 / (S.fr + this.fr[i] || 1), Math.max(S.bounce, this.bo[i]), 'static', S);
+        this._contact(i, out[0], out[1], out[2], out[3], h, S.grip ?? Math.max(S.fr, this.fr[i]) * Math.min(S.fr, this.fr[i]) * 2 / (S.fr + this.fr[i] || 1), Math.max(S.bounce, this.bo[i]), 'static', S);
         if (v) { this.px[i] -= v[0]; this.py[i] -= v[1]; this.pz[i] -= v[2]; this.vx[i] += v[0]; this.vy[i] += v[1]; this.vz[i] += v[2]; }
       }
     }

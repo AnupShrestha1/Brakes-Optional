@@ -18,6 +18,13 @@ function rubber() {
   g.strokeStyle = '#F2C230'; g.lineWidth = 7; g.beginPath(); g.moveTo(24, 40); g.lineTo(42, 64); g.lineTo(24, 88); g.stroke();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8; return t;
 }
+// the belt the player can place: they all run at the same speed, so they share one texture
+let own = null;
+export function beltSkin() {
+  if (!own) { tex ||= rubber(); const t = tex.clone(); t.needsUpdate = true; t.repeat.set(2.5, 1); own = { t, m: new THREE.MeshLambertMaterial({ map: t }) }; }
+  return own.m;
+}
+export const rollOwn = (now, v) => { if (own) own.t.offset.x = -(now * v / 2) % 1; };
 // how it all looks; also used for the map's picture in the shop, where nothing has to work
 // merge: turns a list of coloured meshes into one
 export function dress(map, merge) {

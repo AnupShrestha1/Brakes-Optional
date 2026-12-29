@@ -748,6 +748,7 @@ function frame() {
   for (const P of props) if (P.punches) stretch(P, G.state === 'replay' ? G.rt : G.state === 'run' || G.state === 'results' ? G.t : -1);
   updateBooms(dt);
   { const c = rider.id.chest; drawBag(scene, G.state === 'run' || G.state === 'replay' ? G.fired : [], G.state === 'replay' ? G.rt : G.t, [world.x[c], world.y[c], world.z[c]]); }
+  machines.rollOwn(performance.now() / 1000, propById('belt').belt);
   if (map && map.presses) { const r = G.state === 'replay' && REC.m; machines.draw(r ? G.rt : G.state === 'run' ? G.t : 99, performance.now() / 1000, r ? r[2] : blend ? Math.min(1, acc * 60) : 1, r && r[0], r && r[1]); }
   drawTrail(G.state === 'replay' ? G.rt : G.state === 'run' || G.state === 'results' ? G.t : 0, performance.now() / 1000);
   drawBullseye(G.state === 'replay' ? G.rt : G.state === 'run' || G.state === 'results' ? G.t : 0, performance.now() / 1000);
