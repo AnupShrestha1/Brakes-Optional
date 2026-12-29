@@ -60,6 +60,12 @@ export const audio = {
     const t = ctx.currentTime;
     noise(t, 0.06, 1200, 0.6, 'lowpass'); tone(t, 130, 55, 0.12, 0.7, 'sine');
   },
+  // a press coming down: a heavy clunk and a breath of air
+  press() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    tone(t, 74, 38, 0.2, 0.5, 'sine'); tone(t, 410, 380, 0.12, 0.06, 'triangle'); noise(t, 0.05, 900, 0.4, 'lowpass'); noise(t + 0.12, 0.3, 5200, 0.09, 'highpass');
+  },
   // a body hit: k = 0..1 how hard
   thud(k) {
     if (!ctx) return;

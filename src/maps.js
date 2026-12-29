@@ -3,7 +3,7 @@
 // A static: { p: centre [x,y,z], s: full size [w,h,d], r: rotation degrees [rx,ry,rz], c: colour, fr, bounce, place }
 // "place: true" marks surfaces props can be put on.
 
-const S = (p, s, c, o = {}) => ({ p, s, c, r: o.r || [0, 0, 0], fr: o.fr ?? 0.6, bounce: o.bounce ?? 0.05, place: o.place ?? false, kick: o.kick });
+const S = (p, s, c, o = {}) => ({ p, s, c, r: o.r || [0, 0, 0], fr: o.fr ?? 0.6, bounce: o.bounce ?? 0.05, place: o.place ?? false, kick: o.kick, belt: o.belt });
 // a slab from (x0, y0) to (x1, y1) along x (its top surface passes through both), width w, centred on z
 function slab(x0, y0, x1, y1, w, c, o = {}) {
   const t = o.t ?? 0.4, len = Math.hypot(x1 - x0, y1 - y0), a = Math.atan2(y1 - y0, x1 - x0);
@@ -99,6 +99,13 @@ const AWN = 14, awning = (side, y) => jut(side, y, 5.4, AWN, 0, 28, 0.35, '#F7FA
 const stripes = (side, y, c) => [-3, -2, -1, 0, 1, 2, 3].map((k) => jut(side, y, 5.44, 1, k * 2, 28, 0.41, c));
 // a window cleaner's platform, hung badly, with its ropes
 const cradle = (side, y, z) => [jut(side, y, 5, 12, z, 36, 0.4, '#F7B955', { fr: 0.01, bounce: 0.25 }), ...[-5.6, 5.6].map((d) => S([side < 0 ? 3.4 : ALLEY - 3.4, y + 9, z + d], [0.1, 20, 0.1], '#3A3A44'))];
+
+// the factory: a chute onto three conveyor belts, one below the other and running to and fro. [from x, to x, top y, m/s]
+const CHUTE = path(0, 34, 0, [[4, -38], [12, 0], [9, 38]], 5.4, '#8B95A1', { t: 0.5, fr: 0.05, place: true }), OUT = CHUTE.end;
+const BELTS = [[OUT[0] - 0.2, 48, +(OUT[1] - 0.06).toFixed(3), 11], [33, 57.1, 12, -12], [22.4, 64, 4, 15]];
+const belt = ([a, b, y, v]) => [S([(a + b) / 2, y - 0.3, 0], [b - a, 0.6, 6], '#2A2E3A', { place: true, belt: v, fr: 0.7 }), ...[-1, 1].map((k) => S([(a + b) / 2, y - 0.05, k * 3.2], [b - a, 0.9, 0.4], '#2F6FB8')),
+  // legs behind the guards, clear of the belts below; none in front, where they'd stand between Buckle and the camera
+  ...Array.from({ length: 3 }, (_, k) => a + 3 + (b - a - 6) * k / 2).map((x) => S([x, y / 2 - 0.2, -3.9], [0.4, y - 0.4, 0.4], '#5A6470'))];
 
 // a shop's awning over the pavement
 const jutSign = (x, y) => S([x, y, 0], [2.6, 0.3, 16], '#D6202C', { r: [0, 0, 24], kick: 10, bounce: 0.5, fr: 0.2 });
@@ -391,6 +398,32 @@ export const MAPS = [
     goals: [{ t: 'dmg', n: 8000, pay: 3500 }, { t: 'air', n: 6, pay: 3000 }, { t: 'tnt', n: 2, pay: 3500 }, { t: 'flip', n: 3, pay: 4000 }, { t: 'hit', n: 3000, pay: 4000 }, { t: 'dmg', n: 16000, pay: 7000 }],
   },
   {
+    id: 'factory', name: 'Quality Control', price: 500000, pay: 9, blurb: 'Everything gets stamped. Rejects leave through the roof.',
+    sky: ['#7FA9C4', '#F6E3C0'], fog: ['#E8DCC4', 90, 260], ground: '#8A8F98', time: 21,
+    from: [-3.4, 2.7, 6.4], start: [-6, 34, 0], tilt: 0, focus: [44, 15, 0], view: [40, 33, 76],
+    statics: [
+      S([-5, 33.75, 0], [13, 0.5, 9], '#D9DEE4', { place: true }), S([-7, 16.7, 0], [8, 33.4, 7], '#B5593F'), S([-11.3, 36, 0], [0.4, 4, 9], '#F7FAFC'),   // the office
+      ...withPosts(CHUTE, '#5A6470'), ...rails(CHUTE, 5.7),
+      ...BELTS.flatMap(belt),
+      S([60.5, 20.5, 0], [7, 19, 9], '#2E9C5A'), S([60.5, 30.4, 0], [5, 1, 7], '#C6CED6'), S([56.9, 25, 0], [0.2, 3, 6], '#F7FAFC'),   // a mixing vat: the end of the top belt
+      S([20.6, 8.5, 0], [4, 8, 7], '#F2C230'), S([22.65, 10, 0], [0.12, 2, 5], '#1B2333'),                                    // the foreman's cabin: the end of the middle one
+      S([40, -0.5, 0], [230, 1, 110], '#8A8F98', { place: true }),
+      // the yard: a skip for the rejects, and what's parked round it
+      S([97, 1.6, 0], [0.4, 3.2, 9], '#D6202C'), S([109, 2.4, 0], [0.4, 4.8, 9], '#D6202C'), S([103, 1.6, -4.5], [12, 3.2, 0.4], '#D6202C'), S([103, 0.7, 4.5], [12, 1.4, 0.4], '#D6202C'),
+      S([117, 6, 0], [5, 12, 14], '#B9C4CE'), S([114.4, 8, 0], [0.2, 4, 10], '#2F6FB8'),
+    ],
+    // the top row keeps strict time (beat: where in it each one starts); the rest have a sensor and wait for him
+    press: { w: 3.6, d: 5, lift: 4.4, gap: 0.2, every: 1.6 },
+    presses: [{ x: OUT[0] + 8, y: OUT[1], beat: 0 }, { x: OUT[0] + 18, y: OUT[1], beat: 0.9 }, { x: 43, y: 12 }, { x: 38, y: 4 }, { x: 53, y: 4 }],
+    ejector: { x: 66.1, y: 4, w: 3.6, d: 6, push: [12.4, 15, 0] },
+    props: [
+      { id: 'tnt', x: 100, z: -1.4 }, { id: 'tnt', x: 103, z: 0.2 }, { id: 'tnt', x: 106, z: -1 }, { id: 'barrel', x: 101.5, z: 2.5 }, { id: 'barrel', x: 105, z: -3 },
+      { id: 'glass', x: 112, z: 0 }, { id: 'cone', x: 84, z: 2 }, { id: 'cone', x: 84, z: -2 }, { id: 'cone', x: 88, z: 0 },
+    ],
+    trail: [[4, 1.4]], decor: 'factory', dust: ['#C6CED6', '#F2C230', '#8B95A1'],
+    goals: [{ t: 'stamp', n: 2, pay: 3200 }, { t: 'dmg', n: 9000, pay: 3500 }, { t: 'reject', n: 1, pay: 4000 }, { t: 'tnt', n: 2, pay: 4500 }, { t: 'stamp', n: 4, pay: 6000 }, { t: 'dmg', n: 20000, pay: 8500 }],
+  },
+  {
     id: 'tower', name: 'Skyscraper', price: 600000, pay: 10, blurb: 'Ninety metres, straight down, with plenty to hit on the way.',
     sky: ['#3E7CC4', '#FBD9B0'], fog: ['#F0D4B8', 130, 380], ground: '#4A4A52',
     cam: 1.15, from: [-1.2, 2.6, 6.6], lane: { below: 90.5, x: [3, ALLEY - 3], z: 11 }, start: [-10, 90, 0], tilt: 0, focus: [9, 50, 0], view: [-40, 82, 92],
@@ -417,6 +450,6 @@ export function goalText(g) {
   const n = g.n.toLocaleString('en-US');
   return { dmg: `Deal ${n} damage in one run`, bones: g.n >= 4 ? 'Break every bone' : `Break ${n} bones in one run`, hit: `Land a single hit of ${n}`,
     head: `${n} damage to the head`, tnt: g.n > 1 ? `Set off ${n} TNT crates in one run` : 'Set off a TNT crate',
-    air: `Stay in the air for ${n} seconds`, flip: g.n > 1 ? `Flip ${n} times in one jump` : 'Do a flip', top: `Reach ${n} km/h`, cones: `Hit ${n} cones in one run`, pins: g.n > 9 ? 'Bowl a strike' : `Knock down ${n} pins` }[g.t];
+    air: `Stay in the air for ${n} seconds`, flip: g.n > 1 ? `Flip ${n} times in one jump` : 'Do a flip', top: `Reach ${n} km/h`, cones: `Hit ${n} cones in one run`, stamp: `Get stamped ${n} times in one run`, reject: 'Reach the end of the line and get rejected', pins: g.n > 9 ? 'Bowl a strike' : `Knock down ${n} pins` }[g.t];
 }
 export const mapById = (id) => MAPS.find((m) => m.id === id) || MAPS[0];

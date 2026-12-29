@@ -22,6 +22,7 @@ import { RANKS, rankAt, prizeAt, promote } from './licence.js';
 import { drawBag, KICK, SHOVE, LOCK } from './airbag.js';
 import { bullHit, bullSpot, drawBullseye, moveOn, onTarget, paint } from './bullseye.js';
 import { lay, pickUp, taken, drawTrail } from './trail.js';
+import * as machines from './machines.js';
 import { audio } from './audio.js';
 import { OUTFITS, outfitById } from './outfits.js';
 import { UI } from './ui.js';
@@ -165,7 +166,7 @@ function drawAhead() {
 const mapThumbs = new Map();
 function mapThumb(map) {
   if (mapThumbs.has(map.id)) return mapThumbs.get(map.id);
-  const sc = new THREE.Scene(), { group } = buildMapGroup(map);
+  const sc = new THREE.Scene(), { group } = buildMapGroup(map); if (map.presses) group.add(machines.dress(map, mergeMeshes).group);
   sc.add(group, new THREE.HemisphereLight('#FFFFFF', '#7A6A55', 1.6));
   const d = new THREE.DirectionalLight('#FFF4E0', 2.4); d.position.set(-30, 60, 40); sc.add(d);
   sc.background = skyTexture(map.sky); sc.fog = new THREE.Fog(map.fog[0], map.fog[1], map.fog[2]);
@@ -416,6 +417,27 @@ function decorate(map, g) {
       bx(x, h / 2, z, w, h, 14, c); for (let y = 6; y < h - 3; y += 9) bx(x, y, z, w + 0.1, 2.4, 14.1, '#5E7690');
     }
     for (let i = 0; i < 6; i++) bx(8.5, 0.03, -5 + i * 7, 0.3, 0.06, 3.2, '#F7FAFC');
+  } else if (map.decor === 'factory') {
+    const bx = (x, y, z, w, h, d, c, rz = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lam(c)); m.position.set(x, y, z); m.rotation.z = rz; g.add(m); return m; };
+    const cy = (x, y, z, r, h, c, rx = 0, rz = 0) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 12), lam(c)); m.position.set(x, y, z); m.rotation.set(rx, 0, rz); g.add(m); return m; };
+    // the back wall: brick below, big windows above, columns between
+    bx(29.5, 6, -17, 111, 12, 1, '#B5593F'); bx(29.5, 29, -17.2, 111, 34, 1, '#E3D3B4'); bx(29.5, 12.4, -16.6, 111, 0.8, 1.2, '#F7FAFC');
+    for (let i = 0; i < 8; i++) { const x = -18 + i * 13.5; bx(x, 23, -16, 1.4, 46, 1.6, '#5A6470'); if (i < 7) { bx(x + 6.75, 28, -16.6, 9.4, 21, 0.5, '#8ED0E8'); for (const k of [-1, 0, 1]) bx(x + 6.75 + k * 3.1, 28, -16.3, 0.35, 21, 0.4, '#F7FAFC'); for (const k of [-1, 0, 1]) bx(x + 6.75, 28 + k * 6, -16.3, 9.4, 0.35, 0.4, '#F7FAFC'); } }
+    // the roof's saw teeth, and chimneys behind
+    for (let i = 0; i < 6; i++) bx(-15 + i * 17.5, 50, -26, 18.5, 1, 20, '#7C8794', 0.32);
+    for (const [x, h] of [[4, 78], [22, 70], [76, 84]]) { cy(x, h / 2, -40, 3, h, '#B5593F'); cy(x, h - 4, -40, 3.2, 3, '#F7FAFC'); cy(x, h - 10, -40, 3.2, 3, '#D6202C'); }
+    // pipes along the wall, hanging lamps, a gantry over every row of presses
+    for (const [y, c] of [[15, '#D6202C'], [16.6, '#2E9C5A'], [18.2, '#F2C230']]) cy(29.5, y, -14.8, 0.55, 106, c, 0, Math.PI / 2);
+    for (const [a, b, y] of [[26, 45, 29.6], [38, 50, 18.6], [33, 58, 10.4]]) for (const z of [-3.9, 3.9]) bx((a + b) / 2, y, z, b - a, 0.5, 0.4, '#F2C230');
+    for (const q of map.presses) bx(q.x, q.y + map.press.lift + 3.1, 0, 0.6, 0.6, 7.8, '#F2C230');
+    // rollers at the ends of the belts, crates of finished goods, a sign
+    for (const s of map.statics) if (s.belt) for (const k of [-1, 1]) cy(s.p[0] + k * s.s[0] / 2, s.p[1], 0, 0.36, 6.4, '#C6CED6', Math.PI / 2);
+    for (let i = 0; i < 22; i++) { const x = -14 + rnd() * 90, z = -8 - rnd() * 6; for (let k = 0; k <= i % 3; k++) bx(x, 1 + k * 2, z, 2.2, 2, 2.2, ['#C98F55', '#B8834A', '#D9A86A'][(i + k) % 3]); }
+    bx(16, 41, -16, 30, 6, 0.6, '#1B2333'); for (let i = 0; i < 11; i++) bx(3.6 + i * 2.5, 41, -15.6, 1.5, 3 - (i % 3) * 0.6, 0.2, i % 4 === 3 ? '#D6202C' : '#FFD21F');
+    // the yard outside: fence, lorries waiting, hills
+    for (let i = 0; i < 9; i++) { bx(88 + i * 7, 1.5, -20, 0.3, 3, 0.3, '#5A6470'); bx(91.5 + i * 7, 1.6, -20, 7, 2, 0.1, '#B9C4CE'); }
+    for (const [x, c] of [[90, '#2F6FB8'], [108, '#2E9C5A']]) { bx(x, 3.2, -15, 11, 4.4, 4, c); bx(x + 7.4, 2.2, -15, 3, 3.4, 3.8, '#F7FAFC'); bx(x + 8.95, 2.8, -15, 0.1, 1.2, 3, '#1B2333'); for (const d of [-3.5, 0, 7]) for (const z of [-17, -13]) cy(x + d, 0.8, z, 0.8, 0.5, '#1B2333', Math.PI / 2); }
+    for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(new THREE.ConeGeometry(26 + rnd() * 16, 16 + rnd() * 16, 7), lam(i % 2 ? '#8FB27A' : '#7FA36C')); m.position.set(-60 + i * 26, 2, -110 - rnd() * 40); g.add(m); }
   } else if (map.decor === 'moon') {
     const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
     const glow = (c) => new THREE.MeshBasicMaterial({ color: c, fog: false }), dust = lam('#9296A4'), rim = lam('#B4B8C4'), white = lam('#F7FAFC');
@@ -466,6 +488,7 @@ function buildWorld() {
   // the ground goes on far beyond the map, so nobody steers off the edge of the world
   world.addStatic([40, -5.05 - (map.deep || 0), 0], [500, 5, 500], rot(0, 0, 0), { fr: 0.6 });
   for (const s of map.statics) Object.assign(world.addStatic(s.p, s.s.map((v) => v / 2), rot(...s.r), { fr: s.fr, bounce: s.bounce }), { kick: s.kick, track: s.fr <= 0.12 && !s.kick });
+  machines.setUp(scene, world, map, mergeMeshes);
   // the map's own scenery first (dropped onto the ground where no height is given), then the player's
   const fixed = (map.props || []).map((p) => {
     const g = p.y === undefined ? surfaceAt(p.x, p.z) : { y: p.y, tilt: p.tilt || 0 };
@@ -509,7 +532,7 @@ function onHit(i, sp, kind, other) {
     // a bowling pin gets one go at Buckle, or ten of them turn into a juggling act down the lane
     if (kind === 'box' && other.data && other.data.def.id === 'bigpin') { const P = other.data; P.struck ??= G.t; if (G.t - P.struck > 0.12) { world.noCollide(other.body, 1); return; } sp *= 0.7; }
     const h = rider.hit(i, sp, G.t);
-    if (h) { G.frameHits.push({ ...h, i, kind, other }); if (h.dmg > 45 && vehicle.attached && !vehicle.padded) G.eject = true; }
+    if (h) { G.frameHits.push({ ...h, i, kind, other, stamp: kind === 'static' && other.press && other.v[1] < 0 }); if (h.dmg > 45 && vehicle.attached && !vehicle.padded) G.eject = true; }
     return;
   }
   // knock a TNT crate hard enough and it goes off (after this substep)
@@ -552,6 +575,7 @@ function launch() {
   G.bags = upg('bags'); G.fired = []; G.offAt = -9; G.chain = 0; G.chainAt = -9; G.bestChain = 0;
   G.pins = 0; G.cones = 0; G.tip = []; G.bees = []; G.bailAt = -9; G.fell = -9; G.zapAt = -9; G.nick = false; G.snack = null; G.photo = G.say = false;
   for (const P of props) if (P.drive) { P.drive.z = P.drive.z0; P.drive.honk = -9; }   // every run meets the same traffic
+  machines.start(); G.stamps = 0; G.stampAt = -9; G.rejected = false;
   G.gasAt = undefined; G.gasShown = false; G.lands = [];
   G.state = 'run'; G.juice = STEER_TIME; G.air = 0; G.spin = 0; G.ang = null; G.tricks = []; G.maxAir = 0; G.maxFlips = 0; G.airSum = 0; G.flipSum = 0; G.top = 0; G.bump = null; G.bumpT = 0; G.gusts = 0; G.waited = 0; G.log = new Set(); drag.x = drag.y = 0; G.eject = false; G.vPrev = null; REC.frames = []; G.t = 0; G.still = 0; G.idle = 0; G.hitAt = 0; G.slowAt = -9; G.hits = []; G.best = 0; G.slow = 0; G.timeScale = 1; G.lift = 0; G.camPos = null; G.camV = null;
   ui.showRun();
@@ -580,7 +604,7 @@ function finishRun() {
   const prevBest = save.best[map.id] || 0;
   // goals: each pays once
   const D = G.daily, done = D ? [] : save.goals[map.id] || (save.goals[map.id] = []);
-  const got = { dmg: total, bones, hit: Math.round(G.best), head: Math.round(rider.dmg.head), tnt: G.tnt || 0, air: G.maxAir, flip: G.maxFlips, top: G.top, pins: G.pins || 0, cones: G.cones, chain: G.bestChain, bags: G.fired.length, bull: bullHit() ? 1 : 0 };
+  const got = { dmg: total, bones, hit: Math.round(G.best), head: Math.round(rider.dmg.head), tnt: G.tnt || 0, air: G.maxAir, flip: G.maxFlips, top: G.top, pins: G.pins || 0, cones: G.cones, chain: G.bestChain, bags: G.fired.length, bull: bullHit() ? 1 : 0, stamp: G.stamps || 0, reject: G.rejected ? 1 : 0 };
   const newGoals = [];
   if (!D) (map.goals || []).forEach((g, k) => { if (!done[k] && got[g.t] >= g.n) { done[k] = true; newGoals.push({ text: goalText(g), pay: g.pay }); } });
   // the unfinished goal this run came closest to
@@ -668,7 +692,7 @@ function runOver(dt) {
     const p = riderPos(); audio.whoosh(); spray(p[0] - 1, p[1], p[2], 18, 5, ['#F7FAFC', '#D8ECF8'], 0.08); ui.banner('Helpful gust of wind', 'trick');
     return false;
   }
-  return (G.t > 1.5 && (G.still > (G.bags && !vehicle.attached ? 1 : 0.6) || (G.idle > 1.2 && G.t - G.hitAt > 1.2))) || G.t > (map.g ? 19 : 16) + (m > 6 ? 5 : 0) || world.y[rider.id.pelvis] < -15;
+  return (G.t > 1.5 && (G.still > (G.bags && !vehicle.attached ? 1 : 0.6) || (G.idle > 1.2 && G.t - G.hitAt > 1.2))) || G.t > (map.time || (map.g ? 19 : 16)) + (m > 6 ? 5 : 0) || world.y[rider.id.pelvis] < -15;
 }
 
 // ---------- keeping it smooth on slow devices ----------
@@ -724,6 +748,7 @@ function frame() {
   for (const P of props) if (P.punches) stretch(P, G.state === 'replay' ? G.rt : G.state === 'run' || G.state === 'results' ? G.t : -1);
   updateBooms(dt);
   { const c = rider.id.chest; drawBag(scene, G.state === 'run' || G.state === 'replay' ? G.fired : [], G.state === 'replay' ? G.rt : G.t, [world.x[c], world.y[c], world.z[c]]); }
+  if (map && map.presses) { const r = G.state === 'replay' && REC.m; machines.draw(r ? G.rt : G.state === 'run' ? G.t : 99, performance.now() / 1000, r ? r[2] : blend ? Math.min(1, acc * 60) : 1, r && r[0], r && r[1]); }
   drawTrail(G.state === 'replay' ? G.rt : G.state === 'run' || G.state === 'results' ? G.t : 0, performance.now() / 1000);
   drawBullseye(G.state === 'replay' ? G.rt : G.state === 'run' || G.state === 'results' ? G.t : 0, performance.now() / 1000);
   ui.aim(G.state === 'run' && !bullHit() ? bullSpot() : null, camera);
@@ -805,6 +830,10 @@ function endChain() {
 function processHits() {
   if (!G.frameHits.length) return;
   let sum = 0, top = null, broke = [];
+  if (G.t - G.stampAt > 0.8 && G.frameHits.some((h) => h.stamp)) {
+    G.stampAt = G.t; G.stamps++; const c = skill(15 * G.stamps);
+    G.tricks.push({ name: STAMPS[Math.min(STAMPS.length, G.stamps) - 1], coins: c }); ui.banner(`${STAMPS[Math.min(STAMPS.length, G.stamps) - 1]} +${c}`, 'trick'); audio.stamp();
+  }
   for (const h of G.frameHits) { const what = incidentOf(h, props, VEHICLE_BODY); if (what) G.log.add(what); sum += h.dmg; if (!top || h.dmg > top.dmg) top = h; if (h.broke) broke.push(h.part.name); }
   G.frameHits.length = 0;
   if (sum < 3) return;
@@ -875,7 +904,9 @@ function simStep(step) {
   if (vehicle.popped) { vehicle.popped = false; popBalloon(); }
   if (vehicle.hopped) { vehicle.hopped = false; G.vPrev = null; audio.boing(); }
   const held = vehicle.attached;
+  machines.remember();
   world.step(step);
+  if (map.presses) pressed();
   vehicle.checkAttached(); vehicle.checkClear();
   fireBumper();
   zones(step);
@@ -1145,6 +1176,23 @@ function fireBumper() {
   spray(world.x[p], world.y[p], world.z[p], 12, 4, ['#FFE27A', '#FFFFFF', '#E0387A'], 0.1);
   audio.boing();
 }
+// the factory: a press coming down on Buckle, and the plate that throws the rejects out
+const STAMPS = ['Stamped', 'Stamped again', 'Approved', 'Flat-packed', 'Within tolerance', 'Extra thin'];
+function pressed() {
+  const { landed, fire } = machines.events(riderPos(), world.vel(rider.id.pelvis, [0, 0, 0]), G.t);
+  for (const q of landed) {
+    const c = q.S.c, near = Math.abs(world.x[rider.id.pelvis] - c[0]) < 9 && Math.abs(world.y[rider.id.pelvis] - c[1]) < 9;
+    if (near) { audio.press(); G.shake = Math.min(1, G.shake + 0.25); }
+  }
+  if (!fire) return;
+  if (vehicle.attached) vehicle.eject();
+  const [vx, vy, vz] = fire.push, c = rider.id.pelvis, h = rider.hit(c, 14, G.t);
+  for (const i of rider.ids) world.setVel(i, vx, vy, vz);
+  if (h) G.frameHits.push({ ...h, i: c, kind: 'static', other: world.statics[0] });
+  G.juice = Math.min(STEER_TIME, G.juice + 1); G.vPrev = null; G.log.add('reject');
+  if (!G.rejected) { G.rejected = true; const pay = skill(60); G.tricks.push({ name: 'Rejected', coins: pay }); ui.banner(`Rejected +${pay}`, 'trick'); }
+  audio.boom(); G.shake = 0.8; spray(world.x[c], world.y[c] - 0.5, world.z[c], 22, 6, ['#FFD21F', '#1B2333', '#FFFFFF'], 0.1);
+}
 // off the ride, the same button fires an airbag: up, and whichever way you're steering
 const bagReady = () => G.bags > 0 && !vehicle.attached && G.offAt >= 0 && G.t - G.offAt > LOCK && G.t - (G.fired[G.fired.length - 1] ?? -9) > 0.6;
 function airbag() {
@@ -1201,7 +1249,7 @@ function recordFrame() {
   if (REC.frames.length >= 1500) return;
   const n = world.n, a = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) { a[i * 3] = world.x[i]; a[i * 3 + 1] = world.y[i]; a[i * 3 + 2] = world.z[i]; }
-  REC.frames.push({ t: G.t, a, dmg: rider.total });
+  REC.frames.push({ t: G.t, a, dmg: rider.total, m: machines.record() });
 }
 function unboom(P, whole) { P.boxes[0].alive = P.group.visible = whole; for (const it of P.items) it.m.visible = whole; }
 function startReplay() {
@@ -1230,6 +1278,7 @@ function replayFrame(dt) {
     world.y[i] = world.py[i] = A.a[j + 1] + (B.a[j + 1] - A.a[j + 1]) * f;
     world.z[i] = world.pz[i] = A.a[j + 2] + (B.a[j + 2] - A.a[j + 2]) * f;
   }
+  REC.m = [A.m, B.m, f];
   for (const bx of world.boxes) world.frame(bx);
   scraps.replayTo(G.rt, vehicle);
   // the crates go off again on cue, and the piano hangs until it doesn't

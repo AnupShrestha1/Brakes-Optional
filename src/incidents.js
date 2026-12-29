@@ -27,6 +27,8 @@ export const INCIDENTS = [
   { id: 'balloon', text: 'Let down by party balloons', pay: 1500, how: "Stay in the Garden Chair until the last balloon pops." },
   { id: 'mug', text: 'Hurt by crockery', pay: 2000, how: "There are mugs on the counter in the Giant Kitchen." },
   { id: 'floor', text: 'Went through the floor', pay: 3000, how: "No floor in the Condemned House holds for long." },
+  { id: 'press', text: 'Stamped by a machine', pay: 3000, how: "Lie under a press at Quality Control. They keep strict time." },
+  { id: 'reject', text: 'Failed inspection', pay: 3500, how: "Ride the belts at Quality Control all the way to the end." },
   { id: 'train', text: 'Lost by the airline', pay: 3000, how: "Get in the way of a baggage train at Baggage Claim." },
 ];
 
@@ -41,7 +43,7 @@ export function incidentOf(h, props, vehicleBody) {
     return { glass: 'window', cone: dmg > 1 && 'cones', pins: 'strike', bigpin: 'strike', bus: 'bus', piano: 'piano', vending: 'vending', mug: 'mug', can: 'mug', tug: 'train', board: 'floor' }[id] || null;
   }
   if (kind === 'sphere') return props.some((P) => P.ball === other) ? 'ball' : null;
-  return kind === 'static' && other.sharp ? 'cactus' : null;
+  return kind !== 'static' ? null : other.sharp ? 'cactus' : h.stamp ? 'press' : null;
 }
 // and the ones that depend on how the whole run went
 export function incidentsAfter(r) {

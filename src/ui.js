@@ -293,7 +293,7 @@ export class UI {
     const sum = (l, k) => l.reduce((n, x) => n + x[k], 0), tr = sum(r.tricks, 'coins'), go = sum(r.goals, 'pay'), paid = r.coins + tr + go;
     const times = [r.mapPay > 1 ? `×${r.mapPay} map` : '', r.mult > 1 ? `×${r.mult} insurance` : '', r.plated > 1 ? `×${r.plated} gold` : ''].filter(Boolean).join(', ');
     const split = [`${fmt(r.coins)} damage${times ? ` (${times})` : ''}`, tr ? `${fmt(tr)} tricks` : '', go ? `${fmt(go)} goals` : ''].filter(Boolean).join(' + ');
-    const where = (/^(Rush|Quarry|Baggage)/.test(r.map) ? '' : 'the ') + r.map;
+    const the = (name) => (/^(Rush|Quarry|Baggage|Quality)/.test(name) ? '' : 'the ') + name, where = the(r.map);
     r.cause = r.ride === 'Human Cannon' ? `Was fired out of a cannon at ${where}` : `Took ${/^[aeiou]/i.test(r.ride) ? 'an' : 'a'} ${r.ride.toLowerCase()} to ${where} at ${r.kmh} km/h`;
     this.set(`
       <div class="board"><i class="clip"></i><div class="results sheet pink">
@@ -310,7 +310,7 @@ export class UI {
         <div class="payout"><div class="earn"><span>Payout</span><b>${COIN}<u class="${paid > 99999 ? 'long' : ''}">${fmt(paid)}</u></b>${split ? `<small>${split}</small>` : ''}</div>
           <div class="sign"><b class="${broken.armR ? 'x' : ''}">${broken.armR ? 'X' : 'Buckle'}</b><span>Signature</span></div></div>
         <div class="btns"><button class="btn big go" data-a="retry">${IC.again}Again <kbd>R</kbd></button>${r.replay ? `<button class="btn" data-a="replay">${IC.replay}Replay</button>` : ''}<button class="btn" data-a="setup">${IC.setup}${r.daily && r.daily.friend ? 'Back' : 'Edit setup'}</button>${r.daily && r.daily.friend ? '<button class="btn" data-a="home">My own game</button>' : `<button class="btn" data-a="shop">${IC.shop}Shop</button>`}${this.cbs.canChallenge() && r.total >= 100 && this.cbs.save.stats.runs > 3 ? `<button class="btn" data-a="dare">${IC.dare}<span>Challenge a friend</span></button>` : ''}</div>
-        <div class="foot">${r.next ? r.wallet >= r.next.price ? `<button class="link next" data-a="next">You can afford the ${esc(r.next.name)}</button>` : `<span class="next"><b>${esc(r.next.name)}</b> in ${COIN}${fmt(r.next.price - r.wallet)}</span>` : '<span class="next">You own every map, ride and prop</span>'}${this.wallet()}</div></div>
+        <div class="foot">${r.next ? r.wallet >= r.next.price ? `<button class="link next" data-a="next">You can afford ${esc(the(r.next.name))}</button>` : `<span class="next"><b>${esc(r.next.name)}</b> in ${COIN}${fmt(r.next.price - r.wallet)}</span>` : '<span class="next">You own every map, ride and prop</span>'}${this.wallet()}</div></div>
       </div></div>`, 'screen results-screen');
     // the canvas itself goes on the form: making a picture file of it held everything up for a tenth of a second
     if (r.photo) { r.photo.setAttribute('role', 'img'); r.photo.setAttribute('aria-label', 'Buckle at the moment of the worst hit'); this.el.querySelector('.photo').prepend(r.photo); }

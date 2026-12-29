@@ -14,9 +14,9 @@ export const MILESTONES = [
   { id: 'flips', name: 'Head over heels', text: 'flips', steps: [5, 50, 200], pays: [300, 2000, 8000] },
   { id: 'bulls', name: 'On target', text: 'bullseyes', steps: [3, 25, 100], pays: [400, 4000, 15000] },
   { id: 'rides', name: 'Any vehicle, any driver', text: 'rides owned', steps: [4, 8, 12, 15], pays: [500, 2500, 8000, 10000] },
-  { id: 'maps', name: 'Banned from', text: 'maps owned', steps: [3, 6, 10, 14], pays: [500, 3000, 10000, 15000] },
+  { id: 'maps', name: 'Banned from', text: 'maps owned', steps: [3, 6, 10, 14, 15], pays: [500, 3000, 10000, 15000, 20000] },
   { id: 'gold', name: 'Midas touch', text: 'rides gold-plated', steps: [1, 5, 15], pays: [10000, 40000, 100000] },
-  { id: 'medals', name: 'Decorated', text: 'medals', steps: [5, 15, 30, 45, 56], pays: [600, 4000, 15000, 30000, 60000] },
+  { id: 'medals', name: 'Decorated', text: 'medals', steps: [5, 15, 30, 45, 56, 60], pays: [600, 4000, 15000, 30000, 60000, 80000] },
   { id: 'goals', name: 'Small print', text: 'map goals done', steps: [10, 30, 60, 85], pays: [800, 5000, 20000, 30000] },
 ];
 // how far along each one is

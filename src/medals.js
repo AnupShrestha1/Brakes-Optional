@@ -4,7 +4,7 @@
 export const MEDALS = [['Bronze', '#D08A4E', 150], ['Silver', '#C9D2DC', 400], ['Gold', '#FFD21F', 1200], ['Platinum', '#9BE4F2', 4000]];
 const K = {
   stairs: [4, 10, 20, 28], megaramp: [4, 10, 17, 25], quarry: [5, 11, 19, 28], rush: [5, 10, 17, 26], bowl: [6, 12, 20, 30], site: [5, 10, 16, 25], ski: [7, 15, 24, 35],
-  pinball: [5, 11, 19, 28], kitchen: [6, 13, 21, 34], house: [6, 12, 18, 26], coaster: [6, 13, 19, 28], airport: [8, 14, 22, 30], moon: [6, 12, 21, 30], tower: [18, 28, 40, 60],
+  pinball: [5, 11, 19, 28], kitchen: [6, 13, 21, 34], house: [6, 12, 18, 26], coaster: [6, 13, 19, 28], airport: [8, 14, 22, 30], moon: [6, 12, 21, 30], factory: [10, 18, 28, 38], tower: [18, 28, 40, 60],
 };
 export const medalTargets = (id) => (K[id] || K.stairs).map((k) => k * 1000);
 export const medalsFor = (id, best) => medalTargets(id).filter((n) => (best || 0) >= n).length;

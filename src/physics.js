@@ -3,7 +3,8 @@
 //  - links keep two particles at a distance (the ragdoll's bones); they can be soft, one-sided or breakable
 //  - boxes are rigid bodies made of 8 corner particles, kept rigid by shape matching every substep
 //  - pins hold a particle to a point fixed in a box (rider to seat, wheels to axles); they can break
-//  - statics are oriented boxes that never move (the map), optionally bouncy
+//  - statics are oriented boxes that never move (the map), optionally bouncy. One with a v (metres this substep)
+//    has a moving surface: a conveyor belt, or a press on its way down. Whatever moves them is in movers
 // Impacts are measured as the closing speed at each contact; onHit(i, speed, kind) reports them.
 
 export const STEPS = 8;           // substeps per frame
@@ -30,7 +31,7 @@ export class World {
     this.links = [];                        // {a, b, rest, stiff, min, max, brk, alive}
     this.pins = [];                         // {p, box, l:[x,y,z], stiff, brk, alive}
     this.boxes = [];                        // {ids, h, body, c, R, rad, alive}
-    this.statics = [];
+    this.statics = []; this.movers = [];
     this.spheres = [];                      // particle ids taking part in sphere-sphere collisions
     this.ignore = new Set();                // body pairs that never collide, as a * 65536 + b (a < b)
     this.onHit = null;
@@ -223,6 +224,7 @@ export class World {
       x[i] += vx; y[i] += vy + g; z[i] += vz;
       this.vx[i] = vx; this.vy[i] = vy + g; this.vz[i] = vz;
     }
+    for (const m of this.movers) m.tick(h);
     for (const B of this.boxes) if (B.alive) this.frame(B);
     this.solveLinks();
     this.solvePins();
@@ -366,7 +368,11 @@ export class World {
         const dx = x[i] - c[0], dy = y[i] - c[1], dz = z[i] - c[2], lim = rad + r[i];
         if (dx * dx + dy * dy + dz * dz > lim * lim) continue;
         if (!this._obb(c[0], c[1], c[2], S.h[0], S.h[1], S.h[2], S.R, x[i], y[i], z[i], r[i], out)) continue;
+        const v = S.v;
+        // a moving surface: the same contact, seen from the surface
+        if (v) { this.px[i] += v[0]; this.py[i] += v[1]; this.pz[i] += v[2]; this.vx[i] -= v[0]; this.vy[i] -= v[1]; this.vz[i] -= v[2]; if (out[1] < -0.5) S.touch = true; }
         this._contact(i, out[0], out[1], out[2], out[3], h, Math.max(S.fr, this.fr[i]) * Math.min(S.fr, this.fr[i]) * 2 / (S.fr + this.fr[i] || 1), Math.max(S.bounce, this.bo[i]), 'static', S);
+        if (v) { this.px[i] -= v[0]; this.py[i] -= v[1]; this.pz[i] -= v[2]; this.vx[i] += v[0]; this.vy[i] += v[1]; this.vz[i] += v[2]; }
       }
     }
   }

@@ -18,6 +18,7 @@ const PASSIVE = {
   coaster: { cart: 5946, bin: 5065, bike: 5787, chair: 6544, hopper: 2781, kart: 5499, sofa: 5817, tub: 5262, ejector: 5690, glider: 4273, rocket: 13844, dodgem: 6219, loo: 8840, cannon: 8970, lawn: 6093 },
   airport: { cart: 7787, bin: 7259, bike: 4063, chair: 6911, hopper: 4192, kart: 7784, sofa: 6057, tub: 7158, ejector: 7897, glider: 7070, rocket: 8716, dodgem: 3682, loo: 4445, cannon: 6136, lawn: 6971 },
   moon: { cart: 7764, bin: 10321, bike: 9255, chair: 8637, hopper: 8960, kart: 10918, sofa: 8352, tub: 6596, ejector: 7486, glider: 3212, rocket: 8237, dodgem: 6660, loo: 14626, cannon: 3268, lawn: 8753 },
+  factory: { cart: 12895, bin: 15634, bike: 15027, chair: 13386, hopper: 12807, kart: 13922, sofa: 13245, tub: 10487, ejector: 12058, glider: 14667, rocket: 15636, dodgem: 10836, loo: 19621, cannon: 12052, lawn: 14547 },
   tower: { cart: 22369, bin: 21262, bike: 10616, chair: 15934, hopper: 15802, kart: 19330, sofa: 16823, tub: 12235, ejector: 17701, glider: 20118, rocket: 20903, dodgem: 9981, loo: 15262, cannon: 17192, lawn: 14806 },
   ski: { cart: 8634, bin: 1745, bike: 10066, chair: 4616, hopper: 6614, kart: 8376, sofa: 9291, tub: 8938, ejector: 9299, glider: 2846, rocket: 7202, dodgem: 8465, loo: 13395, cannon: 4080, lawn: 5568 },
 };
@@ -25,9 +26,10 @@ export function dayKey(d = new Date()) { return `${d.getFullYear()}-${String(d.g
 function hash(s) { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822507); return (h ^ (h >>> 13)) >>> 0; }
 
 export function dailyFor(day) {
-  const h = hash('brakes ' + day), map = MAPS[h % MAPS.length], v = VEHICLES[(h >>> 8) % VEHICLES.length];
+  // a map joins the draw a day or so after it comes out, so nobody's challenge changes halfway through the day
+  const h = hash('brakes ' + day), pool = day < '2026-12-31' ? MAPS.filter((m) => m.id !== 'factory') : MAPS, map = pool[h % pool.length], v = VEHICLES[(h >>> 8) % VEHICLES.length];
   const passive = PASSIVE[map.id]?.[v.id] ?? 2000;
-  return { day, map: map.id, vehicle: v.id, mapName: map.name, vehicleName: v.name, target: Math.ceil(Math.max(1500, Math.min(map.id === 'tower' ? 28000 : 16000, passive * 1.35)) / 100) * 100 };
+  return { day, map: map.id, vehicle: v.id, mapName: map.name, vehicleName: v.name, target: Math.ceil(Math.max(1500, Math.min({ tower: 28000, factory: 21000 }[map.id] || 16000, passive * 1.35)) / 100) * 100 };
 }
 // days in a row including today if it is done, else up to yesterday
 export function streak(sv, today) {
