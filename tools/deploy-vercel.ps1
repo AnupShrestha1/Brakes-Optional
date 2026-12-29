@@ -16,6 +16,12 @@ $site = Join-Path $root 'dist/vercel/brakes-optional'
 New-Item -ItemType Directory -Force $site | Out-Null
 Get-ChildItem $site -Force | Where-Object { $_.Name -ne '.vercel' } | Remove-Item -Recurse -Force
 Copy-Item -Recurse (Join-Path $root 'dist/crazygames/*') $site
+# this site never uses the CrazyGames script, so don't make players wait for it
+$page = Join-Path $site 'index.html'
+$html = [IO.File]::ReadAllText($page)
+$slim = [regex]::Replace($html, '<!-- CrazyGames SDK[\s\S]*?</script>\s*', '')
+if ($slim -eq $html -or $slim -notmatch 'src/main\.js') { Write-Output 'Not deployed: could not take the CrazyGames script out of index.html'; exit 1 }
+[IO.File]::WriteAllText($page, $slim)
 Copy-Item (Join-Path $root 'share.jpg') $site   # the picture shown with a shared link
 
 # the CLI writes progress to stderr, which Windows PowerShell would treat as a failure: judge by the exit code

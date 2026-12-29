@@ -25,7 +25,8 @@ export const platform = {
     const s = sdk();
     if (!s || !onCrazyGames()) return;
     try {
-      await s.init();
+      // it has been known never to answer: play without it then
+      await Promise.race([s.init(), new Promise((_, no) => setTimeout(() => no(new Error('no answer in 10 s')), 10000))]);
       this.env = s.environment;
       this.live = this.env === 'crazygames' || this.env === 'local';
     } catch (e) {

@@ -20,6 +20,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #boot.gone { opacity: 0; pointer-events: none; }
 #boot svg { width: 96px; animation: roll 1.6s linear infinite; }
 #boot b { font: 400 26px var(--poster); }
+#boot p { margin: 0; display: grid; justify-items: center; gap: 12px; font: 600 16px var(--form); } #boot p[hidden] { display: none; } #boot button { border: 2.5px solid var(--ink); border-radius: 10px; background: #fff; padding: 11px 20px; font: 400 17px var(--poster); color: var(--ink); cursor: pointer; box-shadow: 0 4px 0 var(--ink); }
 @keyframes roll { to { transform: rotate(360deg); } }
 
 #ui { position: fixed; inset: 0; pointer-events: none; z-index: 5; }

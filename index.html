@@ -18,7 +18,8 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='%23FFD21F'/%3E%3Cpath d='M12 1a11 11 0 0 1 11 11H12zM12 23A11 11 0 0 1 1 12h11z' fill='%231B2333'/%3E%3Ccircle cx='12' cy='12' r='10.5' fill='none' stroke='%231B2333'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@80..100,500..800&family=Bowlby+One&family=Kalam:wght@700&display=swap" rel="stylesheet">
+<!-- media=print until it has arrived: a slow font server must not hold up the game -->
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@80..100,500..800&family=Bowlby+One&family=Kalam:wght@700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="style.css">
 <!-- CrazyGames SDK v3: deferred so the loading splash paints at once; it still runs before the game code
      (deferred and module scripts run in document order). The game runs without it too. -->
@@ -26,7 +27,22 @@
 </head>
 <body>
 <!-- shown while the game downloads; main.js fades it out once the title screen is ready -->
-<div id="boot"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#FFD21F"/><path d="M12 1a11 11 0 0 1 11 11H12zM12 23A11 11 0 0 1 1 12h11z" fill="#1B2333"/><circle cx="12" cy="12" r="10.5" fill="none" stroke="#1B2333"/></svg><b>Brakes Optional</b></div>
+<div id="boot"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#FFD21F"/><path d="M12 1a11 11 0 0 1 11 11H12zM12 23A11 11 0 0 1 1 12h11z" fill="#1B2333"/><circle cx="12" cy="12" r="10.5" fill="none" stroke="#1B2333"/></svg><b>Brakes Optional</b><p id="stuck" hidden><span></span><button onclick="location.reload()">Try again</button></p></div>
+<script>
+// If a file goes missing on the way, nothing else would ever say so. Load again by ourselves, twice at most, then
+// leave it to the player. main.js clears the count once the title screen is up.
+(function () {
+  var n = 0, over = false;
+  function tries(v) { try { if (v === undefined) return +sessionStorage.getItem('boot') || 0; sessionStorage.setItem('boot', v); } catch (e) { return 9; } }
+  function say(text) { var p = document.getElementById('stuck'); if (!p || over) return; p.hidden = false; p.firstChild.textContent = text; }
+  function lost() { if (over || n++) return; var t = tries(); if (t < 2) { tries(t + 1); setTimeout(function () { location.reload(); }, 600 + t * 1500); } else say('Part of the game did not arrive.'); }
+  window.addEventListener('error', function (e) { var s = e.target; if (s && s.tagName === 'SCRIPT' && s.type === 'module') lost(); }, true);
+  window.addEventListener('unhandledrejection', function () { say('The game could not start.'); });
+  window.addEventListener('error', function (e) { if (e.message && !/ResizeObserver/.test(e.message) && /\/src\//.test(e.filename || '')) say('The game could not start.'); });
+  setTimeout(function () { say('This is taking a while.'); }, 15000);
+  window.__booted = function () { over = true; try { sessionStorage.removeItem('boot'); } catch (e) { /* private window */ } };
+})();
+</script>
 <canvas id="c"></canvas>
 <div id="ui"></div>
 <script type="module" src="src/main.js"></script>

@@ -743,7 +743,6 @@ function frame() {
 
 // evidence for the claim: at the worst hit a second camera, down at Buckle's level, takes one picture
 const photo = document.createElement('canvas'), press = new THREE.PerspectiveCamera(38, 1.5, 0.1, 400); photo.width = 768; photo.height = 512;
-setTimeout(() => { const g = photo.getContext('2d'); g.drawImage(canvas, 0, 0, 8, 8, 0, 0, 8, 8); g.getImageData(0, 0, 1, 1); }, 1500);   // the first picture is slow to take: get that over with before a crash
 function takePhoto() {
   G.say = false;
   const p = rider.id.chest, at = new THREE.Vector3(world.x[p], world.y[p], world.z[p]), d = new THREE.Vector3(), things = [...staticMeshes, vehicle.group];
@@ -1754,6 +1753,7 @@ function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   const c = fromAddress(); if (c) ui.cbs.playFriend(c);
   window.addEventListener('hashchange', () => { const n = fromAddress(); if (n && G.state !== 'run') ui.cbs.playFriend(n); });
   platform.loadingStop();
+  window.__booted?.();
   const boot = document.getElementById('boot'); if (boot) { boot.classList.add('gone'); setTimeout(() => boot.remove(), 600); }
   frame();
   drawAhead();

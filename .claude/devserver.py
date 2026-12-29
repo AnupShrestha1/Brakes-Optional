@@ -14,4 +14,7 @@ class NoCache(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
-http.server.ThreadingHTTPServer(('127.0.0.1', PORT), NoCache).serve_forever()
+class Server(http.server.ThreadingHTTPServer):
+    request_queue_size = 128   # the game asks for some 25 files at once; the usual 5 got connections refused
+
+Server(('127.0.0.1', PORT), NoCache).serve_forever()
